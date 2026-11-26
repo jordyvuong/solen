@@ -1,0 +1,153 @@
+/* Thème Ariane pour shadcn/ui (Tailwind v4). Voir DESIGN.md. */
+@import 'tailwindcss';
+
+/* Composants partagés du monorepo */
+@source "../../../packages/ui/src";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Thème clair : provisoire, à dériver avant la v1.0 */
+  --background: #fafafa;
+  --panel: #ffffff;
+  --foreground: #111113;
+  --foreground-2: #3f3f46;
+  --card: #ffffff;
+  --card-foreground: #111113;
+  --popover: #ffffff;
+  --popover-foreground: #111113;
+  --primary: #111113;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #111113;
+  --muted: #f4f4f5;
+  --muted-foreground: #63636b;
+  --subtle: #8a8a93;
+  --accent: #f4f4f5;
+  --accent-foreground: #111113;
+  --destructive: #dc2626;
+  --success: #16a34a;
+  --warning: #d97706;
+  --info: #2563eb;
+  /* Texte des pastilles d'état (fond à 14 %) */
+  --destructive-soft: #b91c1c;
+  --success-soft: #15803d;
+  --warning-soft: #b45309;
+  --info-soft: #1d4ed8;
+  --border: rgba(0, 0, 0, 0.08);
+  --input: rgba(0, 0, 0, 0.12);
+  --ring: #2563eb;
+  --radius: 0.875rem; /* 14 px : cartes */
+}
+
+.dark {
+  --background: #141416;
+  --panel: #1a1a1d;
+  --foreground: #f4f4f5;
+  --foreground-2: #d4d4d8;
+  --card: #1f1f23;
+  --card-foreground: #f4f4f5;
+  --popover: #1f1f23;
+  --popover-foreground: #f4f4f5;
+  --primary: #fafafa;
+  --primary-foreground: #111113;
+  --secondary: #26262b;
+  --secondary-foreground: #f4f4f5;
+  --muted: #26262b;
+  --muted-foreground: #9a9aa3;
+  --subtle: #6e6e78;
+  --accent: #26262b;
+  --accent-foreground: #f4f4f5;
+  --destructive: #ef4444;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --info: #3b82f6;
+  /* Texte des pastilles d'état (fond à 14 %), voir DESIGN.md */
+  --destructive-soft: #fca5a5;
+  --success-soft: #86efac;
+  --warning-soft: #fcd34d;
+  --info-soft: #93c5fd;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #3b82f6;
+
+  /* Couleurs des modules d'un projet */
+  --module-overview: #f97316;
+  --module-tasks: #22c55e;
+  --module-phases: #ef4444;
+  --module-spec: #f43f5e;
+  --module-minutes: #8b5cf6;
+  --module-budget: #eab308;
+  --module-files: #38bdf8;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-panel: var(--panel);
+  --color-foreground: var(--foreground);
+  --color-foreground-2: var(--foreground-2);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-info-soft: var(--info-soft);
+  --color-module-overview: var(--module-overview);
+  --color-module-tasks: var(--module-tasks);
+  --color-module-phases: var(--module-phases);
+  --color-module-spec: var(--module-spec);
+  --color-module-minutes: var(--module-minutes);
+  --color-module-budget: var(--module-budget);
+  --color-module-files: var(--module-files);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: 6px; /* étiquette */
+  --radius-md: 8px; /* puce, champ */
+  --radius-lg: 9px; /* bouton */
+  --radius-xl: 14px; /* carte */
+  --radius-2xl: 16px; /* fenêtre */
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .hatch {
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--foreground) 7%, transparent) 0 1px,
+      transparent 1px 7px
+    );
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
