@@ -18,6 +18,7 @@ const app = createApp({
       await redis.ping()
     },
   },
+  webDir: env.WEB_DIR,
 })
 
 const server = createServer(app)

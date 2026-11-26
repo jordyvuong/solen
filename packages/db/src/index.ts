@@ -3,6 +3,7 @@ import postgres from 'postgres'
 import * as schema from './schema'
 
 export * as schema from './schema'
+export { runMigrations } from './migrate'
 
 export function createDb(url: string) {
   const client = postgres(url)
