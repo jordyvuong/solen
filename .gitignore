@@ -160,3 +160,19 @@ vite.config.ts.timestamp-*
 playwright-report/
 test-results/
 blob-report/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+
+# Local overrides
+*.local
+.claude/settings.local.json
+
+# Local file storage (storage driver "local" in development)
+storage/

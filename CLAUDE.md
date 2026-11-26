@@ -52,7 +52,7 @@ Node 22 (`nvm use`) et pnpm via corepack. Copier `.env.example` en `.env` au pre
 docker compose up -d --wait   Postgres (localhost:5433) et Redis (localhost:6380)
 pnpm install
 pnpm db:migrate               applique les migrations Drizzle
-pnpm dev                      web (5173), api (3000), worker en parallèle
+pnpm dev                      web (5173, proxy /api et /ws vers 3000), api (3000), worker
 pnpm lint | pnpm typecheck | pnpm test | pnpm format
 pnpm --filter @repo/web build && pnpm e2e   tests Playwright sur le build
 pnpm db:generate              génère une migration après un changement de packages/db/src/schema.ts
@@ -62,7 +62,9 @@ Ajouter un composant shadcn : `cd packages/ui && pnpm dlx shadcn@latest add <com
 
 ## Branches et versions
 
-Voir `CONTRIBUTING.md`. En bref : on ne commite jamais sur `main` ; une branche courte par changement (`feat/…`, `fix/…`, `chore/…`), PR, CI verte, squash merge. Titres de PR et commits au format Conventional Commits, en anglais. Chaque PR met à jour la section « Non publié » de `CHANGELOG.md`.
+Voir `CONTRIBUTING.md`. En bref : on ne commite jamais sur `main` ; une branche courte par changement (`feat/…`, `fix/…`, `chore/…`), PR, CI verte, squash merge. Titres de PR et commits au format Conventional Commits, en anglais : le titre de PR devient le commit sur `main`. Une seule version SemVer pour le dépôt. Publication automatisée par release-please à partir de la v0.1 (fichiers prêts dans `docs/release/`) : ne jamais éditer `CHANGELOG.md` ni la version à la main.
+
+L'API interne vit sous `/api` sans numéro de version ; l'API publique future sera sous `/api/v1`. Image de production unique (`Dockerfile`) : `api` (sert aussi l'interface compilée), `worker`, `migrate`.
 
 ## Feuille de route
 

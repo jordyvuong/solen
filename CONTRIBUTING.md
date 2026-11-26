@@ -16,31 +16,38 @@ Types de branches : `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`.
 
 - Messages au format [Conventional Commits](https://www.conventionalcommits.org/), **en anglais** :
   `feat(core): add phase gate evaluation`, `fix(web): keep focus after closing the sheet`.
-- Portée (`scope`) : le paquet concerné (`web`, `api`, `worker`, `core`, `db`, `ui`, `ci`, `deps`).
+- Portée (`scope`, facultative) : `web`, `api`, `worker`, `core`, `db`, `ui`, `docker`, `ci`, `deps`.
 - Un changement incompatible porte un `!` : `feat(api)!: rename /projects payload fields`.
-- Chaque PR :
-  - a un titre au format Conventional Commits (il devient le message du commit fusionné) ;
-  - passe la CI (lint, typage, tests unitaires, Playwright) ;
-  - met à jour la section « Non publié » de `CHANGELOG.md` si le changement est visible ;
-  - est fusionnée en **squash merge**, puis la branche est supprimée.
+- Fusion en **squash merge** uniquement : le titre de la PR devient le commit sur `main`. La CI vérifie donc que ce titre respecte le format (workflow `PR title`).
+- Chaque PR passe la CI (formatage, lint, typage, tests unitaires, Playwright, build de l'image Docker), puis la branche est supprimée.
+- Seuls `feat`, `fix`, `perf` et `revert` apparaissent dans le CHANGELOG : choisir le type en pensant à celui qui lira les notes de version.
 - Une migration Drizzle déjà fusionnée n'est jamais modifiée : on en ajoute une nouvelle.
 
 ## Versions
 
-[Versionnage sémantique](https://semver.org/lang/fr/), une seule version pour tout le produit (celle du `package.json` racine). Les paquets internes `@repo/*` restent en `0.0.0` : ils ne sont jamais publiés.
+[Versionnage sémantique](https://semver.org/lang/fr/), **une seule version pour tout le dépôt** : ce qu'on installe chez un client, c'est l'ensemble. Elle vit dans le `package.json` racine ; les paquets internes `@repo/*` restent en `0.0.0` et ne sont jamais publiés.
 
-| Version | Signification |
+**Avant la 1.0.** Chaque étape de la feuille de route augmente le chiffre du milieu (`0.1.0` → `0.2.0`), un correctif augmente le dernier (`0.1.0` → `0.1.1`). Une rupture de compatibilité est permise, mais signalée par un `!` dans le titre de la PR.
+
+**Après la 1.0.** SemVer strict : rupture → `2.0.0`, nouvelle fonction → `1.1.0`, correctif → `1.0.1`. Pour un outil auto-hébergé, la rupture qui compte vraiment est une migration de base impossible à annuler : elle impose une version majeure.
+
+### Publication
+
+Jusqu'à la v0.1, rien n'est publié. La publication sera alors automatisée avec release-please (fichiers prêts dans `docs/release/`) :
+
+1. À chaque fusion sur `main`, release-please tient à jour une seule PR « chore: release vX.Y.Z » avec le CHANGELOG et la nouvelle version, tirés des commits.
+2. On la fusionne quand une étape est terminée (ou pour publier un correctif). Avant la 1.0, une version qui contient au moins un `feat` augmente le chiffre du milieu ; une version qui ne contient que des `fix` augmente le dernier.
+3. La fusion crée le tag `vX.Y.Z`, la release GitHub et l'image Docker `ghcr.io/<propriétaire>/<dépôt>` :
+
+| Étiquette | Pour qui |
 | --- | --- |
-| `0.Y.0` | Une étape de la feuille de route est terminée (`0.1.0` = le cœur, `0.2.0` = les documents…) |
-| `0.Y.Z` | Corrections sur cette étape |
-| `1.0.0` | La sortie : installation en une commande par un inconnu |
+| `0.2.0` | Version exacte, figée |
+| `0.2` | Reçoit uniquement les correctifs de la 0.2 |
+| `1` (après la 1.0) | Reçoit tout sauf les ruptures |
+| `latest` | Suit toutes les versions |
 
-Après la 1.0 : majeure = changement incompatible (API, format d'export, migration sans retour), mineure = fonctionnalité, correctif = correction.
+C'est pourquoi les titres de PR doivent respecter le format dès maintenant : le CHANGELOG de la 0.1.0 sera généré à partir de tout l'historique de `main`.
 
-### Publier une version
+## API
 
-1. Sur une branche `chore/release-x.y.z` : renommer « Non publié » en `[x.y.z] - AAAA-MM-JJ` dans `CHANGELOG.md`, mettre à jour `version` dans le `package.json` racine.
-2. PR, CI verte, squash merge.
-3. Sur `main` : `git tag vx.y.z && git push origin vx.y.z`, puis une release GitHub reprenant la section du changelog.
-
-Un correctif urgent suit le même chemin, avec une branche `fix/…` puis une version `x.y.(z+1)`.
+Les routes sous `/api` sont internes : elles servent l'interface web, livrée dans la même image et toujours à la même version. Elles ne sont pas versionnées et peuvent changer librement. L'API publique (prévue après la 1.0) vivra sous `/api/v1/…`, documentée et stable ; toute rupture y passera par une `/api/v2`.

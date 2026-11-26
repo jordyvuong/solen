@@ -10,6 +10,7 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
   API_PORT: z.coerce.number().int().positive().default(3000),
+  WEB_DIR: z.string().optional(),
 })
 
 export type Env = z.infer<typeof envSchema>
