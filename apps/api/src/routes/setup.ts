@@ -1,6 +1,6 @@
-import { slugify } from '@repo/core'
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, slugify } from '@repo/core'
 import { schema, type Database } from '@repo/db'
-import { count, eq, sql } from 'drizzle-orm'
+import { asc, count, eq, sql } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
 import type { Auth } from '../auth/auth'
@@ -10,7 +10,7 @@ const setupBody = z.object({
   organizationName: z.string().trim().min(1).max(100),
   name: z.string().trim().min(1).max(100),
   email: z.email().max(254),
-  password: z.string().min(10).max(128),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
 })
 
 /** Arbitrary key for the Postgres advisory lock serializing concurrent setups. */
@@ -28,8 +28,14 @@ async function hasUsers(db: Pick<Database, 'select'>) {
 export function setupRouter({ auth, db }: { auth: Auth; db: Database }) {
   const router = Router()
 
+  // Public: the sign-in screen shows the organization's name before anyone signs in.
   router.get('/', async (_req, res) => {
-    res.json({ needsSetup: !(await hasUsers(db)) })
+    const [organization] = await db
+      .select({ name: schema.organization.name })
+      .from(schema.organization)
+      .orderBy(asc(schema.organization.createdAt))
+      .limit(1)
+    res.json({ needsSetup: !(await hasUsers(db)), organizationName: organization?.name ?? null })
   })
 
   router.post('/', async (req, res) => {

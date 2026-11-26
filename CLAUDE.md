@@ -54,7 +54,7 @@ pnpm install
 pnpm db:migrate               applique les migrations Drizzle
 pnpm dev                      web (5173, proxy /api et /ws vers 3000), api (3000), worker
 pnpm lint | pnpm typecheck | pnpm test | pnpm format   (les tests de l'API exigent docker compose)
-pnpm --filter @repo/web build && pnpm e2e   tests Playwright sur le build
+pnpm --filter @repo/web build && pnpm e2e   Playwright : l'API sert le build, le worker envoie à Mailpit (base ariane_e2e)
 pnpm db:generate              génère une migration après un changement de packages/db/src/schema/
 pnpm --filter @repo/api auth:generate   régénère le schéma Better Auth après un changement de plugins
 ```
@@ -70,6 +70,7 @@ Better Auth, monté sur `/api/auth` (`apps/api/src/auth`). Décisions : `docs/ad
 - Toute table métier porte `organization_id` ; toute requête filtre sur l'organisation active de la session.
 - Routes protégées : middleware `requireSession` ; le JSON d'erreur est `{ "error": "<code>" }`.
 - Les mails passent par la file `email` (`packages/queue`) : l'API dépose, le worker envoie.
+- Côté web : `apps/web/src/lib/session.ts` (`meQuery`, `setupQuery`). La zone `_app` exige une session, la zone `_auth` regroupe les écrans hors connexion. Les messages d'erreur en français sont dans `lib/messages.ts`.
 
 ## Branches et versions
 

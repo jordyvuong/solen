@@ -18,6 +18,7 @@ const auth = createAuth({
   appUrl: env.APP_URL,
   secret: env.BETTER_AUTH_SECRET,
   enqueueEmail: emails.enqueueEmail,
+  rateLimit: env.AUTH_RATE_LIMIT,
 })
 
 const app = createApp({

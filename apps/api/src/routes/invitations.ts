@@ -1,3 +1,4 @@
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@repo/core'
 import { schema, type Database } from '@repo/db'
 import { eq } from 'drizzle-orm'
 import { Router } from 'express'
@@ -7,7 +8,7 @@ import { HttpError, parseBody } from '../http/errors'
 
 const acceptBody = z.object({
   name: z.string().trim().min(1).max(100),
-  password: z.string().min(10).max(128),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
 })
 
 /**

@@ -17,12 +17,15 @@ async function invite(email: string, role: 'member' | 'executive' | 'admin' = 'm
 describe('first-run setup', () => {
   it('is required on a fresh install', async () => {
     const res = await t.agent().get('/api/setup').expect(200)
-    expect(res.body).toEqual({ needsSetup: true })
+    expect(res.body).toEqual({ needsSetup: true, organizationName: null })
   })
 
   it('creates the admin and the organization, then signs in', async () => {
     await setUp(t)
-    expect((await t.agent().get('/api/setup')).body).toEqual({ needsSetup: false })
+    expect((await t.agent().get('/api/setup')).body).toEqual({
+      needsSetup: false,
+      organizationName: ADMIN.organizationName,
+    })
 
     const admin = await signIn(t, ADMIN.email, ADMIN.password)
     const me = await admin.get('/api/me').expect(200)

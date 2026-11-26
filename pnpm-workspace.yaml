@@ -6,3 +6,6 @@ packages:
 allowBuilds:
   esbuild: true
   msgpackr-extract: true
+  # Their install script copies AI-assistant files; not needed.
+  '@tanstack/react-router': false
+  '@tanstack/router-plugin': false

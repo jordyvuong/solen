@@ -51,6 +51,30 @@ jobs:
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-latest
+    # The real API and worker run against these; emails land in Mailpit.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ariane
+          POSTGRES_PASSWORD: ariane
+          POSTGRES_DB: ariane_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ariane" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.34
+        ports: ['1025:1025', '8025:8025']
+    env:
+      E2E_DATABASE_URL: postgres://ariane:ariane@localhost:5432/ariane_e2e
+      E2E_REDIS_URL: redis://localhost:6379/2
+      SMTP_URL: smtp://localhost:1025
+      MAILPIT_URL: http://localhost:8025
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

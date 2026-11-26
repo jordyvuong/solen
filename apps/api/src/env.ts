@@ -15,6 +15,8 @@ const envSchema = z.object({
   /** Signs sessions and tokens. Generate with: openssl rand -base64 32 */
   BETTER_AUTH_SECRET: z.string().min(32),
   WEB_DIR: z.string().optional(),
+  /** Brute-force protection on /api/auth. Only end-to-end tests turn it off. */
+  AUTH_RATE_LIMIT: z.stringbool().default(true),
 })
 
 export type Env = z.infer<typeof envSchema>

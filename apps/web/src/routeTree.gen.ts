@@ -9,50 +9,207 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as AuthRouteImport } from './routes/_auth'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AuthConnexionRouteImport } from './routes/_auth/connexion'
+import { Route as AuthInstallationRouteImport } from './routes/_auth/installation'
+import { Route as AuthMotDePasseOublieRouteImport } from './routes/_auth/mot-de-passe-oublie'
+import { Route as AuthNouveauMotDePasseRouteImport } from './routes/_auth/nouveau-mot-de-passe'
+import { Route as InvitationIdRouteImport } from './routes/invitation.$id'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AuthConnexionRoute = AuthConnexionRouteImport.update({
+  id: '/connexion',
+  path: '/connexion',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthInstallationRoute = AuthInstallationRouteImport.update({
+  id: '/installation',
+  path: '/installation',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthMotDePasseOublieRoute = AuthMotDePasseOublieRouteImport.update({
+  id: '/mot-de-passe-oublie',
+  path: '/mot-de-passe-oublie',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthNouveauMotDePasseRoute = AuthNouveauMotDePasseRouteImport.update({
+  id: '/nouveau-mot-de-passe',
+  path: '/nouveau-mot-de-passe',
+  getParentRoute: () => AuthRoute,
+} as any)
+const InvitationIdRoute = InvitationIdRouteImport.update({
+  id: '/invitation/$id',
+  path: '/invitation/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/connexion': typeof AuthConnexionRoute
+  '/installation': typeof AuthInstallationRoute
+  '/mot-de-passe-oublie': typeof AuthMotDePasseOublieRoute
+  '/nouveau-mot-de-passe': typeof AuthNouveauMotDePasseRoute
+  '/invitation/$id': typeof InvitationIdRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/connexion': typeof AuthConnexionRoute
+  '/installation': typeof AuthInstallationRoute
+  '/mot-de-passe-oublie': typeof AuthMotDePasseOublieRoute
+  '/nouveau-mot-de-passe': typeof AuthNouveauMotDePasseRoute
+  '/invitation/$id': typeof InvitationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/_auth': typeof AuthRouteWithChildren
+  '/_auth/connexion': typeof AuthConnexionRoute
+  '/_auth/installation': typeof AuthInstallationRoute
+  '/_auth/mot-de-passe-oublie': typeof AuthMotDePasseOublieRoute
+  '/_auth/nouveau-mot-de-passe': typeof AuthNouveauMotDePasseRoute
+  '/invitation/$id': typeof InvitationIdRoute
+  '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/connexion'
+    | '/installation'
+    | '/mot-de-passe-oublie'
+    | '/nouveau-mot-de-passe'
+    | '/invitation/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/connexion'
+    | '/installation'
+    | '/mot-de-passe-oublie'
+    | '/nouveau-mot-de-passe'
+    | '/invitation/$id'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/_auth'
+    | '/_auth/connexion'
+    | '/_auth/installation'
+    | '/_auth/mot-de-passe-oublie'
+    | '/_auth/nouveau-mot-de-passe'
+    | '/invitation/$id'
+    | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  AuthRoute: typeof AuthRouteWithChildren
+  InvitationIdRoute: typeof InvitationIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_auth': {
+      id: '/_auth'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_auth/connexion': {
+      id: '/_auth/connexion'
+      path: '/connexion'
+      fullPath: '/connexion'
+      preLoaderRoute: typeof AuthConnexionRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/installation': {
+      id: '/_auth/installation'
+      path: '/installation'
+      fullPath: '/installation'
+      preLoaderRoute: typeof AuthInstallationRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/mot-de-passe-oublie': {
+      id: '/_auth/mot-de-passe-oublie'
+      path: '/mot-de-passe-oublie'
+      fullPath: '/mot-de-passe-oublie'
+      preLoaderRoute: typeof AuthMotDePasseOublieRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/nouveau-mot-de-passe': {
+      id: '/_auth/nouveau-mot-de-passe'
+      path: '/nouveau-mot-de-passe'
+      fullPath: '/nouveau-mot-de-passe'
+      preLoaderRoute: typeof AuthNouveauMotDePasseRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/invitation/$id': {
+      id: '/invitation/$id'
+      path: '/invitation/$id'
+      fullPath: '/invitation/$id'
+      preLoaderRoute: typeof InvitationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
+interface AppRouteChildren {
+  AppIndexRoute: typeof AppIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppIndexRoute: AppIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+interface AuthRouteChildren {
+  AuthConnexionRoute: typeof AuthConnexionRoute
+  AuthInstallationRoute: typeof AuthInstallationRoute
+  AuthMotDePasseOublieRoute: typeof AuthMotDePasseOublieRoute
+  AuthNouveauMotDePasseRoute: typeof AuthNouveauMotDePasseRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthConnexionRoute: AuthConnexionRoute,
+  AuthInstallationRoute: AuthInstallationRoute,
+  AuthMotDePasseOublieRoute: AuthMotDePasseOublieRoute,
+  AuthNouveauMotDePasseRoute: AuthNouveauMotDePasseRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  AuthRoute: AuthRouteWithChildren,
+  InvitationIdRoute: InvitationIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

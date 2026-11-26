@@ -18,6 +18,8 @@ const buttonVariants = cva(
       size: {
         default: 'h-9 px-3.5',
         sm: 'h-8 px-3 text-[13px]',
+        // Signed-out screens (sign-in mockup).
+        lg: 'h-[42px] rounded-[10px] px-4',
         icon: 'size-9',
       },
     },

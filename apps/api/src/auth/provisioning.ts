@@ -1,3 +1,4 @@
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@repo/core'
 import type { BetterAuthPlugin } from 'better-auth'
 import { createAuthEndpoint } from 'better-auth/api'
 import { z } from 'zod'
@@ -19,7 +20,7 @@ export const provisioning = () =>
           body: z.object({
             email: z.email(),
             name: z.string().min(1),
-            password: z.string().min(10).max(128),
+            password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
           }),
         },
         async (ctx) => {

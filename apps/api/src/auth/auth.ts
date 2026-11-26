@@ -1,3 +1,4 @@
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@repo/core'
 import type { Database } from '@repo/db'
 import { schema } from '@repo/db'
 import type { EmailJob } from '@repo/queue'
@@ -17,7 +18,7 @@ export interface AuthDeps {
   appUrl: string
   secret: string
   enqueueEmail: (job: EmailJob) => Promise<void>
-  /** Disabled in tests only. */
+  /** Disabled in tests only (AUTH_RATE_LIMIT=false). */
   rateLimit?: boolean
 }
 
@@ -60,7 +61,8 @@ export function createAuth({
       enabled: true,
       disableSignUp: true,
       requireEmailVerification: true,
-      minPasswordLength: 10,
+      minPasswordLength: PASSWORD_MIN_LENGTH,
+      maxPasswordLength: PASSWORD_MAX_LENGTH,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
         // Not awaited by Better Auth's timing-safe flow; the worker delivers it.
