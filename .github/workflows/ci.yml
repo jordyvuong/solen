@@ -16,6 +16,25 @@ jobs:
   check:
     name: Lint, types, unit tests
     runs-on: ubuntu-latest
+    # The API tests run against real Postgres and Redis.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ariane
+          POSTGRES_PASSWORD: ariane
+          POSTGRES_DB: ariane_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ariane" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://ariane:ariane@localhost:5432/ariane_test
+      TEST_REDIS_URL: redis://localhost:6379/1
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

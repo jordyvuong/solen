@@ -3,11 +3,22 @@ import { createDb } from '@repo/db'
 import { Redis } from 'ioredis'
 import { WebSocketServer } from 'ws'
 import { createApp } from './app'
+import { createAuth } from './auth/auth'
 import { loadEnv } from './env'
+import { createEmailQueue } from './mail'
 
 const env = loadEnv()
-const { client: sql } = createDb(env.DATABASE_URL)
-const redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 })
+const { db, client: sql } = createDb(env.DATABASE_URL)
+const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 1 })
+const emails = createEmailQueue(env.REDIS_URL)
+
+const auth = createAuth({
+  db,
+  redis,
+  appUrl: env.APP_URL,
+  secret: env.BETTER_AUTH_SECRET,
+  enqueueEmail: emails.enqueueEmail,
+})
 
 const app = createApp({
   checks: {
@@ -18,6 +29,7 @@ const app = createApp({
       await redis.ping()
     },
   },
+  auth: { auth, db },
   webDir: env.WEB_DIR,
 })
 
@@ -36,7 +48,7 @@ server.listen(env.API_PORT, () => {
 async function shutdown() {
   wss.close()
   server.close()
-  await Promise.allSettled([sql.end(), redis.quit()])
+  await Promise.allSettled([sql.end(), redis.quit(), emails.queue.close()])
   process.exit(0)
 }
 process.on('SIGINT', shutdown)

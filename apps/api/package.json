@@ -8,10 +8,16 @@
     "start": "tsx src/index.ts",
     "typecheck": "tsc",
     "test": "vitest run",
-    "migrate": "tsx src/migrate.ts"
+    "migrate": "tsx src/migrate.ts",
+    "auth:generate": "pnpm dlx auth@1.7.28 generate --config src/auth/cli.ts --adapter drizzle --dialect pg --output ../../packages/db/src/schema/auth.ts -y && node ../../packages/db/scripts/postprocess-auth-schema.mjs && prettier --write ../../packages/db/src/schema/auth.ts"
   },
   "dependencies": {
+    "@repo/core": "workspace:*",
     "@repo/db": "workspace:*",
+    "@repo/queue": "workspace:*",
+    "better-auth": "^1.7.28",
+    "bullmq": "^6.7.10",
+    "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "ioredis": "^6.1.0",
     "tsx": "^4.23.15",

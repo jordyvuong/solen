@@ -10,6 +10,10 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
   API_PORT: z.coerce.number().int().positive().default(3000),
+  /** Public URL of the app, e.g. https://projets.example.com (http://localhost:5173 in dev). */
+  APP_URL: z.url(),
+  /** Signs sessions and tokens. Generate with: openssl rand -base64 32 */
+  BETTER_AUTH_SECRET: z.string().min(32),
   WEB_DIR: z.string().optional(),
 })
 

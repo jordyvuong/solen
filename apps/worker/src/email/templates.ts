@@ -1,0 +1,73 @@
+import type { EmailJob } from '@repo/queue'
+
+export interface RenderedEmail {
+  subject: string
+  text: string
+  html: string
+}
+
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+
+/** Plain, light layout: email clients render dark themes unreliably. */
+function layout(paragraphs: string[], action: { label: string; url: string }, footer: string) {
+  const body = paragraphs
+    .map((p) => `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#27272a">${p}</p>`)
+    .join('')
+  return `<!doctype html>
+<html lang="fr"><body style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:Inter,ui-sans-serif,system-ui,sans-serif">
+<table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:14px">
+<tr><td style="padding:28px">
+${body}
+<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:10px 16px;border-radius:9px;background:#111113;color:#fafafa;font-size:14px;font-weight:500;text-decoration:none">${escapeHtml(action.label)}</a></p>
+<p style="margin:0;font-size:12px;line-height:1.6;color:#63636b">${footer}</p>
+</td></tr></table></body></html>`
+}
+
+export function renderEmail(job: EmailJob): RenderedEmail {
+  switch (job.template) {
+    case 'invitation': {
+      const { organizationName, inviterName, url } = job.data
+      return {
+        subject: `${inviterName} vous invite à rejoindre ${organizationName} sur Ariane`,
+        text: `${inviterName} vous invite à rejoindre ${organizationName} sur Ariane.\n\nAccepter l'invitation : ${url}\n\nCe lien est valable 7 jours. Si vous ne vous attendiez pas à cette invitation, ignorez ce message.`,
+        html: layout(
+          [
+            `<strong>${escapeHtml(inviterName)}</strong> vous invite à rejoindre <strong>${escapeHtml(organizationName)}</strong> sur Ariane.`,
+          ],
+          { label: "Accepter l'invitation", url },
+          'Ce lien est valable 7 jours. Si vous ne vous attendiez pas à cette invitation, ignorez ce message.',
+        ),
+      }
+    }
+    case 'reset-password': {
+      const { name, url } = job.data
+      return {
+        subject: 'Réinitialiser votre mot de passe Ariane',
+        text: `Bonjour ${name},\n\nPour choisir un nouveau mot de passe : ${url}\n\nCe lien est valable 1 heure. Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.`,
+        html: layout(
+          [`Bonjour ${escapeHtml(name)},`, 'Vous avez demandé à réinitialiser votre mot de passe.'],
+          { label: 'Choisir un nouveau mot de passe', url },
+          "Ce lien est valable 1 heure. Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
+        ),
+      }
+    }
+    case 'verify-email': {
+      const { name, url } = job.data
+      return {
+        subject: 'Confirmez votre adresse e-mail',
+        text: `Bonjour ${name},\n\nConfirmez votre adresse e-mail : ${url}`,
+        html: layout(
+          [`Bonjour ${escapeHtml(name)},`, 'Confirmez votre adresse e-mail pour continuer.'],
+          { label: 'Confirmer mon adresse', url },
+          "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.",
+        ),
+      }
+    }
+  }
+}

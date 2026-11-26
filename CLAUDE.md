@@ -49,16 +49,27 @@ Les paquets internes s'appellent `@repo/*` (préfixe neutre, indépendant du nom
 Node 22 (`nvm use`) et pnpm via corepack. Copier `.env.example` en `.env` au premier lancement.
 
 ```
-docker compose up -d --wait   Postgres (localhost:5433) et Redis (localhost:6380)
+docker compose up -d --wait   Postgres (5433), Redis (6380), Mailpit (mails de dev : http://localhost:8025)
 pnpm install
 pnpm db:migrate               applique les migrations Drizzle
 pnpm dev                      web (5173, proxy /api et /ws vers 3000), api (3000), worker
-pnpm lint | pnpm typecheck | pnpm test | pnpm format
+pnpm lint | pnpm typecheck | pnpm test | pnpm format   (les tests de l'API exigent docker compose)
 pnpm --filter @repo/web build && pnpm e2e   tests Playwright sur le build
-pnpm db:generate              génère une migration après un changement de packages/db/src/schema.ts
+pnpm db:generate              génère une migration après un changement de packages/db/src/schema/
+pnpm --filter @repo/api auth:generate   régénère le schéma Better Auth après un changement de plugins
 ```
 
 Ajouter un composant shadcn : `cd packages/ui && pnpm dlx shadcn@latest add <composant>`, puis l'adapter à DESIGN.md.
+
+## Authentification
+
+Better Auth, monté sur `/api/auth` (`apps/api/src/auth`). Décisions : `docs/adr/0001-organisations-et-comptes.md`.
+
+- Inscription fermée. Un compte ne se crée que par `auth.api.provisionUser` (endpoint serveur), depuis l'installation ou l'acceptation d'une invitation. Ne jamais créer d'utilisateur autrement.
+- Rôles d'organisation (admin, direction, membre) : plugin organisation, `apps/api/src/auth/permissions.ts`. Rôles de projet : tables métier, logique dans `packages/core`.
+- Toute table métier porte `organization_id` ; toute requête filtre sur l'organisation active de la session.
+- Routes protégées : middleware `requireSession` ; le JSON d'erreur est `{ "error": "<code>" }`.
+- Les mails passent par la file `email` (`packages/queue`) : l'API dépose, le worker envoie.
 
 ## Branches et versions
 

@@ -1,0 +1,57 @@
+import { z } from 'zod'
+
+/**
+ * Contract between the producers (api) and the consumers (worker) of background jobs.
+ * The api never sends emails itself: it enqueues a job and the worker delivers it.
+ */
+
+export const QUEUES = {
+  system: 'system',
+  email: 'email',
+} as const
+
+export const emailJobSchema = z.discriminatedUnion('template', [
+  z.object({
+    template: z.literal('verify-email'),
+    to: z.email(),
+    data: z.object({ name: z.string(), url: z.url() }),
+  }),
+  z.object({
+    template: z.literal('reset-password'),
+    to: z.email(),
+    data: z.object({ name: z.string(), url: z.url() }),
+  }),
+  z.object({
+    template: z.literal('invitation'),
+    to: z.email(),
+    data: z.object({
+      organizationName: z.string(),
+      inviterName: z.string(),
+      url: z.url(),
+    }),
+  }),
+])
+
+export type EmailJob = z.infer<typeof emailJobSchema>
+export type EmailTemplate = EmailJob['template']
+
+/** Retries with exponential backoff: 30 s, 1 min, 2 min, 4 min, 8 min. */
+export const EMAIL_JOB_OPTIONS = {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 30_000 },
+  removeOnComplete: 1000,
+  removeOnFail: 5000,
+} as const
+
+/** BullMQ connection options from a redis:// URL (BullMQ ships its own ioredis). */
+export function redisConnection(url: string) {
+  const { hostname, port, password, username, pathname } = new URL(url)
+  return {
+    host: hostname,
+    port: Number(port || 6379),
+    username: username || undefined,
+    password: password || undefined,
+    db: pathname.length > 1 ? Number(pathname.slice(1)) : 0,
+    maxRetriesPerRequest: null,
+  }
+}

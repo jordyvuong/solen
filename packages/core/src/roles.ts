@@ -1,18 +1,30 @@
 /**
- * Roles granted per project (or per organization for admin and executive).
- * See "Utilisateurs et rôles" in docs/cahier-des-charges.md.
+ * Roles (see "Utilisateurs et rôles" in docs/cahier-des-charges.md).
+ *
+ * Organization roles apply to the whole organization; project roles are granted
+ * per project, so one person can manage a project and contribute to another.
  */
-export const ROLES = [
-  'admin',
-  'executive',
-  'project_manager',
-  'approver',
-  'contributor',
-  'guest',
-] as const
 
-export type Role = (typeof ROLES)[number]
+export const ORG_ROLES = ['admin', 'executive', 'member'] as const
+export type OrgRole = (typeof ORG_ROLES)[number]
 
-export function isRole(value: unknown): value is Role {
-  return typeof value === 'string' && (ROLES as readonly string[]).includes(value)
+export const PROJECT_ROLES = ['project_manager', 'approver', 'contributor', 'guest'] as const
+export type ProjectRole = (typeof PROJECT_ROLES)[number]
+
+export function isOrgRole(value: unknown): value is OrgRole {
+  return typeof value === 'string' && (ORG_ROLES as readonly string[]).includes(value)
+}
+
+export function isProjectRole(value: unknown): value is ProjectRole {
+  return typeof value === 'string' && (PROJECT_ROLES as readonly string[]).includes(value)
+}
+
+/** Admins manage members, connectors, storage, thresholds and templates. */
+export function canManageOrganization(role: OrgRole): boolean {
+  return role === 'admin'
+}
+
+/** Admins and executives see every project of the organization. */
+export function canSeeAllProjects(role: OrgRole): boolean {
+  return role === 'admin' || role === 'executive'
 }

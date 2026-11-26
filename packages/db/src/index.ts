@@ -1,9 +1,9 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
-import * as schema from './schema'
+import * as schema from './schema/index'
 
-export * as schema from './schema'
-export { runMigrations } from './migrate'
+export * as schema from './schema/index'
+export { createDatabaseIfMissing, runMigrations } from './migrate'
 
 export function createDb(url: string) {
   const client = postgres(url)

@@ -17,7 +17,9 @@ FROM base AS prod-deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
+COPY packages/core/package.json packages/core/
 COPY packages/db/package.json packages/db/
+COPY packages/queue/package.json packages/queue/
 RUN pnpm install --prod --frozen-lockfile --filter "@repo/api..." --filter "@repo/worker..."
 
 FROM node:22-alpine AS runtime
@@ -28,7 +30,9 @@ WORKDIR /app
 COPY --from=prod-deps /app ./
 COPY apps/api/src apps/api/src
 COPY apps/worker/src apps/worker/src
+COPY packages/core/src packages/core/src
 COPY packages/db/src packages/db/src
+COPY packages/queue/src packages/queue/src
 COPY packages/db/drizzle packages/db/drizzle
 COPY --from=build /app/apps/web/dist apps/web/dist
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint

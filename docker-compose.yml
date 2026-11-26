@@ -1,4 +1,4 @@
-# Services de développement : Postgres et Redis.
+# Services de développement : Postgres, Redis et Mailpit.
 # Ports hôte décalés (5433, 6380) pour ne pas entrer en conflit avec une installation locale.
 name: ariane-dev
 
@@ -33,6 +33,14 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Fake SMTP server: catches every email sent in development. Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.34
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
 
 volumes:
   postgres-data:

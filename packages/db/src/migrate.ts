@@ -14,3 +14,18 @@ export async function runMigrations(url: string) {
     await client.end()
   }
 }
+
+/** Creates the database named in `url` when it does not exist (tests, first install). */
+export async function createDatabaseIfMissing(url: string) {
+  const target = new URL(url)
+  const name = decodeURIComponent(target.pathname.slice(1))
+  const admin = new URL(url)
+  admin.pathname = '/postgres'
+  const client = postgres(admin.toString(), { max: 1, onnotice: () => {} })
+  try {
+    const [row] = await client`select 1 from pg_database where datname = ${name}`
+    if (!row) await client.unsafe(`create database "${name.replaceAll('"', '""')}"`)
+  } finally {
+    await client.end()
+  }
+}

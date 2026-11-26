@@ -8,6 +8,9 @@ try {
 
 const envSchema = z.object({
   REDIS_URL: z.url(),
+  /** SMTP relay, e.g. smtp://user:pass@smtp.example.com:587 (Mailpit in dev). */
+  SMTP_URL: z.url(),
+  MAIL_FROM: z.string().min(3),
 })
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env) {
