@@ -1,0 +1,69 @@
+# CLAUDE.md — Ariane
+
+Ariane (nom de code) : plateforme open source (AGPL v3) de gestion de projets de A à Z pour PME et indépendants. Un espace par projet : cahier des charges, comptes rendus, tâches, validation par étapes, fichiers chez le client, budget et achats en option, connecteurs (Slack, GitHub, Pennylane).
+
+Le différenciateur est l'UX : une fonctionnalité qui viole un principe UX de `docs/cahier-des-charges.md` n'est pas terminée. Le style visuel est décrit dans `DESIGN.md`, le thème shadcn dans `apps/web/src/index.css` (à garder lors de l'initialisation de shadcn). Maquettes de référence : https://claude.ai/artifact/P2nWqc7pDThuBZnKwx8zRz
+
+## Langue
+
+- Interface, documentation : français.
+- Code, noms de variables, tables, API et messages de commit : anglais.
+
+## Stack
+
+- Front : React, Vite, TanStack Router, TanStack Query, Tailwind v4, shadcn/ui (Radix), cmdk, BlockNote.
+- API : Express, WebSocket, Zod pour la validation des entrées.
+- Données : PostgreSQL et Drizzle ; Redis et BullMQ pour les tâches de fond.
+- Collaboration : Yjs et Hocuspocus. Authentification : Better Auth (OIDC).
+- Stockage des fichiers : abstraction local, S3 et WebDAV.
+- Tests : Vitest (règles métier), Playwright (parcours clés).
+- Déploiement : Docker Compose et Caddy.
+
+## Monorepo (pnpm workspaces)
+
+```
+apps/web       interface React
+apps/api       API Express + WebSocket
+apps/worker    tâches BullMQ (notifications, synchronisations, sauvegardes)
+packages/core  règles métier pures, sans I/O (portes de phase, seuils d'achat, droits)
+packages/db    schéma Drizzle et migrations
+packages/storage  abstraction du stockage de fichiers
+packages/connectors/*  un paquet par connecteur
+packages/ui    composants shadcn adaptés au thème Ariane
+```
+
+## Règles
+
+- Les règles métier vivent dans `packages/core`, testées unitairement, et ne dépendent ni de la base ni du réseau.
+- Toute mutation côté client est optimiste (TanStack Query) et se resynchronise par WebSocket.
+- Aucune interaction courante ne doit afficher de chargement de plus de 300 ms.
+- Chaque action courante a un raccourci clavier et une entrée dans la palette Ctrl+K.
+- Les droits se vérifient côté API par projet et par rôle (administrateur, direction, chef de projet, valideur, contributeur, invité). Ce qu'un rôle ne voit pas n'est pas envoyé au client.
+- Chaque action sensible (validation, refus, budget, suppression) écrit dans le journal d'audit.
+- Un module désactivé est invisible dans l'interface.
+
+Les paquets internes s'appellent `@repo/*` (préfixe neutre, indépendant du nom final du produit).
+
+## Commandes
+
+Node 22 (`nvm use`) et pnpm via corepack. Copier `.env.example` en `.env` au premier lancement.
+
+```
+docker compose up -d --wait   Postgres (localhost:5433) et Redis (localhost:6380)
+pnpm install
+pnpm db:migrate               applique les migrations Drizzle
+pnpm dev                      web (5173), api (3000), worker en parallèle
+pnpm lint | pnpm typecheck | pnpm test | pnpm format
+pnpm --filter @repo/web build && pnpm e2e   tests Playwright sur le build
+pnpm db:generate              génère une migration après un changement de packages/db/src/schema.ts
+```
+
+Ajouter un composant shadcn : `cd packages/ui && pnpm dlx shadcn@latest add <composant>`, puis l'adapter à DESIGN.md.
+
+## Branches et versions
+
+Voir `CONTRIBUTING.md`. En bref : on ne commite jamais sur `main` ; une branche courte par changement (`feat/…`, `fix/…`, `chore/…`), PR, CI verte, squash merge. Titres de PR et commits au format Conventional Commits, en anglais. Chaque PR met à jour la section « Non publié » de `CHANGELOG.md`.
+
+## Feuille de route
+
+v0.1 cœur (projets, phases, tâches, validation d'étape) → v0.2 documents et édition à plusieurs → v0.3 intégrations → v0.4 budget et achats → v0.5 quotidien (accueil, Ctrl+K, import) → v1.0.

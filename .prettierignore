@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+**/routeTree.gen.ts
+packages/db/drizzle/meta
+playwright-report
+test-results
+*.md
