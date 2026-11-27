@@ -12,6 +12,9 @@ const buttonVariants = cva(
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         outline: 'border border-input bg-transparent hover:bg-secondary',
         ghost: 'hover:bg-secondary',
+        // Secondary action under a primary one on the signed-out screens (sign-in mockup).
+        // Opaque, so the background hatching does not show through.
+        soft: 'bg-card hover:bg-secondary',
         'destructive-outline':
           'border border-destructive/40 text-destructive-soft hover:bg-destructive/14',
       },

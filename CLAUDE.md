@@ -68,8 +68,12 @@ Better Auth, monté sur `/api/auth` (`apps/api/src/auth`). Décisions : `docs/ad
 - Inscription fermée. Un compte ne se crée que par `auth.api.provisionUser` (endpoint serveur), depuis l'installation ou l'acceptation d'une invitation. Ne jamais créer d'utilisateur autrement.
 - Rôles d'organisation (admin, direction, membre) : plugin organisation, `apps/api/src/auth/permissions.ts`. Rôles de projet : tables métier, logique dans `packages/core`.
 - Toute table métier porte `organization_id` ; toute requête filtre sur l'organisation active de la session.
-- Routes protégées : middleware `requireSession` ; le JSON d'erreur est `{ "error": "<code>" }`.
+- Refus par défaut : dans `apps/api/src/app.ts`, tout ce qui est monté après `requireSession` exige une session (les chemins inconnus répondent 401). Une route publique s'ajoute au-dessus, explicitement, et dans `test/access.test.ts`. Le JSON d'erreur est `{ "error": "<code>" }`.
+- WebSocket (`apps/api/src/realtime.ts`) : session et origine vérifiées à l'ouverture, session revérifiée chaque minute ; `realtime.publish(organizationId, message)` n'envoie qu'aux connexions de cette organisation.
 - Les mails passent par la file `email` (`packages/queue`) : l'API dépose, le worker envoie.
+- Double authentification (TOTP, codes de secours), lien de connexion par e-mail, Google, Microsoft et OIDC : décisions dans `docs/adr/0002-securite-de-la-connexion.md`. Un fournisseur n'est actif que si ses variables sont renseignées (`.env.example`).
+- Une organisation peut exiger la 2FA : `requireSession` répond 403 `two_factor_setup_required` tant qu'elle n'est pas activée (sauf `/api/me`, avec `allowPendingTwoFactor`).
+- Journal d'audit : table `audit_log`, actions listées dans `packages/core/src/audit.ts`. Les événements de connexion sont écrits par le plugin `auditTrail` (`apps/api/src/auth/audit-trail.ts`) ; les autres actions sensibles appellent `audit()` dans leur route.
 - Côté web : `apps/web/src/lib/session.ts` (`meQuery`, `setupQuery`). La zone `_app` exige une session, la zone `_auth` regroupe les écrans hors connexion. Les messages d'erreur en français sont dans `lib/messages.ts`.
 
 ## Branches et versions

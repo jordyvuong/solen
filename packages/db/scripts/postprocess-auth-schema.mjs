@@ -14,13 +14,27 @@ const replace = (from, to) => {
 src = src.replace(/timestamp\("([a-z_]+)"\)/g, 'timestamp("$1", { withTimezone: true })')
 
 // One membership per user and organization.
-replace(
-  'import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";',
-  'import { pgTable, text, timestamp, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";',
-)
+src = src.replace(/import \{([^}]*)\} from "drizzle-orm\/pg-core";/, (_, names) => {
+  if (!names.includes('index')) throw new Error('Expected pg-core import of index')
+  return `import {${names.replace(/,?\s*$/, '')}, uniqueIndex } from "drizzle-orm/pg-core";`
+})
 replace(
   '    index("member_userId_idx").on(table.userId),\n',
   '    index("member_userId_idx").on(table.userId),\n    uniqueIndex("member_organizationId_userId_uidx").on(table.organizationId, table.userId),\n',
+)
+
+// Flags and lists with a default are never null.
+replace(
+  'boolean("two_factor_enabled").default(false)',
+  'boolean("two_factor_enabled").default(false).notNull()',
+)
+replace(
+  'boolean("require_two_factor").default(false)',
+  'boolean("require_two_factor").default(false).notNull()',
+)
+replace(
+  'text("allowed_email_domains").array().default([])',
+  'text("allowed_email_domains").array().default([]).notNull()',
 )
 
 src =

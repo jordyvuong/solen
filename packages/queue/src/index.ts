@@ -22,6 +22,17 @@ export const emailJobSchema = z.discriminatedUnion('template', [
     data: z.object({ name: z.string(), url: z.url() }),
   }),
   z.object({
+    template: z.literal('magic-link'),
+    to: z.email(),
+    data: z.object({ name: z.string(), url: z.url() }),
+  }),
+  /** Sent instead of a link when the account uses two-factor authentication. */
+  z.object({
+    template: z.literal('magic-link-unavailable'),
+    to: z.email(),
+    data: z.object({ name: z.string(), url: z.url() }),
+  }),
+  z.object({
     template: z.literal('invitation'),
     to: z.email(),
     data: z.object({

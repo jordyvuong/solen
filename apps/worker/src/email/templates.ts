@@ -57,6 +57,32 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ),
       }
     }
+    case 'magic-link': {
+      const { name, url } = job.data
+      return {
+        subject: 'Votre lien de connexion à Ariane',
+        text: `Bonjour ${name},\n\nPour vous connecter : ${url}\n\nCe lien est valable 15 minutes et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message.`,
+        html: layout(
+          [`Bonjour ${escapeHtml(name)},`, 'Voici votre lien de connexion à Ariane.'],
+          { label: 'Me connecter', url },
+          "Ce lien est valable 15 minutes et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message.",
+        ),
+      }
+    }
+    case 'magic-link-unavailable': {
+      const { name, url } = job.data
+      const reason =
+        'Votre compte est protégé par la double authentification : la connexion par lien n’est pas disponible. Connectez-vous avec votre mot de passe et votre code.'
+      return {
+        subject: 'Connexion à Ariane : utilisez votre mot de passe',
+        text: `Bonjour ${name},\n\n${reason}\n\nSe connecter : ${url}\n\nSi vous n'avez rien demandé, ignorez ce message.`,
+        html: layout(
+          [`Bonjour ${escapeHtml(name)},`, reason],
+          { label: 'Se connecter', url },
+          "Si vous n'avez rien demandé, ignorez ce message.",
+        ),
+      }
+    }
     case 'verify-email': {
       const { name, url } = job.data
       return {

@@ -13,4 +13,6 @@ export const auth = createAuth({
   appUrl: 'http://localhost:5173',
   secret: 'cli-only-secret-cli-only-secret-00',
   enqueueEmail: async () => {},
+  audit: async () => {},
+  sso: {},
 })

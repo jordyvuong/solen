@@ -2,8 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { resetInstance } from './support/db'
 import { APP_URL } from './support/env'
 import { latestEmail } from './support/mailpit'
+import { totp } from './support/totp'
 
-// One story, in order, on a fresh instance: install, sign in, reset a password, invite.
+// One story, in order, on a fresh instance: install, sign in, reset a password,
+// invite, sign in by link, then two-factor authentication (last: it changes sign-in).
 test.describe.configure({ mode: 'serial' })
 
 // Mailpit is shared with development: unique addresses keep each run's emails apart.
@@ -22,6 +24,11 @@ const guest = {
 }
 
 test.beforeAll(resetInstance)
+
+async function signOut(page: Page) {
+  await page.getByRole('button', { name: 'Se déconnecter' }).click()
+  await expect(page).toHaveURL(/\/connexion$/)
+}
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel('E-mail professionnel').fill(email)
@@ -63,6 +70,9 @@ test('sign-out, protected pages and sign-in', async ({ page }) => {
   await expect(page.getByRole('contentinfo')).toContainText(
     `Données hébergées sur le serveur d’${admin.organization}`,
   )
+  // No provider is configured for these tests: no SSO button, no "ou" divider.
+  await expect(page.getByRole('button', { name: /Continuer avec/ })).toHaveCount(0)
+  await expect(page.getByText('ou', { exact: true })).toHaveCount(0)
 
   // The password can be shown before submitting.
   const password = page.getByLabel('Mot de passe', { exact: true })
@@ -147,5 +157,115 @@ test('invitation: a new member creates their account from the email', async ({ p
   // The link is spent.
   await guestPage.goto(email.link)
   await expect(guestPage.getByRole('heading', { name: 'Invitation introuvable' })).toBeVisible()
+  await context.close()
+})
+
+test('sign-in link: the emailed link opens a session, once', async ({ page }) => {
+  await page.goto('/connexion')
+  const sendLink = page.getByRole('button', { name: 'Recevoir un lien de connexion par e-mail' })
+  // The address is needed first.
+  await sendLink.click()
+  await expect(page.getByLabel('E-mail professionnel')).toHaveAttribute('aria-invalid', 'true')
+
+  await page.getByLabel('E-mail professionnel').fill(admin.email)
+  await sendLink.click()
+  await expect(page.getByRole('status')).toContainText(
+    'un lien de connexion vient de lui être envoyé',
+  )
+
+  const email = await latestEmail(admin.email, 'lien de connexion')
+  await page.goto(email.link)
+  await expect(page.getByRole('heading', { name: 'Bonjour Claire' })).toBeVisible()
+
+  await signOut(page)
+  await page.goto(email.link)
+  await expect(page).toHaveURL(/\/connexion\?error=INVALID_TOKEN/)
+  await expect(page.getByRole('alert')).toContainText(
+    'Ce lien de connexion a expiré ou a déjà servi',
+  )
+})
+
+let secret = ''
+let backupCodes: string[] = []
+
+test('two-factor authentication: set up from the account page', async ({ page }) => {
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await page.getByRole('link', { name: 'Mon compte' }).click()
+  await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible()
+  await expect(page.getByText('Désactivée')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Activer la double authentification' }).click()
+  await page.getByLabel('Mot de passe', { exact: true }).fill(newPassword)
+  await page.getByRole('button', { name: 'Continuer' }).click()
+
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+  secret = (await page.locator('code').textContent())!.replace(/\s/g, '')
+  await page.getByLabel('Code affiché').fill('000000')
+  await page.getByRole('button', { name: 'Activer', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Code incorrect')
+  await page.getByLabel('Code affiché').fill(totp(secret))
+  await page.getByRole('button', { name: 'Activer', exact: true }).click()
+
+  const codes = page.getByRole('list', { name: 'Codes de secours' }).getByRole('listitem')
+  await expect(codes).toHaveCount(10)
+  backupCodes = await codes.allTextContents()
+  await page.getByRole('button', { name: 'J’ai conservé mes codes' }).click()
+  await expect(page.getByText('Activée', { exact: true })).toBeVisible()
+})
+
+test('two-factor authentication: a code is asked after the password', async ({ page }) => {
+  await page.goto('/?vue=tableau')
+  await signIn(page, admin.email, newPassword)
+  await expect(page).toHaveURL(/\/verification\?redirect=/)
+  await expect(page.getByRole('heading', { name: 'Vérification en deux étapes' })).toBeVisible()
+
+  // A backup code works once instead of the app.
+  await page.getByRole('button', { name: 'Utiliser un code de secours' }).click()
+  await page.getByLabel('Code de secours').fill(backupCodes[0]!)
+  await page.getByRole('button', { name: 'Vérifier' }).click()
+  await expect(page).toHaveURL(/\/\?vue=tableau$/)
+
+  await signOut(page)
+  await signIn(page, admin.email, newPassword)
+  await expect(page).toHaveURL(/\/verification/)
+  await page.getByLabel('Code de vérification').fill(totp(secret))
+  await page.getByRole('button', { name: 'Vérifier' }).click()
+  await expect(page.getByRole('heading', { name: 'Bonjour Claire' })).toBeVisible()
+
+  // Signed in with a code: no sign-in link for this account any more.
+  await signOut(page)
+  await page.getByLabel('E-mail professionnel').fill(admin.email)
+  await page.getByRole('button', { name: 'Recevoir un lien de connexion par e-mail' }).click()
+  const email = await latestEmail(admin.email, 'utilisez votre mot de passe')
+  expect(email.link).toMatch(/\/connexion$/)
+})
+
+test('required two-factor authentication: members set it up before anything else', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await page.getByLabel('Code de vérification').fill(totp(secret))
+  await page.getByRole('button', { name: 'Vérifier' }).click()
+  await page.getByRole('link', { name: 'Paramètres' }).click()
+
+  const required = page.getByRole('switch', { name: 'Exiger la double authentification' })
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/organization/security'))
+  await required.click()
+  expect((await saved).ok()).toBe(true)
+  await expect(required).toBeChecked()
+
+  const context = await browser.newContext()
+  const guestPage = await context.newPage()
+  await guestPage.goto('/connexion')
+  await signIn(guestPage, guest.email, guest.password)
+  await expect(guestPage).toHaveURL(/\/compte$/)
+  await expect(guestPage.getByRole('alert')).toContainText(
+    `${admin.organization} exige la double authentification`,
+  )
+  await guestPage.goto('/')
+  await expect(guestPage).toHaveURL(/\/compte$/)
   await context.close()
 })

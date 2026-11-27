@@ -22,6 +22,13 @@
       "when": 1795703481803,
       "tag": "0002_drop_placeholder_organizations",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795815318808,
+      "tag": "0003_auth_security_and_audit",
+      "breakpoints": true
     }
   ]
 }

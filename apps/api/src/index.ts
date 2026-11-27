@@ -1,16 +1,20 @@
 import { createServer } from 'node:http'
 import { createDb } from '@repo/db'
 import { Redis } from 'ioredis'
-import { WebSocketServer } from 'ws'
 import { createApp } from './app'
+import { createAuditLogger } from './audit'
 import { createAuth } from './auth/auth'
+import { ssoFromEnv } from './auth/providers'
 import { loadEnv } from './env'
 import { createEmailQueue } from './mail'
+import { createRealtime } from './realtime'
 
 const env = loadEnv()
 const { db, client: sql } = createDb(env.DATABASE_URL)
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 1 })
 const emails = createEmailQueue(env.REDIS_URL)
+const audit = createAuditLogger(db)
+const sso = ssoFromEnv(env)
 
 const auth = createAuth({
   db,
@@ -18,6 +22,8 @@ const auth = createAuth({
   appUrl: env.APP_URL,
   secret: env.BETTER_AUTH_SECRET,
   enqueueEmail: emails.enqueueEmail,
+  audit,
+  sso,
   rateLimit: env.AUTH_RATE_LIMIT,
 })
 
@@ -30,24 +36,20 @@ const app = createApp({
       await redis.ping()
     },
   },
-  auth: { auth, db },
+  auth: { auth, db, audit, sso },
   webDir: env.WEB_DIR,
 })
 
 const server = createServer(app)
 
-// Notifies browsers of colleagues' changes; only the changed item is refetched.
-const wss = new WebSocketServer({ server, path: '/ws' })
-wss.on('connection', (socket) => {
-  socket.send(JSON.stringify({ type: 'hello' }))
-})
+const realtime = createRealtime({ server, auth, db, appUrl: env.APP_URL })
 
 server.listen(env.API_PORT, () => {
   console.log(`API listening on http://localhost:${env.API_PORT}`)
 })
 
 async function shutdown() {
-  wss.close()
+  await realtime.close()
   server.close()
   await Promise.allSettled([sql.end(), redis.quit(), emails.queue.close()])
   process.exit(0)

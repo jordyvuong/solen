@@ -4,6 +4,7 @@ import { asc, count, eq, sql } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
 import type { Auth } from '../auth/auth'
+import { signInProviders, type SsoConfig } from '../auth/providers'
 import { HttpError, parseBody } from '../http/errors'
 
 const setupBody = z.object({
@@ -25,17 +26,22 @@ async function hasUsers(db: Pick<Database, 'select'>) {
  * First-run setup: while no account exists, create the first one as the
  * organization's admin. Afterwards the route answers 409 forever.
  */
-export function setupRouter({ auth, db }: { auth: Auth; db: Database }) {
+export function setupRouter({ auth, db, sso = {} }: { auth: Auth; db: Database; sso?: SsoConfig }) {
   const router = Router()
 
-  // Public: the sign-in screen shows the organization's name before anyone signs in.
+  // Public: the sign-in screen shows the organization's name and the providers
+  // before anyone signs in.
   router.get('/', async (_req, res) => {
     const [organization] = await db
       .select({ name: schema.organization.name })
       .from(schema.organization)
       .orderBy(asc(schema.organization.createdAt))
       .limit(1)
-    res.json({ needsSetup: !(await hasUsers(db)), organizationName: organization?.name ?? null })
+    res.json({
+      needsSetup: !(await hasUsers(db)),
+      organizationName: organization?.name ?? null,
+      providers: signInProviders(sso),
+    })
   })
 
   router.post('/', async (req, res) => {

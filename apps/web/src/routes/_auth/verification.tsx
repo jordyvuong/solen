@@ -1,0 +1,150 @@
+import { Button } from '@repo/ui/components/button'
+import { Field } from '@repo/ui/components/field'
+import { Kbd } from '@repo/ui/components/kbd'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
+import { useState } from 'react'
+import { z } from 'zod'
+import { AuthShell, authLinkClass, FormMessage } from '#components/auth-shell'
+import { authClient } from '#lib/auth-client'
+import { readForm, type FieldErrors } from '#lib/form'
+import { errorMessage } from '#lib/messages'
+import { meQuery, safeRedirect } from '#lib/session'
+
+// Reached after a correct password on an account with two-factor authentication.
+export const Route = createFileRoute('/_auth/verification')({
+  validateSearch: z.object({ redirect: z.string().optional() }),
+  head: () => ({ meta: [{ title: 'Vérification · Ariane' }] }),
+  component: TwoFactor,
+})
+
+const codeSchema = z.object({
+  code: z
+    .string()
+    .transform((value) => value.replace(/\s/g, ''))
+    .pipe(z.string().regex(/^\d{6}$/, 'Saisissez les 6 chiffres affichés par votre application.')),
+  trustDevice: z
+    .literal('on')
+    .optional()
+    .transform((value) => value === 'on'),
+})
+
+const backupSchema = z.object({
+  code: z.string().trim().min(1, 'Saisissez un de vos codes de secours.'),
+  trustDevice: codeSchema.shape.trustDevice,
+})
+
+/** Errors after which a new code will not help: the user must sign in again. */
+const RESTART = new Set(['INVALID_TWO_FACTOR_COOKIE', 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE'])
+
+function TwoFactor() {
+  const { redirect } = Route.useSearch()
+  const { instance } = Route.useRouteContext()
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const [backup, setBackup] = useState(false)
+  const [errors, setErrors] = useState<FieldErrors>({})
+
+  const verify = useMutation({
+    mutationFn: async (input: { code: string; trustDevice: boolean; backup: boolean }) => {
+      const { error } = input.backup
+        ? await authClient.twoFactor.verifyBackupCode(input)
+        : await authClient.twoFactor.verifyTotp(input)
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: meQuery.queryKey })
+      await router.navigate({ href: safeRedirect(redirect) })
+    },
+  })
+
+  const code = verify.error && 'code' in verify.error ? String(verify.error.code) : null
+  const mustRestart = code !== null && RESTART.has(code)
+
+  return (
+    <AuthShell
+      title="Vérification en deux étapes"
+      description={
+        backup
+          ? 'Saisissez un de vos codes de secours. Chaque code ne sert qu’une fois.'
+          : 'Saisissez le code à 6 chiffres affiché par votre application d’authentification.'
+      }
+      organizationName={instance.organizationName}
+      footer={
+        <Link to="/connexion" search={{ redirect }} className={authLinkClass}>
+          Retour à la connexion
+        </Link>
+      }
+    >
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const { data, errors } = readForm(backup ? backupSchema : codeSchema, event.currentTarget)
+          setErrors(errors ?? {})
+          if (data) verify.mutate({ ...data, backup })
+        }}
+      >
+        <FormMessage>{verify.error ? errorMessage(verify.error) : null}</FormMessage>
+        {mustRestart ? (
+          <Button asChild size="lg">
+            <Link to="/connexion" search={{ redirect }}>
+              Se reconnecter
+            </Link>
+          </Button>
+        ) : (
+          <>
+            {backup ? (
+              <Field
+                key="backup"
+                label="Code de secours"
+                name="code"
+                size="lg"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                autoFocus
+                error={errors.code}
+              />
+            ) : (
+              <Field
+                key="totp"
+                label="Code de vérification"
+                name="code"
+                size="lg"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={7}
+                placeholder="123456"
+                className="[&_input]:tabular-nums [&_input]:tracking-[0.2em]"
+                autoFocus
+                error={errors.code}
+              />
+            )}
+            <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-foreground-2">
+              <input type="checkbox" name="trustDevice" className="m-0 size-4 accent-primary" />
+              Ne plus demander de code sur cet appareil pendant 30 jours
+            </label>
+            <Button type="submit" size="lg" disabled={verify.isPending} aria-keyshortcuts="Enter">
+              {verify.isPending ? 'Vérification…' : 'Vérifier'}
+              <Kbd aria-hidden>Entrée</Kbd>
+            </Button>
+            <Button
+              type="button"
+              variant="soft"
+              size="lg"
+              onClick={() => {
+                setBackup(!backup)
+                setErrors({})
+                verify.reset()
+              }}
+            >
+              {backup ? 'Utiliser le code de l’application' : 'Utiliser un code de secours'}
+            </Button>
+          </>
+        )}
+      </form>
+    </AuthShell>
+  )
+}

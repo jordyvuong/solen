@@ -1,6 +1,6 @@
 import { Button } from '@repo/ui/components/button'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Outlet, redirect, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router'
 import { authClient } from '#lib/auth-client'
 import { ROLE_LABELS } from '#lib/messages'
 import { meQuery, setupQuery } from '#lib/session'
@@ -16,6 +16,10 @@ export const Route = createFileRoute('/_app')({
         to: '/connexion',
         search: { redirect: location.href === '/' ? undefined : location.href },
       })
+    }
+    // The organization requires two-factor authentication: nothing else until it is set up.
+    if (me.security.twoFactorSetupRequired && location.pathname !== '/compte') {
+      throw redirect({ to: '/compte' })
     }
     return { me }
   },
@@ -39,8 +43,24 @@ function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex h-16 items-center justify-between gap-4 border-b px-4 sm:px-6">
-        <p className="truncate text-sm font-semibold">{me.organization?.name ?? 'Ariane'}</p>
+        <Link to="/" className="truncate text-sm font-semibold">
+          {me.organization?.name ?? 'Ariane'}
+        </Link>
         <div className="flex min-w-0 items-center gap-3">
+          <nav aria-label="Compte" className="flex items-center gap-1">
+            {me.role === 'admin' ? (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/parametres" activeProps={{ 'aria-current': 'page' }}>
+                  Paramètres
+                </Link>
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/compte" activeProps={{ 'aria-current': 'page' }}>
+                Mon compte
+              </Link>
+            </Button>
+          </nav>
           <p className="hidden min-w-0 text-right text-[13px] leading-tight sm:block">
             <span className="block truncate font-medium">{me.user.name}</span>
             {me.role ? (

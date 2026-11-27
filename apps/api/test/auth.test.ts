@@ -17,7 +17,7 @@ async function invite(email: string, role: 'member' | 'executive' | 'admin' = 'm
 describe('first-run setup', () => {
   it('is required on a fresh install', async () => {
     const res = await t.agent().get('/api/setup').expect(200)
-    expect(res.body).toEqual({ needsSetup: true, organizationName: null })
+    expect(res.body).toEqual({ needsSetup: true, organizationName: null, providers: [] })
   })
 
   it('creates the admin and the organization, then signs in', async () => {
@@ -25,6 +25,7 @@ describe('first-run setup', () => {
     expect((await t.agent().get('/api/setup')).body).toEqual({
       needsSetup: false,
       organizationName: ADMIN.organizationName,
+      providers: [],
     })
 
     const admin = await signIn(t, ADMIN.email, ADMIN.password)

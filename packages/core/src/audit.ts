@@ -1,0 +1,34 @@
+/**
+ * Actions written to the audit log. Names are stable identifiers stored in the
+ * database: add new ones, never rename existing ones.
+ */
+export const AUDIT_ACTIONS = [
+  'auth.sign_in',
+  'auth.sign_in_failed',
+  'auth.sign_in_rejected',
+  'auth.two_factor_failed',
+  'auth.password_reset',
+  'auth.password_changed',
+  'auth.two_factor_enabled',
+  'auth.two_factor_disabled',
+  'auth.backup_codes_regenerated',
+  'member.invited',
+  'member.joined',
+  'member.removed',
+  'member.role_changed',
+  'organization.security_updated',
+] as const
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number]
+
+/** How a user signed in, recorded with `auth.sign_in`. */
+export const SIGN_IN_METHODS = [
+  'password',
+  'two_factor',
+  'magic_link',
+  'google',
+  'microsoft',
+  'oidc',
+] as const
+
+export type SignInMethod = (typeof SIGN_IN_METHODS)[number]

@@ -1,15 +1,15 @@
 import { isOrgRole } from '@repo/core'
 import { schema, type Database } from '@repo/db'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { Router } from 'express'
-import type { Auth } from '../auth/auth'
-import { requireSession, sessionOf } from '../http/session'
+import { sessionOf } from '../http/session'
 
 /** The signed-in user, their organizations and their role in the active one. */
-export function meRouter({ auth, db }: { auth: Auth; db: Database }) {
+export function meRouter({ db }: { db: Database }) {
   const router = Router()
 
-  router.get('/', requireSession(auth), async (_req, res) => {
+  // Behind requireSession (app.ts); also served while the two-factor setup is pending.
+  router.get('/', async (_req, res) => {
     const { user, session } = sessionOf(res)
     const memberships = await db
       .select({
@@ -17,6 +17,7 @@ export function meRouter({ auth, db }: { auth: Auth; db: Database }) {
         name: schema.organization.name,
         slug: schema.organization.slug,
         role: schema.member.role,
+        requireTwoFactor: schema.organization.requireTwoFactor,
       })
       .from(schema.member)
       .innerJoin(schema.organization, eq(schema.organization.id, schema.member.organizationId))
@@ -35,8 +36,25 @@ export function meRouter({ auth, db }: { auth: Auth; db: Database }) {
         : null,
       role: active && isOrgRole(active.role) ? active.role : null,
       organizations: memberships.map((m) => ({ id: m.organizationId, name: m.name })),
+      security: {
+        twoFactorEnabled: Boolean(user.twoFactorEnabled),
+        /** The active organization requires it of members with a password. */
+        twoFactorRequired: active?.requireTwoFactor ?? false,
+        /** The organization requires two-factor authentication and it is not set up yet. */
+        twoFactorSetupRequired: res.locals.twoFactorSetupRequired === true,
+        hasPassword: await hasPassword(db, user.id),
+      },
     })
   })
 
   return router
+}
+
+async function hasPassword(db: Database, userId: string) {
+  const [row] = await db
+    .select({ id: schema.account.id })
+    .from(schema.account)
+    .where(and(eq(schema.account.userId, userId), eq(schema.account.providerId, 'credential')))
+    .limit(1)
+  return Boolean(row)
 }

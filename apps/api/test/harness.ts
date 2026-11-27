@@ -3,6 +3,7 @@ import type { EmailJob } from '@repo/queue'
 import { Redis } from 'ioredis'
 import request from 'supertest'
 import { createApp } from '../src/app'
+import { createAuditLogger } from '../src/audit'
 import { createAuth } from '../src/auth/auth'
 import { APP_URL, TEST_DATABASE_URL, TEST_REDIS_URL } from './env'
 
@@ -11,6 +12,7 @@ export function createTestApp() {
   const { db, client } = createDb(TEST_DATABASE_URL)
   const redis = new Redis(TEST_REDIS_URL)
   const emails: EmailJob[] = []
+  const audit = createAuditLogger(db)
 
   const auth = createAuth({
     db,
@@ -20,14 +22,28 @@ export function createTestApp() {
     enqueueEmail: async (job) => {
       emails.push(job)
     },
+    audit,
     rateLimit: false,
   })
-  const app = createApp({ checks: {}, auth: { auth, db } })
+  const app = createApp({ checks: {}, auth: { auth, db, audit } })
 
   return {
     app,
+    auth,
     db,
     emails,
+    /** Audit log entries, oldest first. */
+    async auditLog() {
+      return client<
+        {
+          action: string
+          actor_email: string | null
+          organization_id: string | null
+          metadata: Record<string, unknown>
+        }[]
+      >`
+        select action, actor_email, organization_id, metadata from audit_log order by created_at, id`
+    },
     /** A cookie-keeping client, sending the Origin header Better Auth expects. */
     agent() {
       const agent = request.agent(app)
@@ -36,7 +52,7 @@ export function createTestApp() {
     },
     async reset() {
       emails.length = 0
-      await client`truncate table "invitation", "member", "organization", "session", "account", "user" cascade`
+      await client`truncate table "audit_log", "two_factor", "invitation", "member", "organization", "session", "account", "user" cascade`
       await redis.flushdb()
     },
     async close() {

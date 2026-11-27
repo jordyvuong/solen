@@ -30,6 +30,46 @@ const AUTH_MESSAGES: Record<string, string> = {
   account_exists:
     'Un compte existe déjà pour cette adresse. Connectez-vous pour rejoindre l’équipe.',
   invitation_not_found: 'Cette invitation a expiré ou a déjà été utilisée.',
+  // Two-factor authentication
+  INVALID_CODE: 'Code incorrect. Vérifiez l’heure de votre téléphone et réessayez.',
+  INVALID_BACKUP_CODE: 'Code de secours incorrect ou déjà utilisé.',
+  INVALID_TWO_FACTOR_COOKIE: 'La vérification a expiré. Reconnectez-vous.',
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Trop d’essais. Reconnectez-vous pour recommencer.',
+  ACCOUNT_LOCKED: 'Trop d’essais : compte bloqué pendant 15 minutes.',
+  INVALID_PASSWORD: 'Mot de passe incorrect.',
+  TWO_FACTOR_SETUP_REQUIRED:
+    'Votre organisation exige la double authentification. Activez-la pour continuer.',
+  two_factor_setup_required:
+    'Votre organisation exige la double authentification. Activez-la pour continuer.',
+  two_factor_not_enabled:
+    'Activez d’abord la double authentification sur votre propre compte (Mon compte).',
+  invalid_domain: 'Un des domaines n’est pas valide (exemple : atelier-nord.fr).',
+  public_domain:
+    'Les messageries publiques (Gmail, Outlook, Orange…) ne peuvent pas être autorisées : tous leurs utilisateurs pourraient entrer.',
+  forbidden: 'Réservé aux administrateurs.',
+}
+
+/**
+ * Errors returned in the URL (`/connexion?error=…`) after Google, Microsoft, the
+ * company SSO or a sign-in link.
+ */
+const SIGN_IN_REDIRECT_MESSAGES: Record<string, string> = {
+  not_invited: 'Cette adresse n’a pas été invitée. Demandez une invitation à votre administrateur.',
+  email_not_verified:
+    'Votre fournisseur ne confirme pas cette adresse e-mail. Connectez-vous avec votre mot de passe.',
+  account_not_linked:
+    'Un compte existe déjà pour cette adresse. Connectez-vous avec votre mot de passe.',
+  signup_disabled:
+    'Cette adresse n’a pas été invitée. Demandez une invitation à votre administrateur.',
+  access_denied: 'Connexion annulée.',
+  INVALID_TOKEN: 'Ce lien de connexion a expiré ou a déjà servi. Demandez-en un nouveau.',
+  EXPIRED_TOKEN: 'Ce lien de connexion a expiré. Demandez-en un nouveau.',
+  two_factor_required:
+    'Votre compte est protégé par la double authentification : connectez-vous avec votre mot de passe.',
+}
+
+export function signInRedirectMessage(code: string) {
+  return SIGN_IN_REDIRECT_MESSAGES[code] ?? 'La connexion n’a pas abouti. Réessayez.'
 }
 
 /** A French message for an error from Better Auth (`{ code, status }`) or from the API. */

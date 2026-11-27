@@ -7,6 +7,23 @@ export interface Me {
   organization: { id: string; name: string; slug: string } | null
   role: OrgRole | null
   organizations: { id: string; name: string }[]
+  security: {
+    twoFactorEnabled: boolean
+    /** The active organization requires it of members with a password. */
+    twoFactorRequired: boolean
+    /** The organization requires two-factor authentication and it is not set up yet. */
+    twoFactorSetupRequired: boolean
+    hasPassword: boolean
+  }
+}
+
+export type SignInProviderId = 'google' | 'microsoft' | 'oidc'
+
+export interface Instance {
+  needsSetup: boolean
+  organizationName: string | null
+  /** Configured on the server; the sign-in screen shows one button per provider. */
+  providers: { id: SignInProviderId; label: string }[]
 }
 
 /** The signed-in user, or null when signed out. Cleared on sign-in and sign-out. */
@@ -23,10 +40,10 @@ export const meQuery = queryOptions({
   staleTime: Infinity,
 })
 
-/** Instance status: setup still needed, and the organization's name for the sign-in screen. */
+/** Instance status: setup still needed, the organization's name and the sign-in providers. */
 export const setupQuery = queryOptions({
   queryKey: ['setup'],
-  queryFn: () => api<{ needsSetup: boolean; organizationName: string | null }>('/setup'),
+  queryFn: () => api<Instance>('/setup'),
   staleTime: 0,
 })
 

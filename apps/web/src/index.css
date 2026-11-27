@@ -22,7 +22,7 @@
   --secondary-foreground: #111113;
   --muted: #f4f4f5;
   --muted-foreground: #63636b;
-  --subtle: #8a8a93;
+  --subtle: #6f6f78;
   --accent: #f4f4f5;
   --accent-foreground: #111113;
   --destructive: #dc2626;
@@ -55,7 +55,7 @@
   --secondary-foreground: #f4f4f5;
   --muted: #26262b;
   --muted-foreground: #9a9aa3;
-  --subtle: #6e6e78;
+  --subtle: #878791; /* 4,5:1 sur fond, panneau et carte (WCAG AA) */
   --accent: #26262b;
   --accent-foreground: #f4f4f5;
   --destructive: #ef4444;

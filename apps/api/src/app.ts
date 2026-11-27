@@ -3,10 +3,14 @@ import { join } from 'node:path'
 import type { Database } from '@repo/db'
 import { toNodeHandler } from 'better-auth/node'
 import express, { Router } from 'express'
+import type { AuditLogger } from './audit'
 import type { Auth } from './auth/auth'
+import type { SsoConfig } from './auth/providers'
 import { errorHandler, notFound } from './http/errors'
+import { requireSession } from './http/session'
 import { invitationsRouter } from './routes/invitations'
 import { meRouter } from './routes/me'
+import { organizationRouter } from './routes/organization'
 import { setupRouter } from './routes/setup'
 
 export type HealthCheck = () => Promise<void>
@@ -14,7 +18,7 @@ export type HealthCheck = () => Promise<void>
 export interface AppDeps {
   checks: Record<string, HealthCheck>
   /** Authentication and its database; omitted in tests that only cover infrastructure routes. */
-  auth?: { auth: Auth; db: Database }
+  auth?: { auth: Auth; db: Database; audit: AuditLogger; sso?: SsoConfig }
   /** Built web app (apps/web/dist) served on the same origin in production. */
   webDir?: string
 }
@@ -49,9 +53,15 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
   })
 
   if (auth) {
+    // Public routes: the only ones reachable without a session. Keep this list short.
     api.use('/setup', setupRouter(auth))
     api.use('/invitations', invitationsRouter(auth))
+
+    // Deny by default: everything mounted below requires a session, including
+    // unknown paths (401, so they do not reveal which routes exist).
+    api.use(requireSession(auth, { pendingTwoFactorPaths: ['/me'] }))
     api.use('/me', meRouter(auth))
+    api.use('/organization', organizationRouter(auth))
   }
 
   api.use(notFound)

@@ -12,10 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppCompteRouteImport } from './routes/_app/compte'
+import { Route as AppParametresRouteImport } from './routes/_app/parametres'
 import { Route as AuthConnexionRouteImport } from './routes/_auth/connexion'
 import { Route as AuthInstallationRouteImport } from './routes/_auth/installation'
 import { Route as AuthMotDePasseOublieRouteImport } from './routes/_auth/mot-de-passe-oublie'
 import { Route as AuthNouveauMotDePasseRouteImport } from './routes/_auth/nouveau-mot-de-passe'
+import { Route as AuthVerificationRouteImport } from './routes/_auth/verification'
 import { Route as InvitationIdRouteImport } from './routes/invitation.$id'
 
 const AppRoute = AppRouteImport.update({
@@ -29,6 +32,16 @@ const AuthRoute = AuthRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCompteRoute = AppCompteRouteImport.update({
+  id: '/compte',
+  path: '/compte',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppParametresRoute = AppParametresRouteImport.update({
+  id: '/parametres',
+  path: '/parametres',
   getParentRoute: () => AppRoute,
 } as any)
 const AuthConnexionRoute = AuthConnexionRouteImport.update({
@@ -51,6 +64,11 @@ const AuthNouveauMotDePasseRoute = AuthNouveauMotDePasseRouteImport.update({
   path: '/nouveau-mot-de-passe',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthVerificationRoute = AuthVerificationRouteImport.update({
+  id: '/verification',
+  path: '/verification',
+  getParentRoute: () => AuthRoute,
+} as any)
 const InvitationIdRoute = InvitationIdRouteImport.update({
   id: '/invitation/$id',
   path: '/invitation/$id',
@@ -59,28 +77,37 @@ const InvitationIdRoute = InvitationIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/compte': typeof AppCompteRoute
+  '/parametres': typeof AppParametresRoute
   '/connexion': typeof AuthConnexionRoute
   '/installation': typeof AuthInstallationRoute
   '/mot-de-passe-oublie': typeof AuthMotDePasseOublieRoute
   '/nouveau-mot-de-passe': typeof AuthNouveauMotDePasseRoute
+  '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
+  '/compte': typeof AppCompteRoute
+  '/parametres': typeof AppParametresRoute
   '/connexion': typeof AuthConnexionRoute
   '/installation': typeof AuthInstallationRoute
   '/mot-de-passe-oublie': typeof AuthMotDePasseOublieRoute
   '/nouveau-mot-de-passe': typeof AuthNouveauMotDePasseRoute
+  '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_auth': typeof AuthRouteWithChildren
+  '/_app/compte': typeof AppCompteRoute
+  '/_app/parametres': typeof AppParametresRoute
   '/_auth/connexion': typeof AuthConnexionRoute
   '/_auth/installation': typeof AuthInstallationRoute
   '/_auth/mot-de-passe-oublie': typeof AuthMotDePasseOublieRoute
   '/_auth/nouveau-mot-de-passe': typeof AuthNouveauMotDePasseRoute
+  '/_auth/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
   '/_app/': typeof AppIndexRoute
 }
@@ -88,27 +115,36 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/compte'
+    | '/parametres'
     | '/connexion'
     | '/installation'
     | '/mot-de-passe-oublie'
     | '/nouveau-mot-de-passe'
+    | '/verification'
     | '/invitation/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/compte'
+    | '/parametres'
     | '/connexion'
     | '/installation'
     | '/mot-de-passe-oublie'
     | '/nouveau-mot-de-passe'
+    | '/verification'
     | '/invitation/$id'
   id:
     | '__root__'
     | '/_app'
     | '/_auth'
+    | '/_app/compte'
+    | '/_app/parametres'
     | '/_auth/connexion'
     | '/_auth/installation'
     | '/_auth/mot-de-passe-oublie'
     | '/_auth/nouveau-mot-de-passe'
+    | '/_auth/verification'
     | '/invitation/$id'
     | '/_app/'
   fileRoutesById: FileRoutesById
@@ -142,6 +178,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/compte': {
+      id: '/_app/compte'
+      path: '/compte'
+      fullPath: '/compte'
+      preLoaderRoute: typeof AppCompteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/parametres': {
+      id: '/_app/parametres'
+      path: '/parametres'
+      fullPath: '/parametres'
+      preLoaderRoute: typeof AppParametresRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_auth/connexion': {
       id: '/_auth/connexion'
       path: '/connexion'
@@ -170,6 +220,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthNouveauMotDePasseRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/verification': {
+      id: '/_auth/verification'
+      path: '/verification'
+      fullPath: '/verification'
+      preLoaderRoute: typeof AuthVerificationRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/invitation/$id': {
       id: '/invitation/$id'
       path: '/invitation/$id'
@@ -181,10 +238,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppCompteRoute: typeof AppCompteRoute
+  AppParametresRoute: typeof AppParametresRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCompteRoute: AppCompteRoute,
+  AppParametresRoute: AppParametresRoute,
   AppIndexRoute: AppIndexRoute,
 }
 
@@ -195,6 +256,7 @@ interface AuthRouteChildren {
   AuthInstallationRoute: typeof AuthInstallationRoute
   AuthMotDePasseOublieRoute: typeof AuthMotDePasseOublieRoute
   AuthNouveauMotDePasseRoute: typeof AuthNouveauMotDePasseRoute
+  AuthVerificationRoute: typeof AuthVerificationRoute
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
@@ -202,6 +264,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthInstallationRoute: AuthInstallationRoute,
   AuthMotDePasseOublieRoute: AuthMotDePasseOublieRoute,
   AuthNouveauMotDePasseRoute: AuthNouveauMotDePasseRoute,
+  AuthVerificationRoute: AuthVerificationRoute,
 }
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)

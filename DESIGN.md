@@ -22,7 +22,7 @@ Thème sombre (par défaut). Les variables suivent la convention shadcn ; voir `
 | Texte | `--foreground` | `#F4F4F5` |
 | Texte secondaire | `--foreground-2` | `#D4D4D8` |
 | Texte atténué | `--muted-foreground` | `#9A9AA3` |
-| Texte discret (libellés, heures) | `--subtle` | `#6E6E78` |
+| Texte discret (libellés, heures) | `--subtle` | `#878791` (contraste 4,5:1 minimum sur fond, panneau et carte) |
 | Action principale | `--primary` | `#FAFAFA` sur `#111113` |
 | Accent (sélection, focus, en cours) | `--info` | `#3B82F6` |
 | Succès, terminé, validé | `--success` | `#22C55E` |
