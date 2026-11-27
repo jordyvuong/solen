@@ -24,6 +24,10 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router
   }
+  interface StaticDataRouteOption {
+    /** Page name in the top bar's breadcrumb ("Atelier Nord / Accueil"). */
+    title?: string
+  }
 }
 
 createRoot(document.getElementById('root')!).render(

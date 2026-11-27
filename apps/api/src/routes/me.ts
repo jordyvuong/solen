@@ -1,6 +1,6 @@
 import { isOrgRole } from '@repo/core'
 import { schema, type Database } from '@repo/db'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, count, eq } from 'drizzle-orm'
 import { Router } from 'express'
 import { sessionOf } from '../http/session'
 
@@ -32,7 +32,12 @@ export function meRouter({ db }: { db: Database }) {
     res.json({
       user: { id: user.id, name: user.name, email: user.email },
       organization: active
-        ? { id: active.organizationId, name: active.name, slug: active.slug }
+        ? {
+            id: active.organizationId,
+            name: active.name,
+            slug: active.slug,
+            memberCount: await memberCount(db, active.organizationId),
+          }
         : null,
       role: active && isOrgRole(active.role) ? active.role : null,
       organizations: memberships.map((m) => ({ id: m.organizationId, name: m.name })),
@@ -57,4 +62,12 @@ async function hasPassword(db: Database, userId: string) {
     .where(and(eq(schema.account.userId, userId), eq(schema.account.providerId, 'credential')))
     .limit(1)
   return Boolean(row)
+}
+
+async function memberCount(db: Database, organizationId: string) {
+  const [row] = await db
+    .select({ value: count() })
+    .from(schema.member)
+    .where(eq(schema.member.organizationId, organizationId))
+  return row?.value ?? 0
 }

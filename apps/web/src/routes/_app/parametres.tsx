@@ -1,17 +1,32 @@
 import { MAX_ALLOWED_DOMAINS, normalizeDomain } from '@repo/core'
-import { Alert, AlertDescription } from '@repo/ui/components/alert'
 import { Button } from '@repo/ui/components/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/components/card'
-import { Field } from '@repo/ui/components/field'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@repo/ui/components/dialog'
+import { EmptyState } from '@repo/ui/components/empty-state'
+import { Input } from '@repo/ui/components/input'
+import { Notice } from '@repo/ui/components/notice'
 import { Switch } from '@repo/ui/components/switch'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { FormMessage } from '#components/auth-shell'
+import { GlobeIcon } from '#components/icons'
+import {
+  SettingsBlock,
+  SettingsHeader,
+  SettingsLayout,
+  SettingsRow,
+  SettingsSection,
+} from '#components/settings'
 import { api } from '#lib/api'
-import { errorMessage, ofName } from '#lib/messages'
-import { setupQuery } from '#lib/session'
+import { errorMessage } from '#lib/messages'
+import { meQuery, setupQuery } from '#lib/session'
 
 interface SecuritySettings {
   requireTwoFactor: boolean
@@ -24,6 +39,7 @@ const securityQuery = queryOptions({
 })
 
 export const Route = createFileRoute('/_app/parametres')({
+  staticData: { title: 'Paramètres' },
   beforeLoad: ({ context }) => {
     if (context.me.role !== 'admin') throw redirect({ to: '/' })
   },
@@ -43,11 +59,11 @@ const DOMAIN_ERRORS = {
 }
 
 function Settings() {
-  const { me } = Route.useRouteContext()
+  const { me: initial } = Route.useRouteContext()
+  const { data: me = initial } = useQuery(meQuery)
   const queryClient = useQueryClient()
   const { data: settings } = useQuery(securityQuery)
   const { data: instance } = useQuery(setupQuery)
-  const switchId = useId()
   const [domainError, setDomainError] = useState<string>()
 
   // Optimistic: the switch and the list change at once, and roll back on error.
@@ -66,102 +82,70 @@ function Settings() {
     onSuccess: (saved) => queryClient.setQueryData(securityQuery.queryKey, saved),
   })
 
-  if (!settings) return null
+  if (!settings || !me) return null
   const canRequire = me.security.twoFactorEnabled || settings.requireTwoFactor
   const domains = settings.allowedEmailDomains
+  const organization = me.organization?.name ?? 'l’organisation'
 
   return (
-    <main className="mx-auto grid w-full max-w-2xl content-start gap-6 px-4 py-10">
-      <div className="grid gap-1">
-        <h1 className="text-lg font-semibold tracking-[-0.02em]">Paramètres</h1>
-        <p className="text-[13px] text-muted-foreground">
-          Sécurité {me.organization ? ofName(me.organization.name) : 'de l’organisation'}
-        </p>
-      </div>
-      <FormMessage>{save.error ? errorMessage(save.error) : null}</FormMessage>
+    <SettingsLayout me={me}>
+      <SettingsHeader
+        title="Sécurité"
+        description={`Qui peut se connecter à ${organization}, et comment.`}
+      />
+      {save.error ? <FormMessage>{errorMessage(save.error)}</FormMessage> : null}
 
-      <Card>
-        <CardContent className="flex items-start justify-between gap-6">
-          <div className="grid gap-1">
-            <label htmlFor={switchId} className="text-[15px] font-semibold">
-              Exiger la double authentification
-            </label>
-            <p id={`${switchId}-hint`} className="text-[13px] text-muted-foreground">
-              Chaque membre qui se connecte avec un mot de passe devra l’activer avant d’accéder à
-              Ariane. Les connexions par Google, Microsoft ou le SSO s’appuient sur votre
-              fournisseur.
-              {canRequire ? null : (
-                <>
-                  {' '}
-                  Activez-la d’abord sur{' '}
-                  <Link to="/compte" className="text-foreground underline underline-offset-2">
-                    votre compte
-                  </Link>
-                  .
-                </>
-              )}
-            </p>
-          </div>
-          <Switch
-            id={switchId}
-            aria-describedby={`${switchId}-hint`}
-            checked={settings.requireTwoFactor}
-            disabled={!canRequire}
-            onCheckedChange={(checked) => save.mutate({ requireTwoFactor: checked })}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Domaines autorisés</CardTitle>
-          <CardDescription>
-            Les personnes dont l’adresse se termine par un de ces domaines peuvent se connecter avec
-            Google, Microsoft ou le SSO de l’entreprise sans invitation. Elles rejoignent
-            l’organisation comme membres.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          {instance && instance.providers.length === 0 ? (
-            <Alert>
-              <AlertDescription>
-                Aucun fournisseur n’est configuré sur ce serveur : ces domaines serviront dès que
-                Google, Microsoft ou un SSO le sera.
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {domains.length > 0 ? (
-            <ul aria-label="Domaines autorisés" className="flex flex-wrap gap-2">
-              {domains.map((domain) => (
-                <li
-                  key={domain}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border bg-background pr-1 pl-3 text-[13px]"
+      <SettingsSection title="Connexion">
+        <SettingsRow
+          id="require-two-factor"
+          title="Double authentification obligatoire"
+          description={
+            canRequire ? (
+              'Pour les membres qui se connectent avec un mot de passe. Google, Microsoft et le SSO appliquent leurs propres règles.'
+            ) : (
+              <>
+                Pour les membres qui se connectent avec un mot de passe. Activez-la d’abord sur{' '}
+                <Link
+                  to="/compte/securite"
+                  className="text-foreground underline underline-offset-2"
                 >
-                  {domain}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Retirer ${domain}`}
-                    onClick={() =>
-                      save.mutate({ allowedEmailDomains: domains.filter((d) => d !== domain) })
-                    }
-                    className="size-6 rounded-md text-muted-foreground hover:text-foreground [&_svg]:size-3"
-                  >
-                    <X aria-hidden strokeWidth={2.5} />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[13px] text-muted-foreground">
-              Aucun domaine : seules les personnes invitées peuvent entrer.
-            </p>
-          )}
+                  votre compte
+                </Link>
+                .
+              </>
+            )
+          }
+          control={
+            <Switch
+              aria-labelledby="require-two-factor"
+              checked={settings.requireTwoFactor}
+              disabled={!canRequire}
+              onCheckedChange={(checked) => save.mutate({ requireTwoFactor: checked })}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title="Domaines autorisés"
+        after={
+          instance && instance.providers.length === 0 ? (
+            <Notice action={<ProvidersHelp />}>
+              Aucun fournisseur de connexion n’est encore configuré : les domaines serviront dès
+              qu’il le sera.
+            </Notice>
+          ) : null
+        }
+      >
+        <SettingsBlock>
+          <p className="text-[13px] leading-normal text-muted-foreground">
+            Une personne dont l’adresse se termine par un de ces domaines rejoint l’organisation
+            comme membre dès sa première connexion par Google, Microsoft ou SSO, sans invitation.
+          </p>
           {domains.length < MAX_ALLOWED_DOMAINS ? (
             <form
               noValidate
-              className="flex flex-wrap items-start gap-2"
+              className="flex items-start gap-2"
               onSubmit={(event) => {
                 event.preventDefault()
                 const form = event.currentTarget
@@ -178,22 +162,108 @@ function Settings() {
                 }
               }}
             >
-              <Field
-                label="Ajouter un domaine"
-                name="domain"
-                placeholder="atelier-nord.fr"
-                autoCapitalize="off"
-                spellCheck={false}
-                className="min-w-56 flex-1"
-                error={domainError}
-              />
-              <Button type="submit" variant="outline" className="mt-[19px]">
+              <div className="grid flex-1 gap-1">
+                <div className="relative">
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground"
+                  >
+                    @
+                  </span>
+                  <Input
+                    name="domain"
+                    aria-label="Domaine à autoriser"
+                    aria-invalid={domainError ? true : undefined}
+                    aria-describedby={domainError ? 'domain-error' : undefined}
+                    placeholder="atelier-nord.fr"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    className="pl-7"
+                    onChange={() => setDomainError(undefined)}
+                  />
+                </div>
+                {domainError ? (
+                  <p id="domain-error" className="text-[13px] text-destructive-soft">
+                    {domainError}
+                  </p>
+                ) : null}
+              </div>
+              <Button type="submit" variant="outline">
                 Ajouter
               </Button>
             </form>
           ) : null}
-        </CardContent>
-      </Card>
-    </main>
+        </SettingsBlock>
+        {domains.length === 0 ? (
+          <EmptyState
+            icon={<GlobeIcon />}
+            title="Aucun domaine"
+            description={`Seules les personnes invitées peuvent rejoindre ${organization}.`}
+          />
+        ) : (
+          domains.map((domain) => (
+            <SettingsRow
+              key={domain}
+              icon={<GlobeIcon />}
+              title={domain}
+              control={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Retirer ${domain}`}
+                  onClick={() =>
+                    save.mutate({ allowedEmailDomains: domains.filter((d) => d !== domain) })
+                  }
+                >
+                  Retirer
+                </Button>
+              }
+            />
+          ))
+        )}
+      </SettingsSection>
+    </SettingsLayout>
+  )
+}
+
+/** Providers are set by the server's administrator, in its environment file. */
+function ProvidersHelp() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          Configurer Google, Microsoft ou SSO
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Configurer un fournisseur de connexion</DialogTitle>
+          <DialogDescription>
+            Les fournisseurs se règlent sur le serveur, dans son fichier d’environnement, puis au
+            redémarrage d’Ariane.
+          </DialogDescription>
+        </DialogHeader>
+        <ol className="grid list-decimal gap-2 pl-5 text-[13px] text-foreground-2">
+          <li>
+            Créez une application chez le fournisseur (Google Cloud, Microsoft Entra ID, ou votre
+            serveur OpenID Connect).
+          </li>
+          <li>
+            Déclarez l’adresse de retour{' '}
+            <code className="text-foreground">
+              {window.location.origin}/api/auth/callback/google
+            </code>{' '}
+            (ou <code className="text-foreground">microsoft</code>,{' '}
+            <code className="text-foreground">oidc</code>).
+          </li>
+          <li>
+            Renseignez l’identifiant et le secret dans les variables{' '}
+            <code className="text-foreground">GOOGLE_*</code>,{' '}
+            <code className="text-foreground">MICROSOFT_*</code> ou{' '}
+            <code className="text-foreground">OIDC_*</code>, puis redémarrez Ariane.
+          </li>
+        </ol>
+      </DialogContent>
+    </Dialog>
   )
 }

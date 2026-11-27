@@ -1,12 +1,12 @@
 import { Badge } from '@repo/ui/components/badge'
 import { Button } from '@repo/ui/components/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/components/card'
 import { Field } from '@repo/ui/components/field'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { z } from 'zod'
 import { FormMessage } from '#components/auth-shell'
 import { QrCode } from '#components/qr-code'
+import { SettingsRow } from '#components/settings'
 import { authClient } from '#lib/auth-client'
 import { readForm, type FieldErrors } from '#lib/form'
 import { errorMessage, fields } from '#lib/messages'
@@ -41,6 +41,7 @@ function secretFrom(totpURI: string) {
   return secret.replace(/(.{4})/g, '$1 ').trim()
 }
 
+/** Two-factor authentication as a settings row; each step opens under it. */
 export function TwoFactorSettings({ security }: { security: Me['security'] }) {
   const queryClient = useQueryClient()
   const [step, setStep] = useState<Step>({ kind: 'idle' })
@@ -92,136 +93,141 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
     setStep({ kind: 'password', intent })
   }
 
+  const title = (
+    <span className="flex items-center gap-2">
+      Double authentification
+      {security.twoFactorEnabled ? (
+        <Badge tone="success">Activée</Badge>
+      ) : (
+        <Badge tone="neutral">Désactivée</Badge>
+      )}
+    </span>
+  )
+
+  if (!security.hasPassword) {
+    return (
+      <SettingsRow
+        title={title}
+        description="Vous vous connectez par le compte de votre entreprise : la double authentification est gérée par votre fournisseur."
+      />
+    )
+  }
+
+  const control =
+    step.kind !== 'idle' ? null : security.twoFactorEnabled ? (
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => start('codes')}>
+          Nouveaux codes de secours
+        </Button>
+        {security.twoFactorRequired ? null : (
+          <Button variant="destructive-outline" size="sm" onClick={() => start('disable')}>
+            Désactiver
+          </Button>
+        )}
+      </div>
+    ) : (
+      <Button size="sm" onClick={() => start('enable')}>
+        Activer
+      </Button>
+    )
+
   return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-1">
-          <CardTitle>Double authentification</CardTitle>
-          <CardDescription>
-            Un code de votre téléphone est demandé après le mot de passe.
-          </CardDescription>
-        </div>
-        {security.twoFactorEnabled ? (
-          <Badge tone="success">Activée</Badge>
-        ) : (
-          <Badge tone="neutral">Désactivée</Badge>
-        )}
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {!security.hasPassword ? (
-          <p className="text-[13px] text-muted-foreground">
-            Vous vous connectez par le compte de votre entreprise : la double authentification est
-            gérée par votre fournisseur.
-          </p>
-        ) : step.kind === 'password' ? (
-          <form
-            noValidate
-            className="grid max-w-sm gap-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const { data, errors } = readForm(passwordSchema, event.currentTarget)
-              setErrors(errors ?? {})
-              if (data) withPassword.mutate({ intent: step.intent, password: data.password })
-            }}
-          >
-            <p className="text-[13px] text-foreground-2">{INTENT_LABELS[step.intent].title}</p>
-            <FormMessage>
-              {withPassword.error ? errorMessage(withPassword.error) : null}
-            </FormMessage>
-            <Field
-              label="Mot de passe"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              error={errors.password}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="submit"
-                variant={step.intent === 'disable' ? 'destructive-outline' : 'default'}
-                disabled={withPassword.isPending}
-              >
-                {withPassword.isPending ? 'Vérification…' : INTENT_LABELS[step.intent].submit}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setStep({ kind: 'idle' })}>
-                Annuler
-              </Button>
-            </div>
-          </form>
-        ) : step.kind === 'scan' ? (
-          <form
-            noValidate
-            className="grid gap-5"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const { data, errors } = readForm(codeSchema, event.currentTarget)
-              setErrors(errors ?? {})
-              if (data) confirm.mutate({ code: data.code, backupCodes: step.backupCodes })
-            }}
-          >
-            <ol className="grid list-decimal gap-1 pl-5 text-[13px] text-foreground-2">
-              <li>
-                Ouvrez votre application d’authentification (Google Authenticator, Microsoft
-                Authenticator, 1Password…).
-              </li>
-              <li>Scannez ce QR code, ou saisissez la clé à la main.</li>
-              <li>Saisissez le code à 6 chiffres qu’elle affiche.</li>
-            </ol>
-            <div className="flex flex-wrap items-center gap-5">
-              <QrCode value={step.totpURI} label="QR code à scanner avec votre application" />
-              <div className="grid min-w-0 gap-1">
-                <p className="text-[13px] text-muted-foreground">Clé</p>
-                <code className="text-[13px] break-all tabular-nums select-all">
-                  {secretFrom(step.totpURI)}
-                </code>
-              </div>
-            </div>
-            <FormMessage>{confirm.error ? errorMessage(confirm.error) : null}</FormMessage>
-            <Field
-              label="Code affiché"
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={7}
-              placeholder="123456"
-              className="max-w-48 [&_input]:tracking-[0.2em] [&_input]:tabular-nums"
-              autoFocus
-              error={errors.code}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={confirm.isPending}>
-                {confirm.isPending ? 'Vérification…' : 'Activer'}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setStep({ kind: 'idle' })}>
-                Annuler
-              </Button>
-            </div>
-          </form>
-        ) : step.kind === 'codes' ? (
-          <BackupCodes codes={step.backupCodes} onDone={() => setStep({ kind: 'idle' })} />
-        ) : security.twoFactorEnabled ? (
+    <SettingsRow
+      title={title}
+      description={
+        security.twoFactorEnabled && security.twoFactorRequired
+          ? 'Un code de votre téléphone est demandé après le mot de passe. Exigée par votre organisation.'
+          : 'Un code de votre téléphone est demandé après le mot de passe.'
+      }
+      control={control}
+    >
+      {step.kind === 'password' ? (
+        <form
+          noValidate
+          className="grid max-w-sm gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const { data, errors } = readForm(passwordSchema, event.currentTarget)
+            setErrors(errors ?? {})
+            if (data) withPassword.mutate({ intent: step.intent, password: data.password })
+          }}
+        >
+          <p className="text-[13px] text-foreground-2">{INTENT_LABELS[step.intent].title}</p>
+          <FormMessage>{withPassword.error ? errorMessage(withPassword.error) : null}</FormMessage>
+          <Field
+            label="Mot de passe"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            error={errors.password}
+          />
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => start('codes')}>
-              Nouveaux codes de secours
+            <Button
+              type="submit"
+              variant={step.intent === 'disable' ? 'destructive-outline' : 'default'}
+              disabled={withPassword.isPending}
+            >
+              {withPassword.isPending ? 'Vérification…' : INTENT_LABELS[step.intent].submit}
             </Button>
-            {security.twoFactorRequired ? (
-              <p className="self-center text-[13px] text-muted-foreground">
-                Exigée par votre organisation.
-              </p>
-            ) : (
-              <Button variant="destructive-outline" onClick={() => start('disable')}>
-                Désactiver
-              </Button>
-            )}
+            <Button type="button" variant="ghost" onClick={() => setStep({ kind: 'idle' })}>
+              Annuler
+            </Button>
           </div>
-        ) : (
-          <div>
-            <Button onClick={() => start('enable')}>Activer la double authentification</Button>
+        </form>
+      ) : step.kind === 'scan' ? (
+        <form
+          noValidate
+          className="grid gap-5"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const { data, errors } = readForm(codeSchema, event.currentTarget)
+            setErrors(errors ?? {})
+            if (data) confirm.mutate({ code: data.code, backupCodes: step.backupCodes })
+          }}
+        >
+          <ol className="grid list-decimal gap-1 pl-5 text-[13px] text-foreground-2">
+            <li>
+              Ouvrez votre application d’authentification (Google Authenticator, Microsoft
+              Authenticator, 1Password…).
+            </li>
+            <li>Scannez ce QR code, ou saisissez la clé à la main.</li>
+            <li>Saisissez le code à 6 chiffres qu’elle affiche.</li>
+          </ol>
+          <div className="flex flex-wrap items-center gap-5">
+            <QrCode value={step.totpURI} label="QR code à scanner avec votre application" />
+            <div className="grid min-w-0 gap-1">
+              <p className="text-[13px] text-muted-foreground">Clé</p>
+              <code className="text-[13px] break-all tabular-nums select-all">
+                {secretFrom(step.totpURI)}
+              </code>
+            </div>
           </div>
-        )}
-      </CardContent>
-    </Card>
+          <FormMessage>{confirm.error ? errorMessage(confirm.error) : null}</FormMessage>
+          <Field
+            label="Code affiché"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={7}
+            placeholder="123456"
+            className="max-w-48 [&_input]:tracking-[0.2em] [&_input]:tabular-nums"
+            autoFocus
+            error={errors.code}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={confirm.isPending}>
+              {confirm.isPending ? 'Vérification…' : 'Activer'}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setStep({ kind: 'idle' })}>
+              Annuler
+            </Button>
+          </div>
+        </form>
+      ) : step.kind === 'codes' ? (
+        <BackupCodes codes={step.backupCodes} onDone={() => setStep({ kind: 'idle' })} />
+      ) : null}
+    </SettingsRow>
   )
 }
 
@@ -237,7 +243,7 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
       </FormMessage>
       <ul
         aria-label="Codes de secours"
-        className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-[10px] border bg-background p-4 font-mono text-[13px] tabular-nums sm:max-w-sm"
+        className="grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-[13px] tabular-nums sm:max-w-sm"
       >
         {codes.map((code) => (
           <li key={code}>{code}</li>

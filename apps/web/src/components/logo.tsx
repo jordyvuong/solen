@@ -1,8 +1,10 @@
-/** The Ariane mark: a white "A" on the accent tile (sign-in mockup). */
-export function Logo({ size = 52 }: { size?: number }) {
+import { cn } from '@repo/ui/lib/utils'
+
+/** The Ariane mark: a white "A" on the accent tile (sign-in and main mockups). */
+export function Logo({ size = 52, className }: { size?: number; className?: string }) {
   return (
     <div
-      className="flex items-center justify-center rounded-[14px] bg-info"
+      className={cn('flex flex-none items-center justify-center rounded-[14px] bg-info', className)}
       style={{ width: size, height: size }}
     >
       <svg

@@ -1,0 +1,262 @@
+import { Button } from '@repo/ui/components/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui/components/tooltip'
+import { cn } from '@repo/ui/lib/utils'
+import { Link } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
+import {
+  ApprovalIcon,
+  BellIcon,
+  CalendarIcon,
+  GitHubIcon,
+  HelpIcon,
+  HomeIcon,
+  PennylaneIcon,
+  PersonIcon,
+  SidebarIcon,
+  SlackIcon,
+} from '#components/icons'
+import { Logo } from '#components/logo'
+import type { Me } from '#lib/session'
+import { SoonTag, type IconComponent } from './soon'
+import { UserMenu } from './user-menu'
+
+const memberCount = (count: number) => `${count} membre${count > 1 ? 's' : ''}`
+
+/**
+ * Single side menu (DESIGN.md, Main and settings mockups): organization on top,
+ * navigation and projects, profile with help and notifications at the bottom.
+ * 264 px wide, or a column of icons when collapsed (Ctrl B).
+ */
+export function Sidebar({
+  me,
+  collapsed = false,
+  onToggle,
+  onNavigate,
+  onSignOut,
+}: {
+  me: Me
+  collapsed?: boolean
+  /** Desktop: collapses or expands the menu. */
+  onToggle?: () => void
+  /** Mobile: closes the side sheet after a choice. */
+  onNavigate?: () => void
+  onSignOut: () => void
+}) {
+  const toggle = onToggle ? (
+    <Hint label={collapsed ? 'Afficher le menu · Ctrl B' : 'Replier le menu · Ctrl B'}>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onToggle}
+        aria-label={collapsed ? 'Afficher le menu' : 'Replier le menu'}
+        aria-keyshortcuts="Control+B"
+        className="size-8 flex-none text-muted-foreground hover:text-foreground [&_svg]:size-[18px]"
+      >
+        <SidebarIcon />
+      </Button>
+    </Hint>
+  ) : null
+
+  return (
+    <nav
+      aria-label="Navigation principale"
+      className={cn('flex h-full flex-col pt-1.5 pb-1', collapsed ? 'items-center px-2' : 'px-1')}
+    >
+      {collapsed ? (
+        <div className="flex flex-col items-center gap-2 pb-3.5">
+          <Logo size={32} className="rounded-[9px]" />
+          <span className="sr-only">{me.organization?.name}</span>
+          {toggle}
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 px-0.5 pb-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5">
+            <Logo size={32} className="rounded-[9px]" />
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-sm font-semibold">{me.organization?.name ?? 'Ariane'}</p>
+              {me.organization ? (
+                <p className="truncate text-xs text-muted-foreground">
+                  {memberCount(me.organization.memberCount)}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          {toggle}
+        </div>
+      )}
+
+      {collapsed ? (
+        <Hint label="Nouveau projet · bientôt">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-disabled="true"
+            className="mb-3.5 cursor-default opacity-50"
+          >
+            <Plus aria-hidden />
+            <span className="sr-only">Nouveau projet (bientôt)</span>
+          </Button>
+        </Hint>
+      ) : (
+        <Button variant="outline" disabled className="mb-3.5 h-10 justify-start gap-2 text-sm">
+          <Plus aria-hidden />
+          Nouveau projet
+          <SoonTag />
+        </Button>
+      )}
+
+      <Group collapsed={collapsed}>
+        <Item
+          collapsed={collapsed}
+          icon={HomeIcon}
+          label="Ce qui m’attend"
+          to="/"
+          onNavigate={onNavigate}
+        />
+        <Item collapsed={collapsed} icon={PersonIcon} label="Mes tâches" />
+        <Item collapsed={collapsed} icon={ApprovalIcon} label="Validations" />
+        <Item collapsed={collapsed} icon={CalendarIcon} label="Réunions" />
+      </Group>
+
+      {collapsed ? null : (
+        <>
+          <Label>Projets</Label>
+          {/* No project yet: the menu offers to create the first one. */}
+          <button
+            type="button"
+            disabled
+            className="flex h-[38px] items-center gap-3 rounded-lg border border-dashed px-2.5 text-sm text-muted-foreground disabled:cursor-default"
+          >
+            <Plus aria-hidden className="size-4" />
+            Créer un projet
+            <SoonTag />
+          </button>
+        </>
+      )}
+
+      <div className="min-h-5 flex-1" />
+
+      {collapsed ? null : <Label className="pt-0">Mes comptes liés</Label>}
+      <Group collapsed={collapsed}>
+        <Item collapsed={collapsed} icon={SlackIcon} label="Slack" />
+        <Item collapsed={collapsed} icon={GitHubIcon} label="GitHub" />
+        <Item collapsed={collapsed} icon={PennylaneIcon} label="Pennylane" />
+      </Group>
+
+      <div
+        className={cn(
+          'mt-3 flex gap-1 border-t pt-3',
+          collapsed ? 'w-full flex-col items-center' : 'items-center',
+        )}
+      >
+        <div className={collapsed ? '' : 'min-w-0 flex-1'}>
+          <UserMenu me={me} onSignOut={onSignOut} compact={collapsed} />
+        </div>
+        <IconSoon icon={HelpIcon} label="Aide" />
+        <IconSoon icon={BellIcon} label="Notifications" />
+      </div>
+    </nav>
+  )
+}
+
+function Label({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        'px-2.5 pt-[22px] pb-2 text-[11px] font-semibold tracking-[0.06em] text-subtle uppercase',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+function Group({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
+  return (
+    <div className={cn('grid gap-px', collapsed && 'justify-items-center gap-1')}>{children}</div>
+  )
+}
+
+function Hint({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** Small icon button of the profile row (help, notifications), not built yet. */
+function IconSoon({ icon: Icon, label }: { icon: IconComponent; label: string }) {
+  return (
+    <Hint label={`${label} · bientôt`}>
+      <button
+        type="button"
+        aria-disabled="true"
+        aria-label={`${label} (bientôt)`}
+        className="flex size-[34px] flex-none cursor-default items-center justify-center rounded-[10px] text-[#8E8E97] opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/18 [&_svg]:size-[18px]"
+      >
+        <Icon />
+      </button>
+    </Hint>
+  )
+}
+
+const itemBase = 'flex items-center rounded-lg text-sm [&_svg]:size-[18px] [&_svg]:shrink-0'
+const itemWide = 'h-[38px] w-full gap-3 px-2.5'
+const itemIcon = 'size-10 justify-center'
+
+/** A menu entry: a link when its page exists, otherwise dimmed and marked "Bientôt". */
+function Item({
+  collapsed,
+  icon: Icon,
+  label,
+  to,
+  onNavigate,
+}: {
+  collapsed: boolean
+  icon: IconComponent
+  label: string
+  to?: '/'
+  onNavigate?: () => void
+}) {
+  const layout = collapsed ? itemIcon : itemWide
+
+  if (!to) {
+    const soon = (
+      <div
+        aria-disabled="true"
+        tabIndex={collapsed ? 0 : undefined}
+        className={cn(
+          itemBase,
+          layout,
+          'cursor-default text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/18',
+        )}
+      >
+        <Icon className="opacity-60" />
+        {collapsed ? <span className="sr-only">{label} (bientôt)</span> : label}
+        {collapsed ? null : <SoonTag />}
+      </div>
+    )
+    return collapsed ? <Hint label={`${label} · bientôt`}>{soon}</Hint> : soon
+  }
+
+  const link = (
+    <Link
+      to={to}
+      onClick={onNavigate}
+      activeOptions={{ exact: true }}
+      className={cn(
+        itemBase,
+        layout,
+        'text-foreground-2 hover:bg-foreground/5 aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground',
+      )}
+    >
+      <Icon />
+      {collapsed ? <span className="sr-only">{label}</span> : label}
+    </Link>
+  )
+  return collapsed ? <Hint label={label}>{link}</Hint> : link
+}

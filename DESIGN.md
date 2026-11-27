@@ -86,7 +86,7 @@ Thème clair : à dériver avant la v1.0 avec les mêmes rôles.
 | Pastille d'état | `badge` | point de couleur + libellé |
 | Raccourci | `kbd` | bordure fine, 11 px |
 | Carte | `card` | bordure fine, pas d'ombre |
-| Menu latéral | `sidebar` | rail d'icônes de 60 px + panneau de 268 px |
+| Menu latéral | `sidebar` | menu unique de 264 px : organisation en haut, navigation et projets, profil en bas ; repliable en icônes (Ctrl+B) |
 | Palette de commandes | `command` (cmdk) | Ctrl+K partout |
 | Onglets / vues | `toggle-group` | Liste, Tableau, Calendrier |
 | Panneau de détail | `sheet` non modal | 400 px à droite, la liste reste utilisable |

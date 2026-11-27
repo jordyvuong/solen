@@ -20,6 +20,8 @@ import { Route as AuthMotDePasseOublieRouteImport } from './routes/_auth/mot-de-
 import { Route as AuthNouveauMotDePasseRouteImport } from './routes/_auth/nouveau-mot-de-passe'
 import { Route as AuthVerificationRouteImport } from './routes/_auth/verification'
 import { Route as InvitationIdRouteImport } from './routes/invitation.$id'
+import { Route as AppCompteIndexRouteImport } from './routes/_app/compte/index'
+import { Route as AppCompteSecuriteRouteImport } from './routes/_app/compte/securite'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -74,10 +76,20 @@ const InvitationIdRoute = InvitationIdRouteImport.update({
   path: '/invitation/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppCompteIndexRoute = AppCompteIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppCompteRoute,
+} as any)
+const AppCompteSecuriteRoute = AppCompteSecuriteRouteImport.update({
+  id: '/securite',
+  path: '/securite',
+  getParentRoute: () => AppCompteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
-  '/compte': typeof AppCompteRoute
+  '/compte': typeof AppCompteRouteWithChildren
   '/parametres': typeof AppParametresRoute
   '/connexion': typeof AuthConnexionRoute
   '/installation': typeof AuthInstallationRoute
@@ -85,10 +97,11 @@ export interface FileRoutesByFullPath {
   '/nouveau-mot-de-passe': typeof AuthNouveauMotDePasseRoute
   '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
+  '/compte/securite': typeof AppCompteSecuriteRoute
+  '/compte/': typeof AppCompteIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
-  '/compte': typeof AppCompteRoute
   '/parametres': typeof AppParametresRoute
   '/connexion': typeof AuthConnexionRoute
   '/installation': typeof AuthInstallationRoute
@@ -96,12 +109,14 @@ export interface FileRoutesByTo {
   '/nouveau-mot-de-passe': typeof AuthNouveauMotDePasseRoute
   '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
+  '/compte/securite': typeof AppCompteSecuriteRoute
+  '/compte': typeof AppCompteIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_auth': typeof AuthRouteWithChildren
-  '/_app/compte': typeof AppCompteRoute
+  '/_app/compte': typeof AppCompteRouteWithChildren
   '/_app/parametres': typeof AppParametresRoute
   '/_auth/connexion': typeof AuthConnexionRoute
   '/_auth/installation': typeof AuthInstallationRoute
@@ -110,6 +125,8 @@ export interface FileRoutesById {
   '/_auth/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/compte/securite': typeof AppCompteSecuriteRoute
+  '/_app/compte/': typeof AppCompteIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -123,10 +140,11 @@ export interface FileRouteTypes {
     | '/nouveau-mot-de-passe'
     | '/verification'
     | '/invitation/$id'
+    | '/compte/securite'
+    | '/compte/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/compte'
     | '/parametres'
     | '/connexion'
     | '/installation'
@@ -134,6 +152,8 @@ export interface FileRouteTypes {
     | '/nouveau-mot-de-passe'
     | '/verification'
     | '/invitation/$id'
+    | '/compte/securite'
+    | '/compte'
   id:
     | '__root__'
     | '/_app'
@@ -147,6 +167,8 @@ export interface FileRouteTypes {
     | '/_auth/verification'
     | '/invitation/$id'
     | '/_app/'
+    | '/_app/compte/securite'
+    | '/_app/compte/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -234,17 +256,45 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InvitationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/compte/': {
+      id: '/_app/compte/'
+      path: '/'
+      fullPath: '/compte/'
+      preLoaderRoute: typeof AppCompteIndexRouteImport
+      parentRoute: typeof AppCompteRoute
+    }
+    '/_app/compte/securite': {
+      id: '/_app/compte/securite'
+      path: '/securite'
+      fullPath: '/compte/securite'
+      preLoaderRoute: typeof AppCompteSecuriteRouteImport
+      parentRoute: typeof AppCompteRoute
+    }
   }
 }
 
+interface AppCompteRouteChildren {
+  AppCompteSecuriteRoute: typeof AppCompteSecuriteRoute
+  AppCompteIndexRoute: typeof AppCompteIndexRoute
+}
+
+const AppCompteRouteChildren: AppCompteRouteChildren = {
+  AppCompteSecuriteRoute: AppCompteSecuriteRoute,
+  AppCompteIndexRoute: AppCompteIndexRoute,
+}
+
+const AppCompteRouteWithChildren = AppCompteRoute._addFileChildren(
+  AppCompteRouteChildren,
+)
+
 interface AppRouteChildren {
-  AppCompteRoute: typeof AppCompteRoute
+  AppCompteRoute: typeof AppCompteRouteWithChildren
   AppParametresRoute: typeof AppParametresRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppCompteRoute: AppCompteRoute,
+  AppCompteRoute: AppCompteRouteWithChildren,
   AppParametresRoute: AppParametresRoute,
   AppIndexRoute: AppIndexRoute,
 }

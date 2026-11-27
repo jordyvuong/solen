@@ -25,8 +25,20 @@ const guest = {
 
 test.beforeAll(resetInstance)
 
+/** The signed-in home ("Ce qui m'attend") greets the user by first name. */
+async function expectHome(page: Page, firstName: string) {
+  await expect(page.getByRole('heading', { name: 'Ce qui m’attend' })).toBeVisible()
+  await expect(page.getByText(`Bonjour ${firstName}`)).toBeVisible()
+}
+
+/** Opens the account menu (avatar at the bottom of the rail) and picks an entry. */
+async function accountMenu(page: Page, item: string) {
+  await page.getByRole('button', { name: /^Compte de / }).click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
+
 async function signOut(page: Page) {
-  await page.getByRole('button', { name: 'Se déconnecter' }).click()
+  await accountMenu(page, 'Se déconnecter')
   await expect(page).toHaveURL(/\/connexion$/)
 }
 
@@ -50,9 +62,11 @@ test('first run: the setup creates the organization and its admin', async ({ pag
   await page.getByLabel('Mot de passe', { exact: true }).fill(admin.password)
   await page.getByRole('button', { name: 'Créer l’organisation' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Bonjour Claire' })).toBeVisible()
-  await expect(page.getByRole('banner')).toContainText(admin.organization)
-  await expect(page.getByRole('banner')).toContainText('Administrateur')
+  await expectHome(page, 'Claire')
+  await expect(page.getByRole('banner')).toContainText(`${admin.organization} / Accueil`)
+  await page.getByRole('button', { name: /^Compte de / }).click()
+  await expect(page.getByRole('menu')).toContainText(`Administrateur · ${admin.organization}`)
+  await page.keyboard.press('Escape')
 
   // Setup is a one-time screen.
   await page.goto('/installation')
@@ -62,8 +76,7 @@ test('first run: the setup creates the organization and its admin', async ({ pag
 test('sign-out, protected pages and sign-in', async ({ page }) => {
   await page.goto('/connexion')
   await signIn(page, admin.email, admin.password)
-  await page.getByRole('button', { name: 'Se déconnecter' }).click()
-  await expect(page).toHaveURL(/\/connexion$/)
+  await signOut(page)
   await expect(
     page.getByRole('heading', { name: `Connexion à ${admin.organization}` }),
   ).toBeVisible()
@@ -92,7 +105,7 @@ test('sign-out, protected pages and sign-in', async ({ page }) => {
   await page.getByRole('button', { name: 'Se connecter' }).click()
   // Back where the user was going.
   await expect(page).toHaveURL(/\/\?vue=tableau$/)
-  await expect(page.getByRole('heading', { name: 'Bonjour Claire' })).toBeVisible()
+  await expectHome(page, 'Claire')
 })
 
 test('forgotten password: the emailed link sets a new one', async ({ page }) => {
@@ -123,14 +136,14 @@ test('forgotten password: the emailed link sets a new one', async ({ page }) => 
 
   await page.goto('/connexion')
   await signIn(page, admin.email, newPassword)
-  await expect(page.getByRole('heading', { name: 'Bonjour Claire' })).toBeVisible()
+  await expectHome(page, 'Claire')
 })
 
 test('invitation: a new member creates their account from the email', async ({ page, browser }) => {
   // Inviting from the interface comes with the members screen; the API is enough here.
   await page.goto('/connexion')
   await signIn(page, admin.email, newPassword)
-  await expect(page.getByRole('heading', { name: 'Bonjour Claire' })).toBeVisible()
+  await expectHome(page, 'Claire')
   const invite = await page.request.post('/api/auth/organization/invite-member', {
     headers: { Origin: APP_URL },
     data: { email: guest.email, role: 'executive' },
@@ -151,13 +164,41 @@ test('invitation: a new member creates their account from the email', async ({ p
   await guestPage.getByLabel('Mot de passe', { exact: true }).fill(guest.password)
   await guestPage.getByRole('button', { name: 'Créer mon compte' }).click()
 
-  await expect(guestPage.getByRole('heading', { name: 'Bonjour Marc' })).toBeVisible()
-  await expect(guestPage.getByRole('banner')).toContainText('Direction')
+  await expectHome(guestPage, 'Marc')
+  await guestPage.getByRole('button', { name: /^Compte de / }).click()
+  await expect(guestPage.getByRole('menu')).toContainText('Direction')
+  await guestPage.keyboard.press('Escape')
 
   // The link is spent.
   await guestPage.goto(email.link)
   await expect(guestPage.getByRole('heading', { name: 'Invitation introuvable' })).toBeVisible()
   await context.close()
+})
+
+test('app shell: Ctrl K palette and collapsible menu', async ({ page }) => {
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await expectHome(page, 'Claire')
+
+  // Ctrl B collapses the side menu to icons; the choice is remembered on this browser.
+  const linkedAccounts = page.getByText('Mes comptes liés')
+  await expect(linkedAccounts).toBeVisible()
+  await page.keyboard.press('Control+b')
+  await expect(linkedAccounts).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Afficher le menu' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ce qui m’attend' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Ce qui m’attend' })).toBeVisible()
+  await expect(linkedAccounts).toBeHidden()
+  await page.keyboard.press('Control+b')
+  await expect(linkedAccounts).toBeVisible()
+
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('sécurité du compte')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/compte\/securite$/)
+  await expect(page.getByRole('heading', { name: 'Connexion et sécurité' })).toBeVisible()
+  await signOut(page)
 })
 
 test('sign-in link: the emailed link opens a session, once', async ({ page }) => {
@@ -175,7 +216,7 @@ test('sign-in link: the emailed link opens a session, once', async ({ page }) =>
 
   const email = await latestEmail(admin.email, 'lien de connexion')
   await page.goto(email.link)
-  await expect(page.getByRole('heading', { name: 'Bonjour Claire' })).toBeVisible()
+  await expectHome(page, 'Claire')
 
   await signOut(page)
   await page.goto(email.link)
@@ -191,11 +232,12 @@ let backupCodes: string[] = []
 test('two-factor authentication: set up from the account page', async ({ page }) => {
   await page.goto('/connexion')
   await signIn(page, admin.email, newPassword)
-  await page.getByRole('link', { name: 'Mon compte' }).click()
-  await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible()
+  await accountMenu(page, 'Mon compte')
+  await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible()
+  await page.getByRole('link', { name: 'Connexion et sécurité' }).click()
   await expect(page.getByText('Désactivée')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Activer la double authentification' }).click()
+  await page.getByRole('button', { name: 'Activer', exact: true }).click()
   await page.getByLabel('Mot de passe', { exact: true }).fill(newPassword)
   await page.getByRole('button', { name: 'Continuer' }).click()
 
@@ -231,7 +273,7 @@ test('two-factor authentication: a code is asked after the password', async ({ p
   await expect(page).toHaveURL(/\/verification/)
   await page.getByLabel('Code de vérification').fill(totp(secret))
   await page.getByRole('button', { name: 'Vérifier' }).click()
-  await expect(page.getByRole('heading', { name: 'Bonjour Claire' })).toBeVisible()
+  await expectHome(page, 'Claire')
 
   // Signed in with a code: no sign-in link for this account any more.
   await signOut(page)
@@ -249,9 +291,9 @@ test('required two-factor authentication: members set it up before anything else
   await signIn(page, admin.email, newPassword)
   await page.getByLabel('Code de vérification').fill(totp(secret))
   await page.getByRole('button', { name: 'Vérifier' }).click()
-  await page.getByRole('link', { name: 'Paramètres' }).click()
+  await accountMenu(page, 'Paramètres')
 
-  const required = page.getByRole('switch', { name: 'Exiger la double authentification' })
+  const required = page.getByRole('switch', { name: 'Double authentification obligatoire' })
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/organization/security'))
   await required.click()
   expect((await saved).ok()).toBe(true)
@@ -261,11 +303,11 @@ test('required two-factor authentication: members set it up before anything else
   const guestPage = await context.newPage()
   await guestPage.goto('/connexion')
   await signIn(guestPage, guest.email, guest.password)
-  await expect(guestPage).toHaveURL(/\/compte$/)
+  await expect(guestPage).toHaveURL(/\/compte\/securite$/)
   await expect(guestPage.getByRole('alert')).toContainText(
     `${admin.organization} exige la double authentification`,
   )
   await guestPage.goto('/')
-  await expect(guestPage).toHaveURL(/\/compte$/)
+  await expect(guestPage).toHaveURL(/\/compte\/securite$/)
   await context.close()
 })

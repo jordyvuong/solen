@@ -32,7 +32,7 @@ describe('first-run setup', () => {
     const me = await admin.get('/api/me').expect(200)
     expect(me.body).toMatchObject({
       user: { name: ADMIN.name, email: ADMIN.email },
-      organization: { name: ADMIN.organizationName, slug: 'atelier-dupont-fils' },
+      organization: { name: ADMIN.organizationName, slug: 'atelier-dupont-fils', memberCount: 1 },
       role: 'admin',
     })
     expect(me.body.organizations).toHaveLength(1)

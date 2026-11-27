@@ -1,5 +1,7 @@
 /* Thème Ariane pour shadcn/ui (Tailwind v4). Voir DESIGN.md. */
 @import 'tailwindcss';
+/* Animations des menus, fenêtres et panneaux shadcn */
+@import 'tw-animate-css';
 
 /* Composants partagés du monorepo */
 @source "../../../packages/ui/src";

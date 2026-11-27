@@ -4,7 +4,7 @@ import { api, ApiError } from './api'
 
 export interface Me {
   user: { id: string; name: string; email: string }
-  organization: { id: string; name: string; slug: string } | null
+  organization: { id: string; name: string; slug: string; memberCount: number } | null
   role: OrgRole | null
   organizations: { id: string; name: string }[]
   security: {
