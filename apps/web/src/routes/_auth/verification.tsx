@@ -1,4 +1,5 @@
 import { Button } from '@repo/ui/components/button'
+import { Checkbox } from '@repo/ui/components/checkbox'
 import { Field } from '@repo/ui/components/field'
 import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -123,7 +124,7 @@ function TwoFactor() {
               />
             )}
             <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-foreground-2">
-              <input type="checkbox" name="trustDevice" className="m-0 size-4 accent-primary" />
+              <Checkbox name="trustDevice" />
               Ne plus demander de code sur cet appareil pendant 30 jours
             </label>
             <Button type="submit" size="lg" disabled={verify.isPending} aria-keyshortcuts="Enter">

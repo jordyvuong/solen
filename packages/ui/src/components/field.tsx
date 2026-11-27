@@ -1,5 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '#lib/utils'
+import { Button } from './button'
 import { Input, type InputProps } from './input'
 import { Label } from './label'
 
@@ -39,27 +41,16 @@ export function Field({ label, hint, error, aside, className, type, size, ...pro
           {...props}
         />
         {isPassword ? (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => setRevealed((value) => !value)}
             aria-label={revealed ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-            className="absolute top-1/2 right-1.5 flex size-[30px] -translate-y-1/2 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+            className="absolute top-1/2 right-1.5 size-[30px] -translate-y-1/2 rounded-[7px] text-muted-foreground hover:text-foreground [&_svg]:size-[17px]"
           >
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-              <circle cx="12" cy="12" r="3" />
-              {revealed ? <path d="M3 3l18 18" /> : null}
-            </svg>
-          </button>
+            {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          </Button>
         ) : null}
       </div>
       {error ? (

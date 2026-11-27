@@ -59,7 +59,7 @@ pnpm db:generate              génère une migration après un changement de pac
 pnpm --filter @repo/api auth:generate   régénère le schéma Better Auth après un changement de plugins
 ```
 
-Ajouter un composant shadcn : `cd packages/ui && pnpm dlx shadcn@latest add <composant>`, puis l'adapter à DESIGN.md.
+Ajouter un composant shadcn : `pnpm --filter @repo/ui component <composant>` (le script corrige l'import de `cn` que le CLI écrit mal), puis l'adapter à DESIGN.md. Composants génériques et interactifs : shadcn ; composants propres à Ariane (mise en page, logo, QR code, frise des phases) : écrits à la main. Icônes génériques : `lucide-react` (version épinglée).
 
 ## Authentification
 

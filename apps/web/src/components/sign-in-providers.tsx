@@ -1,3 +1,4 @@
+import { Button } from '@repo/ui/components/button'
 import type { SignInProviderId } from '#lib/session'
 
 const ICONS: Record<SignInProviderId, string> = {
@@ -22,25 +23,20 @@ export function SignInProviders({
     <>
       <div className="flex flex-col gap-2.5">
         {providers.map((provider) => (
-          <button
+          <Button
             key={provider.id}
             type="button"
+            variant="outline"
+            size="lg"
             disabled={pending !== null}
             onClick={() => onSelect(provider.id)}
-            className="flex h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-input bg-card text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-60"
+            className="w-full gap-2.5 bg-card [&_svg]:size-[18px]"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-              className="flex-none"
-            >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path fillRule="evenodd" d={ICONS[provider.id]} />
             </svg>
             {pending === provider.id ? 'Redirection…' : provider.label}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">

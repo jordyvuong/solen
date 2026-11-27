@@ -1,10 +1,12 @@
 import { MAX_ALLOWED_DOMAINS, normalizeDomain } from '@repo/core'
+import { Alert, AlertDescription } from '@repo/ui/components/alert'
 import { Button } from '@repo/ui/components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/components/card'
 import { Field } from '@repo/ui/components/field'
 import { Switch } from '@repo/ui/components/switch'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormMessage } from '#components/auth-shell'
 import { api } from '#lib/api'
@@ -121,10 +123,12 @@ function Settings() {
         </CardHeader>
         <CardContent className="grid gap-4">
           {instance && instance.providers.length === 0 ? (
-            <p className="rounded-[10px] border bg-background px-3 py-2.5 text-[13px] text-muted-foreground">
-              Aucun fournisseur n’est configuré sur ce serveur : ces domaines serviront dès que
-              Google, Microsoft ou un SSO le sera.
-            </p>
+            <Alert>
+              <AlertDescription>
+                Aucun fournisseur n’est configuré sur ce serveur : ces domaines serviront dès que
+                Google, Microsoft ou un SSO le sera.
+              </AlertDescription>
+            </Alert>
           ) : null}
           {domains.length > 0 ? (
             <ul aria-label="Domaines autorisés" className="flex flex-wrap gap-2">
@@ -134,26 +138,18 @@ function Settings() {
                   className="inline-flex h-8 items-center gap-1 rounded-lg border bg-background pr-1 pl-3 text-[13px]"
                 >
                   {domain}
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     aria-label={`Retirer ${domain}`}
                     onClick={() =>
                       save.mutate({ allowedEmailDomains: domains.filter((d) => d !== domain) })
                     }
-                    className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    className="size-6 rounded-md text-muted-foreground hover:text-foreground [&_svg]:size-3"
                   >
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      aria-hidden="true"
-                    >
-                      <path d="M6 6l12 12M18 6 6 18" />
-                    </svg>
-                  </button>
+                    <X aria-hidden strokeWidth={2.5} />
+                  </Button>
                 </li>
               ))}
             </ul>

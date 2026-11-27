@@ -1,4 +1,5 @@
 import { Button } from '@repo/ui/components/button'
+import { Checkbox } from '@repo/ui/components/checkbox'
 import { Field } from '@repo/ui/components/field'
 import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -181,12 +182,7 @@ function SignIn() {
           }
         />
         <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-foreground-2">
-          <input
-            type="checkbox"
-            name="rememberMe"
-            defaultChecked
-            className="m-0 size-4 accent-primary"
-          />
+          <Checkbox name="rememberMe" defaultChecked />
           Rester connecté sur cet appareil
         </label>
         <Button type="submit" size="lg" disabled={signIn.isPending} aria-keyshortcuts="Enter">

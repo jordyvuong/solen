@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from '@repo/ui/components/alert'
 import type { ReactNode } from 'react'
 import { ofName } from '#lib/messages'
 import { Logo } from './logo'
@@ -71,7 +72,7 @@ export function AuthShell({
   )
 }
 
-/** Form-level message, announced as soon as it appears. */
+/** Form-level message, announced as soon as it appears; renders nothing when empty. */
 export function FormMessage({
   tone = 'error',
   children,
@@ -81,16 +82,9 @@ export function FormMessage({
 }) {
   if (!children) return null
   return (
-    <p
-      role={tone === 'error' ? 'alert' : 'status'}
-      className={
-        tone === 'error'
-          ? 'rounded-[10px] border border-destructive/30 bg-destructive/14 px-3 py-2.5 text-[13px] text-destructive-soft'
-          : 'rounded-[10px] border border-success/30 bg-success/14 px-3 py-2.5 text-[13px] text-success-soft'
-      }
-    >
-      {children}
-    </p>
+    <Alert variant={tone === 'error' ? 'destructive' : 'success'}>
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
   )
 }
 
