@@ -8,6 +8,15 @@ const ICONS: Record<SignInProviderId, string> = {
   oidc: 'M7 14a5 5 0 1 1 4.6-7H22v4h-2v3h-3v-3h-5.4A5 5 0 0 1 7 14zm0-3a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
 }
 
+/** Mark of a sign-in provider (generic shapes, not the brands' logos). */
+export function ProviderIcon({ id, className }: { id: SignInProviderId; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path fillRule="evenodd" d={ICONS[id]} />
+    </svg>
+  )
+}
+
 /** Google, Microsoft and company SSO buttons, as configured on the server. */
 export function SignInProviders({
   providers,
@@ -32,9 +41,7 @@ export function SignInProviders({
             onClick={() => onSelect(provider.id)}
             className="w-full gap-2.5 bg-card [&_svg]:size-[18px]"
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path fillRule="evenodd" d={ICONS[provider.id]} />
-            </svg>
+            <ProviderIcon id={provider.id} />
             {pending === provider.id ? 'Redirection…' : provider.label}
           </Button>
         ))}

@@ -1,8 +1,9 @@
 import { Badge } from '@repo/ui/components/badge'
 import { Button } from '@repo/ui/components/button'
+import { CodeField } from '@repo/ui/components/code-field'
 import { TextField } from '@repo/ui/components/text-field'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { z } from 'zod'
 import { FormMessage } from '#components/auth-shell'
 import { QrCode } from '#components/qr-code'
@@ -46,6 +47,9 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
   const queryClient = useQueryClient()
   const [step, setStep] = useState<Step>({ kind: 'idle' })
   const [errors, setErrors] = useState<FieldErrors>({})
+  const scanFormRef = useRef<HTMLFormElement>(null)
+  // Bumped on a wrong code: the field remounts empty and focused for the next try.
+  const [attempt, setAttempt] = useState(0)
 
   const withPassword = useMutation({
     mutationFn: async ({
@@ -81,6 +85,7 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
       const { error } = await authClient.twoFactor.verifyTotp({ code })
       if (error) throw error
     },
+    onError: () => setAttempt((value) => value + 1),
     onSuccess: async (_, { backupCodes }) => {
       setStep({ kind: 'codes', backupCodes })
       await queryClient.invalidateQueries({ queryKey: meQuery.queryKey })
@@ -177,6 +182,7 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
         </form>
       ) : step.kind === 'scan' ? (
         <form
+          ref={scanFormRef}
           noValidate
           className="grid gap-5"
           onSubmit={(event) => {
@@ -204,15 +210,12 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
             </div>
           </div>
           <FormMessage>{confirm.error ? errorMessage(confirm.error) : null}</FormMessage>
-          <TextField
+          <CodeField
+            key={attempt}
             label="Code affiché"
             name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={7}
-            placeholder="123456"
-            className="max-w-48 [&_input]:tracking-[0.2em] [&_input]:tabular-nums"
             autoFocus
+            onComplete={() => scanFormRef.current?.requestSubmit()}
             error={errors.code}
           />
           <div className="flex flex-wrap gap-2">

@@ -1,7 +1,6 @@
 import { Button } from '@repo/ui/components/button'
 import { Checkbox } from '@repo/ui/components/checkbox'
 import { TextField } from '@repo/ui/components/text-field'
-import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useRouter } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -183,9 +182,8 @@ function SignIn() {
           <Checkbox name="rememberMe" defaultChecked />
           Rester connecté sur cet appareil
         </label>
-        <Button type="submit" size="lg" disabled={signIn.isPending} aria-keyshortcuts="Enter">
+        <Button type="submit" size="lg" disabled={signIn.isPending}>
           {signIn.isPending ? 'Connexion…' : 'Se connecter'}
-          <Kbd aria-hidden>Entrée</Kbd>
         </Button>
         <Button
           type="button"

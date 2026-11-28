@@ -1,6 +1,5 @@
 import { Button } from '@repo/ui/components/button'
 import { TextField } from '@repo/ui/components/text-field'
-import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -93,9 +92,8 @@ function Setup() {
           hint={PASSWORD_HINT}
           error={errors.password}
         />
-        <Button type="submit" size="lg" disabled={setup.isPending} aria-keyshortcuts="Enter">
+        <Button type="submit" size="lg" disabled={setup.isPending}>
           {setup.isPending ? 'Création…' : 'Créer l’organisation'}
-          <Kbd aria-hidden>Entrée</Kbd>
         </Button>
       </form>
     </AuthShell>

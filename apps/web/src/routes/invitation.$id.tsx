@@ -1,6 +1,5 @@
 import { Button } from '@repo/ui/components/button'
 import { TextField } from '@repo/ui/components/text-field'
-import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -167,9 +166,8 @@ function InvitationPage() {
             autoFocus
             error={errors.password}
           />
-          <Button type="submit" size="lg" disabled={join.isPending} aria-keyshortcuts="Enter">
+          <Button type="submit" size="lg" disabled={join.isPending}>
             {join.isPending ? 'Connexion…' : 'Se connecter et rejoindre'}
-            <Kbd aria-hidden>Entrée</Kbd>
           </Button>
         </form>
       </AuthShell>
@@ -209,9 +207,8 @@ function InvitationPage() {
           hint={PASSWORD_HINT}
           error={errors.password}
         />
-        <Button type="submit" size="lg" disabled={create.isPending} aria-keyshortcuts="Enter">
+        <Button type="submit" size="lg" disabled={create.isPending}>
           {create.isPending ? 'Création du compte…' : 'Créer mon compte'}
-          <Kbd aria-hidden>Entrée</Kbd>
         </Button>
       </form>
     </AuthShell>

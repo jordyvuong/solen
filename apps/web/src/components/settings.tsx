@@ -14,6 +14,7 @@ import {
   TemplatesIcon,
 } from '#components/icons'
 import type { Me } from '#lib/session'
+import { Expand, Fade } from './expand'
 
 type Entry =
   | { label: string; icon: IconComponent; to: LinkProps['to'] }
@@ -64,11 +65,12 @@ const itemClass =
 
 /**
  * Settings pages (mockup "Paramètres — Sécurité"): a 220 px menu grouped by
- * scope, the page beside it, the whole centered and at most 1,040 px wide.
+ * scope, the page beside it, the whole centered and at most 1,120 px wide (wider than the
+ * mockup, so a row description fits beside its buttons).
  */
 export function SettingsLayout({ me, children }: { me: Me; children: ReactNode }) {
   return (
-    <div className="mx-auto flex max-w-[1040px] flex-col gap-8 px-4 pt-6 pb-12 sm:px-10 sm:pt-9 md:flex-row md:items-start md:gap-12">
+    <div className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pt-6 pb-12 sm:px-10 sm:pt-9 md:flex-row md:items-start md:gap-12">
       <nav aria-label="Paramètres" className="flex flex-col gap-0.5 md:w-[220px] md:flex-none">
         {groupsFor(me).map((group, index) => (
           <div key={group.label} className="contents">
@@ -178,9 +180,9 @@ export function SettingsRow({
             </div>
           ) : null}
         </div>
-        {control}
+        <Fade>{control}</Fade>
       </div>
-      {children ? <div className="mt-4">{children}</div> : null}
+      <Expand>{children}</Expand>
     </div>
   )
 }

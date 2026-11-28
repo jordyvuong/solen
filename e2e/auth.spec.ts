@@ -243,11 +243,10 @@ test('two-factor authentication: set up from the account page', async ({ page })
 
   await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
   secret = (await page.locator('code').textContent())!.replace(/\s/g, '')
+  // The six digits submit the form on their own.
   await page.getByLabel('Code affiché').fill('000000')
-  await page.getByRole('button', { name: 'Activer', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Code incorrect')
   await page.getByLabel('Code affiché').fill(totp(secret))
-  await page.getByRole('button', { name: 'Activer', exact: true }).click()
 
   const codes = page.getByRole('list', { name: 'Codes de secours' }).getByRole('listitem')
   await expect(codes).toHaveCount(10)
@@ -272,7 +271,6 @@ test('two-factor authentication: a code is asked after the password', async ({ p
   await signIn(page, admin.email, newPassword)
   await expect(page).toHaveURL(/\/verification/)
   await page.getByLabel('Code de vérification').fill(totp(secret))
-  await page.getByRole('button', { name: 'Vérifier' }).click()
   await expectHome(page, 'Claire')
 
   // Signed in with a code: no sign-in link for this account any more.
@@ -290,8 +288,20 @@ test('required two-factor authentication: members set it up before anything else
   await page.goto('/connexion')
   await signIn(page, admin.email, newPassword)
   await page.getByLabel('Code de vérification').fill(totp(secret))
-  await page.getByRole('button', { name: 'Vérifier' }).click()
   await accountMenu(page, 'Paramètres')
+
+  // Setting up a company sign-in: the values to paste at the provider are ready to copy.
+  await page.getByRole('button', { name: 'Configurer', exact: true }).click()
+  const setup = page.getByRole('dialog', { name: 'Connexion avec un compte d’entreprise' })
+  await expect(setup.getByRole('textbox', { name: 'URI de redirection autorisé' })).toHaveValue(
+    /\/api\/auth\/callback\/google$/,
+  )
+  await setup.getByText('Microsoft 365').click()
+  await expect(setup.getByRole('textbox', { name: 'URI de redirection' })).toHaveValue(
+    /\/api\/auth\/callback\/microsoft$/,
+  )
+  await setup.getByRole('button', { name: 'Fermer' }).click()
+  await expect(setup).toBeHidden()
 
   const required = page.getByRole('switch', { name: 'Double authentification obligatoire' })
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/organization/security'))

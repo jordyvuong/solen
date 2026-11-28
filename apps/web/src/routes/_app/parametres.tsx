@@ -2,14 +2,6 @@ import { MAX_ALLOWED_DOMAINS, normalizeDomain } from '@repo/core'
 import { Alert, AlertDescription } from '@repo/ui/components/alert'
 import { Button } from '@repo/ui/components/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@repo/ui/components/dialog'
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -24,6 +16,7 @@ import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { FormMessage } from '#components/auth-shell'
 import { GlobeIcon } from '#components/icons'
+import { ProvidersSetup } from '#components/providers-setup'
 import {
   SettingsBlock,
   SettingsHeader,
@@ -71,6 +64,7 @@ function Settings() {
   const queryClient = useQueryClient()
   const { data: settings } = useQuery(securityQuery)
   const { data: instance } = useQuery(setupQuery)
+  const activeProviders = instance?.providers.map((provider) => provider.id) ?? []
   const [domainError, setDomainError] = useState<string>()
 
   // Optimistic: the switch and the list change at once, and roll back on error.
@@ -131,6 +125,15 @@ function Settings() {
             />
           }
         />
+        <SettingsRow
+          title="Comptes d’entreprise"
+          description={
+            instance && instance.providers.length > 0
+              ? `Actifs : ${instance.providers.map((provider) => provider.label.replace(/^Continuer avec /, '')).join(', ')}.`
+              : 'Connexion avec Google Workspace, Microsoft 365 ou le SSO de votre entreprise.'
+          }
+          control={<ProvidersSetup active={activeProviders} trigger="Configurer" />}
+        />
       </SettingsSection>
 
       <SettingsSection
@@ -144,7 +147,10 @@ function Settings() {
                 Aucun fournisseur de connexion n’est encore configuré : les domaines serviront dès
                 qu’il le sera.
                 <div className="mt-1.5">
-                  <ProvidersHelp />
+                  <ProvidersSetup
+                    active={activeProviders}
+                    trigger="Configurer Google, Microsoft ou SSO"
+                  />
                 </div>
               </AlertDescription>
             </Alert>
@@ -247,41 +253,3 @@ function Settings() {
 }
 
 /** Providers are set by the server's administrator, in its environment file. */
-function ProvidersHelp() {
-  return (
-    <Dialog>
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>
-        Configurer Google, Microsoft ou SSO
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Configurer un fournisseur de connexion</DialogTitle>
-          <DialogDescription>
-            Les fournisseurs se règlent sur le serveur, dans son fichier d’environnement, puis au
-            redémarrage d’Ariane.
-          </DialogDescription>
-        </DialogHeader>
-        <ol className="grid list-decimal gap-2 pl-5 text-[13px] text-foreground-2">
-          <li>
-            Créez une application chez le fournisseur (Google Cloud, Microsoft Entra ID, ou votre
-            serveur OpenID Connect).
-          </li>
-          <li>
-            Déclarez l’adresse de retour{' '}
-            <code className="text-foreground">
-              {window.location.origin}/api/auth/callback/google
-            </code>{' '}
-            (ou <code className="text-foreground">microsoft</code>,{' '}
-            <code className="text-foreground">oidc</code>).
-          </li>
-          <li>
-            Renseignez l’identifiant et le secret dans les variables{' '}
-            <code className="text-foreground">GOOGLE_*</code>,{' '}
-            <code className="text-foreground">MICROSOFT_*</code> ou{' '}
-            <code className="text-foreground">OIDC_*</code>, puis redémarrez Ariane.
-          </li>
-        </ol>
-      </DialogContent>
-    </Dialog>
-  )
-}

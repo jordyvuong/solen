@@ -1,6 +1,5 @@
 import { Button } from '@repo/ui/components/button'
 import { TextField } from '@repo/ui/components/text-field'
-import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -84,9 +83,8 @@ function ForgotPassword() {
           autoFocus
           error={errors.email}
         />
-        <Button type="submit" size="lg" disabled={request.isPending} aria-keyshortcuts="Enter">
+        <Button type="submit" size="lg" disabled={request.isPending}>
           {request.isPending ? 'Envoi…' : 'Envoyer le lien'}
-          <Kbd aria-hidden>Entrée</Kbd>
         </Button>
       </form>
     </AuthShell>

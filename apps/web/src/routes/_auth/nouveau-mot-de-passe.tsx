@@ -1,6 +1,5 @@
 import { Button } from '@repo/ui/components/button'
 import { TextField } from '@repo/ui/components/text-field'
-import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -95,9 +94,8 @@ function ResetPassword() {
           autoComplete="new-password"
           error={errors.confirmation}
         />
-        <Button type="submit" size="lg" disabled={reset.isPending} aria-keyshortcuts="Enter">
+        <Button type="submit" size="lg" disabled={reset.isPending}>
           {reset.isPending ? 'Enregistrement…' : 'Enregistrer'}
-          <Kbd aria-hidden>Entrée</Kbd>
         </Button>
       </form>
     </AuthShell>

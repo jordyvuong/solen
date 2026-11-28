@@ -1,10 +1,10 @@
 import { Button } from '@repo/ui/components/button'
 import { Checkbox } from '@repo/ui/components/checkbox'
+import { CodeField } from '@repo/ui/components/code-field'
 import { TextField } from '@repo/ui/components/text-field'
-import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { z } from 'zod'
 import { AuthShell, authLinkClass, FormMessage } from '#components/auth-shell'
 import { authClient } from '#lib/auth-client'
@@ -45,6 +45,9 @@ function TwoFactor() {
   const queryClient = useQueryClient()
   const [backup, setBackup] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
+  const formRef = useRef<HTMLFormElement>(null)
+  // Bumped on a wrong code: the field remounts empty and focused for the next try.
+  const [attempt, setAttempt] = useState(0)
 
   const verify = useMutation({
     mutationFn: async (input: { code: string; trustDevice: boolean; backup: boolean }) => {
@@ -53,6 +56,7 @@ function TwoFactor() {
         : await authClient.twoFactor.verifyTotp(input)
       if (error) throw error
     },
+    onError: () => setAttempt((value) => value + 1),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: meQuery.queryKey })
       await router.navigate({ href: safeRedirect(redirect) })
@@ -78,6 +82,7 @@ function TwoFactor() {
       }
     >
       <form
+        ref={formRef}
         noValidate
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -110,16 +115,13 @@ function TwoFactor() {
                 error={errors.code}
               />
             ) : (
-              <TextField
-                key="totp"
+              <CodeField
+                key={`totp-${attempt}`}
                 label="Code de vérification"
+                centered
                 name="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={7}
-                placeholder="123456"
-                className="[&_input]:tabular-nums [&_input]:tracking-[0.2em]"
                 autoFocus
+                onComplete={() => formRef.current?.requestSubmit()}
                 error={errors.code}
               />
             )}
@@ -127,9 +129,8 @@ function TwoFactor() {
               <Checkbox name="trustDevice" />
               Ne plus demander de code sur cet appareil pendant 30 jours
             </label>
-            <Button type="submit" size="lg" disabled={verify.isPending} aria-keyshortcuts="Enter">
+            <Button type="submit" size="lg" disabled={verify.isPending}>
               {verify.isPending ? 'Vérification…' : 'Vérifier'}
-              <Kbd aria-hidden>Entrée</Kbd>
             </Button>
             <Button
               type="button"

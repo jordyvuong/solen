@@ -22,6 +22,7 @@
     "@tanstack/react-router": "^1.170.46",
     "better-auth": "^1.7.28",
     "lucide-react": "1.72.0",
+    "motion": "14.11.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "uqr": "^0.1.3",
