@@ -11,6 +11,7 @@ import { requireSession } from './http/session'
 import { invitationsRouter } from './routes/invitations'
 import { meRouter } from './routes/me'
 import { organizationRouter } from './routes/organization'
+import { projectsRouter, type Publish } from './routes/projects'
 import { setupRouter } from './routes/setup'
 
 export type HealthCheck = () => Promise<void>
@@ -18,7 +19,14 @@ export type HealthCheck = () => Promise<void>
 export interface AppDeps {
   checks: Record<string, HealthCheck>
   /** Authentication and its database; omitted in tests that only cover infrastructure routes. */
-  auth?: { auth: Auth; db: Database; audit: AuditLogger; sso?: SsoConfig }
+  auth?: {
+    auth: Auth
+    db: Database
+    audit: AuditLogger
+    sso?: SsoConfig
+    /** Realtime push to an organization's open tabs (realtime.ts). */
+    publish?: Publish
+  }
   /** Built web app (apps/web/dist) served on the same origin in production. */
   webDir?: string
 }
@@ -62,6 +70,7 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     api.use(requireSession(auth, { pendingTwoFactorPaths: ['/me'] }))
     api.use('/me', meRouter(auth))
     api.use('/organization', organizationRouter(auth))
+    api.use('/projects', projectsRouter(auth))
   }
 
   api.use(notFound)

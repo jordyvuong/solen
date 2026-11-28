@@ -2,6 +2,7 @@ import { account, invitation, member, organization, session, twoFactor, user } f
 
 export * from './audit'
 export * from './auth'
+export * from './projects'
 
 /** Tables managed by Better Auth, passed to its Drizzle adapter. */
 export const authTables = { user, session, account, organization, member, invitation, twoFactor }

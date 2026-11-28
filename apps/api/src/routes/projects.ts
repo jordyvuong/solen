@@ -1,0 +1,584 @@
+import {
+  canCreateProject,
+  canSeeAllProjects,
+  hasProjectManager,
+  isDateRange,
+  isIsoDate,
+  isReorder,
+  MAX_PHASES,
+  PHASE_NAME_MAX,
+  PROJECT_MODULES,
+  PROJECT_NAME_MAX,
+  PROJECT_ROLES,
+  type ProjectAccess,
+  type ProjectRole,
+} from '@repo/core'
+import { schema, type Database } from '@repo/db'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { Router, type Request, type Response } from 'express'
+import { z } from 'zod'
+import type { AuditEntry, AuditLogger } from '../audit'
+import { HttpError, parseBody } from '../http/errors'
+import {
+  loadEditableProject,
+  loadProject,
+  organizationMembers,
+  scopeOf,
+  type Scope,
+} from '../http/projects'
+import { sessionOf } from '../http/session'
+
+/** Pushes a change to the organization's open tabs (realtime.ts); they refetch what they may see. */
+export type Publish = (organizationId: string, message: Record<string, unknown>) => void
+
+const date = z.string().refine(isIsoDate).nullable()
+/** Optional free text: blank becomes null. */
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => value || null)
+    .nullable()
+
+const projectFields = z.object({
+  name: z.string().trim().min(1).max(PROJECT_NAME_MAX),
+  client: text(PROJECT_NAME_MAX),
+  objective: text(2000),
+  startDate: date,
+  endDate: date,
+  modules: z.array(z.enum(PROJECT_MODULES)).max(PROJECT_MODULES.length),
+})
+
+const phaseFields = z.object({
+  name: z.string().trim().min(1).max(PHASE_NAME_MAX),
+  startDate: date,
+  endDate: date,
+  ownerId: z.string().min(1).nullable(),
+})
+
+const memberFields = z.object({ userId: z.string().min(1), role: z.enum(PROJECT_ROLES) })
+
+const createBody = projectFields.partial({ client: true, objective: true }).extend({
+  startDate: date.optional(),
+  endDate: date.optional(),
+  modules: projectFields.shape.modules.default([]),
+  phases: z
+    .array(phaseFields.partial({ startDate: true, endDate: true, ownerId: true }))
+    .max(MAX_PHASES)
+    .default([]),
+  members: z.array(memberFields).max(500).default([]),
+})
+
+/** Project roles in the order a team is listed. */
+const ROLE_ORDER = sql`array_position(array['project_manager','approver','contributor','guest'], ${schema.projectMember.role})`
+
+function checkDates(start: string | null | undefined, end: string | null | undefined) {
+  if (!isDateRange(start, end)) throw new HttpError(400, 'invalid_dates')
+}
+
+/** Projects, their phases and their team. Behind requireSession (app.ts). */
+export function projectsRouter({
+  db,
+  audit,
+  publish = () => {},
+}: {
+  db: Database
+  audit: AuditLogger
+  publish?: Publish
+}) {
+  const router = Router()
+
+  async function scope(res: Response) {
+    return scopeOf(db, sessionOf(res))
+  }
+
+  type Tx = Parameters<Parameters<Database['transaction']>[0]>[0]
+  type Entry = Omit<
+    AuditEntry,
+    'organizationId' | 'actorId' | 'actorEmail' | 'ipAddress' | 'userAgent'
+  >
+
+  /**
+   * Runs a sensitive change and its audit entry in one transaction: no change
+   * without its trace (ADR 0002). `work` returns the result and the entry.
+   */
+  async function audited<T>(
+    req: Request,
+    res: Response,
+    s: Scope,
+    work: (tx: Tx) => Promise<{ result: T; entry: Entry }>,
+  ): Promise<T> {
+    return db.transaction(async (tx) => {
+      const { result, entry } = await work(tx)
+      await audit(
+        {
+          ...entry,
+          organizationId: s.organizationId,
+          actorId: s.userId,
+          actorEmail: sessionOf(res).user.email,
+          ipAddress: req.ip ?? null,
+          userAgent: req.get('user-agent') ?? null,
+        },
+        tx,
+      )
+      return result
+    })
+  }
+
+  /** Tells the organization's open tabs that a project changed; they refetch what they may see. */
+  function notify(s: Scope, projectId: string) {
+    publish(s.organizationId, { type: 'project.changed', projectId })
+  }
+
+  /** Full view of a project: details, phases in order and team. */
+  async function detail(project: typeof schema.project.$inferSelect, access: ProjectAccess) {
+    const [phases, members] = await Promise.all([
+      db
+        .select({
+          id: schema.projectPhase.id,
+          position: schema.projectPhase.position,
+          name: schema.projectPhase.name,
+          ownerId: schema.projectPhase.ownerId,
+          status: schema.projectPhase.status,
+          startDate: schema.projectPhase.startDate,
+          endDate: schema.projectPhase.endDate,
+        })
+        .from(schema.projectPhase)
+        .where(eq(schema.projectPhase.projectId, project.id))
+        .orderBy(asc(schema.projectPhase.position)),
+      db
+        .select({
+          userId: schema.projectMember.userId,
+          role: schema.projectMember.role,
+          name: schema.user.name,
+          email: schema.user.email,
+          image: schema.user.image,
+        })
+        .from(schema.projectMember)
+        .innerJoin(schema.user, eq(schema.user.id, schema.projectMember.userId))
+        .where(eq(schema.projectMember.projectId, project.id))
+        .orderBy(ROLE_ORDER, asc(schema.user.name)),
+    ])
+    return {
+      id: project.id,
+      name: project.name,
+      client: project.client,
+      objective: project.objective,
+      status: project.status,
+      startDate: project.startDate,
+      endDate: project.endDate,
+      modules: project.modules,
+      createdAt: project.createdAt,
+      updatedAt: project.updatedAt,
+      myRole: access.projectRole,
+      phases,
+      members,
+    }
+  }
+
+  async function teamRoles(projectId: string) {
+    return db
+      .select({ userId: schema.projectMember.userId, role: schema.projectMember.role })
+      .from(schema.projectMember)
+      .where(eq(schema.projectMember.projectId, projectId))
+  }
+
+  async function checkOwner(projectId: string, ownerId: string | null | undefined) {
+    if (!ownerId) return
+    const team = await teamRoles(projectId)
+    if (!team.some((member) => member.userId === ownerId)) {
+      throw new HttpError(400, 'owner_not_in_project')
+    }
+  }
+
+  async function loadPhase(projectId: string, phaseId: string) {
+    const [phase] = await db
+      .select()
+      .from(schema.projectPhase)
+      .where(and(eq(schema.projectPhase.id, phaseId), eq(schema.projectPhase.projectId, projectId)))
+      .limit(1)
+    if (!phase) throw new HttpError(404, 'not_found')
+    return phase
+  }
+
+  // Projects
+
+  router.get('/', async (_req, res) => {
+    const s = await scope(res)
+    const mine = and(
+      eq(schema.projectMember.projectId, schema.project.id),
+      eq(schema.projectMember.userId, s.userId),
+    )
+    const query = db
+      .select({
+        id: schema.project.id,
+        name: schema.project.name,
+        client: schema.project.client,
+        status: schema.project.status,
+        startDate: schema.project.startDate,
+        endDate: schema.project.endDate,
+        updatedAt: schema.project.updatedAt,
+        myRole: schema.projectMember.role,
+      })
+      .from(schema.project)
+    // What a role does not see is not sent: without the "all projects" right, only the caller's.
+    const rows = await (
+      canSeeAllProjects(s.orgRole)
+        ? query.leftJoin(schema.projectMember, mine)
+        : query.innerJoin(schema.projectMember, mine)
+    )
+      .where(eq(schema.project.organizationId, s.organizationId))
+      .orderBy(desc(schema.project.updatedAt))
+    res.json({ projects: rows })
+  })
+
+  router.post('/', async (req, res) => {
+    const body = parseBody(createBody, req.body)
+    const s = await scope(res)
+    if (!canCreateProject(s.orgRole)) throw new HttpError(403, 'forbidden')
+    checkDates(body.startDate, body.endDate)
+    for (const phase of body.phases) checkDates(phase.startDate, phase.endDate)
+
+    // The team: as given, plus the creator, who manages the project unless someone else does.
+    const team = new Map<string, ProjectRole>()
+    for (const member of body.members) {
+      if (team.has(member.userId)) throw new HttpError(400, 'duplicate_member')
+      team.set(member.userId, member.role)
+    }
+    if (!team.has(s.userId)) {
+      team.set(s.userId, hasProjectManager([...team.values()]) ? 'contributor' : 'project_manager')
+    }
+    if (!hasProjectManager([...team.values()])) throw new HttpError(400, 'project_manager_required')
+    const members = await organizationMembers(db, s.organizationId)
+    if ([...team.keys()].some((userId) => !members.has(userId))) {
+      throw new HttpError(400, 'not_organization_member')
+    }
+    if (body.phases.some((phase) => phase.ownerId && !team.has(phase.ownerId))) {
+      throw new HttpError(400, 'owner_not_in_project')
+    }
+
+    const project = await audited(req, res, s, async (tx) => {
+      const [created] = await tx
+        .insert(schema.project)
+        .values({
+          organizationId: s.organizationId,
+          name: body.name,
+          client: body.client ?? null,
+          objective: body.objective ?? null,
+          startDate: body.startDate ?? null,
+          endDate: body.endDate ?? null,
+          modules: [...new Set(body.modules)],
+          createdBy: s.userId,
+        })
+        .returning()
+      if (!created) throw new Error('project insert returned nothing')
+      await tx.insert(schema.projectMember).values(
+        [...team].map(([userId, role]) => ({
+          projectId: created.id,
+          organizationId: s.organizationId,
+          userId,
+          role,
+          addedBy: s.userId,
+        })),
+      )
+      if (body.phases.length > 0) {
+        await tx.insert(schema.projectPhase).values(
+          body.phases.map((phase, position) => ({
+            projectId: created.id,
+            organizationId: s.organizationId,
+            position,
+            name: phase.name,
+            ownerId: phase.ownerId ?? null,
+            startDate: phase.startDate ?? null,
+            endDate: phase.endDate ?? null,
+          })),
+        )
+      }
+      return {
+        result: created,
+        entry: {
+          action: 'project.created',
+          targetType: 'project',
+          targetId: created.id,
+          metadata: { name: created.name, phases: body.phases.length, members: team.size },
+        },
+      }
+    })
+    notify(s, project.id)
+    const { access } = await loadProject(db, s, project.id)
+    res.status(201).json(await detail(project, access))
+  })
+
+  router.get('/:projectId', async (req, res) => {
+    const s = await scope(res)
+    const { project, access } = await loadProject(db, s, req.params.projectId)
+    res.json(await detail(project, access))
+  })
+
+  router.patch('/:projectId', async (req, res) => {
+    const body = parseBody(projectFields.partial(), req.body)
+    const s = await scope(res)
+    const { project, access } = await loadEditableProject(db, s, req.params.projectId)
+    checkDates(
+      body.startDate === undefined ? project.startDate : body.startDate,
+      body.endDate === undefined ? project.endDate : body.endDate,
+    )
+    const changes = {
+      ...body,
+      ...(body.modules && { modules: [...new Set(body.modules)] }),
+    }
+    if (Object.keys(changes).length === 0) {
+      res.json(await detail(project, access))
+      return
+    }
+    const before = Object.fromEntries(
+      Object.keys(changes).map((key) => [key, project[key as keyof typeof changes]]),
+    )
+    const updated = await audited(req, res, s, async (tx) => {
+      const [row] = await tx
+        .update(schema.project)
+        .set(changes)
+        .where(eq(schema.project.id, project.id))
+        .returning()
+      if (!row) throw new HttpError(404, 'not_found')
+      return {
+        result: row,
+        entry: {
+          action: 'project.updated',
+          targetType: 'project',
+          targetId: project.id,
+          metadata: { before, after: changes },
+        },
+      }
+    })
+    notify(s, project.id)
+    res.json(await detail(updated, access))
+  })
+
+  // Phases
+
+  router.post('/:projectId/phases', async (req, res) => {
+    const body = parseBody(
+      phaseFields.partial({ startDate: true, endDate: true, ownerId: true }),
+      req.body,
+    )
+    const s = await scope(res)
+    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    checkDates(body.startDate, body.endDate)
+    await checkOwner(project.id, body.ownerId)
+
+    const [{ total } = { total: 0 }] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(schema.projectPhase)
+      .where(eq(schema.projectPhase.projectId, project.id))
+    if (total >= MAX_PHASES) throw new HttpError(409, 'too_many_phases')
+    const [phase] = await db
+      .insert(schema.projectPhase)
+      .values({
+        projectId: project.id,
+        organizationId: s.organizationId,
+        position: total,
+        name: body.name,
+        ownerId: body.ownerId ?? null,
+        startDate: body.startDate ?? null,
+        endDate: body.endDate ?? null,
+      })
+      .returning()
+    notify(s, project.id)
+    res.status(201).json(phase)
+  })
+
+  router.patch('/:projectId/phases/:phaseId', async (req, res) => {
+    const body = parseBody(phaseFields.partial(), req.body)
+    const s = await scope(res)
+    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    const phase = await loadPhase(project.id, req.params.phaseId)
+    checkDates(
+      body.startDate === undefined ? phase.startDate : body.startDate,
+      body.endDate === undefined ? phase.endDate : body.endDate,
+    )
+    await checkOwner(project.id, body.ownerId)
+    const [updated] =
+      Object.keys(body).length === 0
+        ? [phase]
+        : await db
+            .update(schema.projectPhase)
+            .set(body)
+            .where(eq(schema.projectPhase.id, phase.id))
+            .returning()
+    notify(s, project.id)
+    res.json(updated)
+  })
+
+  router.delete('/:projectId/phases/:phaseId', async (req, res) => {
+    const s = await scope(res)
+    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    const phase = await loadPhase(project.id, req.params.phaseId)
+    await audited(req, res, s, async (tx) => {
+      await tx.delete(schema.projectPhase).where(eq(schema.projectPhase.id, phase.id))
+      // Close the gap: positions stay 0, 1, 2…
+      await tx
+        .update(schema.projectPhase)
+        .set({ position: sql`${schema.projectPhase.position} - 1` })
+        .where(
+          and(
+            eq(schema.projectPhase.projectId, project.id),
+            sql`${schema.projectPhase.position} > ${phase.position}`,
+          ),
+        )
+      return {
+        result: undefined,
+        entry: {
+          action: 'phase.deleted',
+          targetType: 'phase',
+          targetId: phase.id,
+          metadata: { projectId: project.id, name: phase.name, position: phase.position },
+        },
+      }
+    })
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  router.put('/:projectId/phases/order', async (req, res) => {
+    const body = parseBody(z.object({ ids: z.array(z.string()).max(MAX_PHASES) }), req.body)
+    const s = await scope(res)
+    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    const current = await db
+      .select({ id: schema.projectPhase.id })
+      .from(schema.projectPhase)
+      .where(eq(schema.projectPhase.projectId, project.id))
+    if (
+      !isReorder(
+        current.map((phase) => phase.id),
+        body.ids,
+      )
+    ) {
+      throw new HttpError(400, 'invalid_order')
+    }
+    await db.transaction(async (tx) => {
+      for (const [position, id] of body.ids.entries()) {
+        await tx.update(schema.projectPhase).set({ position }).where(eq(schema.projectPhase.id, id))
+      }
+    })
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  // Team
+
+  router.post('/:projectId/members', async (req, res) => {
+    const body = parseBody(memberFields, req.body)
+    const s = await scope(res)
+    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    if (!(await organizationMembers(db, s.organizationId)).has(body.userId)) {
+      throw new HttpError(400, 'not_organization_member')
+    }
+    const added = await audited(req, res, s, async (tx) => {
+      const [row] = await tx
+        .insert(schema.projectMember)
+        .values({
+          projectId: project.id,
+          organizationId: s.organizationId,
+          userId: body.userId,
+          role: body.role,
+          addedBy: s.userId,
+        })
+        .onConflictDoNothing()
+        .returning()
+      if (!row) throw new HttpError(409, 'already_member')
+      return {
+        result: row,
+        entry: {
+          action: 'project.member_added',
+          targetType: 'project',
+          targetId: project.id,
+          metadata: { userId: body.userId, role: body.role },
+        },
+      }
+    })
+    notify(s, project.id)
+    res.status(201).json({ userId: added.userId, role: added.role })
+  })
+
+  router.patch('/:projectId/members/:userId', async (req, res) => {
+    const body = parseBody(memberFields.pick({ role: true }), req.body)
+    const s = await scope(res)
+    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    const team = await teamRoles(project.id)
+    const member = team.find((m) => m.userId === req.params.userId)
+    if (!member) throw new HttpError(404, 'not_found')
+    if (member.role === body.role) {
+      res.json({ userId: member.userId, role: member.role })
+      return
+    }
+    const after = team.map((m) => (m.userId === member.userId ? body.role : m.role))
+    if (!hasProjectManager(after)) throw new HttpError(409, 'project_manager_required')
+    await audited(req, res, s, async (tx) => {
+      await tx
+        .update(schema.projectMember)
+        .set({ role: body.role })
+        .where(
+          and(
+            eq(schema.projectMember.projectId, project.id),
+            eq(schema.projectMember.userId, member.userId),
+          ),
+        )
+      return {
+        result: undefined,
+        entry: {
+          action: 'project.member_role_changed',
+          targetType: 'project',
+          targetId: project.id,
+          metadata: { userId: member.userId, before: member.role, after: body.role },
+        },
+      }
+    })
+    notify(s, project.id)
+    res.json({ userId: member.userId, role: body.role })
+  })
+
+  router.delete('/:projectId/members/:userId', async (req, res) => {
+    const s = await scope(res)
+    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    const team = await teamRoles(project.id)
+    const member = team.find((m) => m.userId === req.params.userId)
+    if (!member) throw new HttpError(404, 'not_found')
+    const after = team.filter((m) => m.userId !== member.userId).map((m) => m.role)
+    if (!hasProjectManager(after)) throw new HttpError(409, 'project_manager_required')
+    await audited(req, res, s, async (tx) => {
+      await tx
+        .delete(schema.projectMember)
+        .where(
+          and(
+            eq(schema.projectMember.projectId, project.id),
+            eq(schema.projectMember.userId, member.userId),
+          ),
+        )
+      // A phase owner must be on the project.
+      await tx
+        .update(schema.projectPhase)
+        .set({ ownerId: null })
+        .where(
+          and(
+            eq(schema.projectPhase.projectId, project.id),
+            eq(schema.projectPhase.ownerId, member.userId),
+          ),
+        )
+      return {
+        result: undefined,
+        entry: {
+          action: 'project.member_removed',
+          targetType: 'project',
+          targetId: project.id,
+          metadata: { userId: member.userId, role: member.role },
+        },
+      }
+    })
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  return router
+}

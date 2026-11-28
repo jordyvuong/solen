@@ -25,13 +25,24 @@ export function createTestApp() {
     audit,
     rateLimit: false,
   })
-  const app = createApp({ checks: {}, auth: { auth, db, audit } })
+  /** Realtime messages the API published, by organization. */
+  const published: { organizationId: string; message: Record<string, unknown> }[] = []
+  const app = createApp({
+    checks: {},
+    auth: {
+      auth,
+      db,
+      audit,
+      publish: (organizationId, message) => published.push({ organizationId, message }),
+    },
+  })
 
   return {
     app,
     auth,
     db,
     emails,
+    published,
     /** Audit log entries, oldest first. */
     async auditLog() {
       return client<
@@ -52,6 +63,7 @@ export function createTestApp() {
     },
     async reset() {
       emails.length = 0
+      published.length = 0
       await client`truncate table "audit_log", "two_factor", "invitation", "member", "organization", "session", "account", "user" cascade`
       await redis.flushdb()
     },
@@ -78,4 +90,27 @@ export async function signIn(t: TestApp, email: string, password: string) {
   const agent = t.agent()
   await agent.post('/api/auth/sign-in/email').send({ email, password }).expect(200)
   return agent
+}
+
+/** Invites someone into the setup's organization with `role` and accepts for them; returns their user id. */
+export async function addMember(
+  t: TestApp,
+  person: { name: string; email: string; password: string },
+  role: 'admin' | 'executive' | 'member' = 'member',
+) {
+  const admin = await signIn(t, ADMIN.email, ADMIN.password)
+  await admin
+    .post('/api/auth/organization/invite-member')
+    .send({ email: person.email, role })
+    .expect(200)
+  const mail = t.emails.findLast((e) => e.template === 'invitation')
+  if (mail?.template !== 'invitation') throw new Error('no invitation email')
+  const id = mail.data.url.split('/invitation/')[1]
+  await t
+    .agent()
+    .post(`/api/invitations/${id}/accept`)
+    .send({ name: person.name, password: person.password })
+    .expect(201)
+  const me = await signIn(t, person.email, person.password)
+  return (await me.get('/api/me').expect(200)).body.user.id as string
 }

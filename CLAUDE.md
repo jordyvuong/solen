@@ -78,6 +78,14 @@ Better Auth, monté sur `/api/auth` (`apps/api/src/auth`). Décisions : `docs/ad
 - Pages de réglages (Mon compte, Paramètres) : `components/settings.tsx` (`SettingsLayout` : menu de 220 px groupé Mon compte / Organisation / Serveur, colonne centrée de 1 120 px). Un réglage est une `SettingsRow` (titre et description à gauche, commande à droite) dans une seule carte par `SettingsSection`. Pas d'encadré gris dans une carte : un avertissement est une `Alert` `warning` sous la carte, une liste vide un `Empty` (shadcn).
 - Côté web : `apps/web/src/lib/session.ts` (`meQuery`, `setupQuery`). La zone `_app` exige une session, la zone `_auth` regroupe les écrans hors connexion. Les messages d'erreur en français sont dans `lib/messages.ts`.
 
+## Projets
+
+Décisions : `docs/adr/0003-projets-phases-et-equipes.md`. Tables `project`, `project_phase`, `project_member` (`packages/db/src/schema/projects.ts`) ; droits et règles dans `packages/core/src/projects.ts` ; API sous `/api/projects` (`apps/api/src/routes/projects.ts`).
+
+- Toute route métier charge le projet par `loadProject` / `loadEditableProject` (`apps/api/src/http/projects.ts`) : filtre sur l'organisation active, 404 pour un projet invisible ou d'une autre organisation.
+- Une action sensible écrit son entrée d'audit dans la même transaction (`audited()` dans la route, `audit(entry, tx)`) ; ensuite `notify()` publie `project.changed` par WebSocket.
+- Un projet a toujours au moins un chef de projet ; le responsable d'une phase est membre du projet.
+
 ## Branches et versions
 
 Voir `CONTRIBUTING.md`. En bref : on ne commite jamais sur `main` ; une branche courte par changement (`feat/…`, `fix/…`, `chore/…`), PR, CI verte, squash merge. Titres de PR et commits au format Conventional Commits, en anglais : le titre de PR devient le commit sur `main`. Une seule version SemVer pour le dépôt. Publication automatisée par release-please à partir de la v0.1 (fichiers prêts dans `docs/release/`) : ne jamais éditer `CHANGELOG.md` ni la version à la main.

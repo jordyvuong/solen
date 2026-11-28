@@ -29,6 +29,13 @@
       "when": 1795815318808,
       "tag": "0003_auth_security_and_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795867247497,
+      "tag": "0004_projects",
+      "breakpoints": true
     }
   ]
 }

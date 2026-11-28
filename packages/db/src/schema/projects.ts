@@ -1,0 +1,114 @@
+import type { PhaseStatus, ProjectModule, ProjectRole, ProjectStatus } from '@repo/core'
+import { sql } from 'drizzle-orm'
+import {
+  check,
+  date,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import { organization, user } from './auth'
+
+// Every business table carries organization_id; every query filters on the
+// session's active organization (apps/api/src/http/projects.ts).
+
+const timestamps = {
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+}
+
+/** A project: its details, life-cycle status and optional modules. */
+export const project = pgTable(
+  'project',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** The client the project is for (free text: the client is not an organization, ADR 0001). */
+    client: text('client'),
+    objective: text('objective'),
+    /** One of PROJECT_STATUSES (@repo/core). */
+    status: text('status').$type<ProjectStatus>().notNull().default('draft'),
+    startDate: date('start_date'),
+    endDate: date('end_date'),
+    /** Enabled optional modules, from PROJECT_MODULES (@repo/core). */
+    modules: text('modules')
+      .array()
+      .$type<ProjectModule[]>()
+      .notNull()
+      .default(sql`'{}'`),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (table) => [
+    index('project_organization_id_idx').on(table.organizationId),
+    check(
+      'project_dates_check',
+      sql`${table.startDate} is null or ${table.endDate} is null or ${table.startDate} <= ${table.endDate}`,
+    ),
+  ],
+)
+
+/** An ordered step of a project, closed later by its gate. */
+export const projectPhase = pgTable(
+  'project_phase',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    /** 0-based order within the project. */
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    /** The person responsible for the phase; a member of the project. */
+    ownerId: text('owner_id').references(() => user.id, { onDelete: 'set null' }),
+    /** One of PHASE_STATUSES (@repo/core). */
+    status: text('status').$type<PhaseStatus>().notNull().default('upcoming'),
+    startDate: date('start_date'),
+    endDate: date('end_date'),
+    ...timestamps,
+  },
+  (table) => [
+    index('project_phase_project_id_position_idx').on(table.projectId, table.position),
+    check(
+      'project_phase_dates_check',
+      sql`${table.startDate} is null or ${table.endDate} is null or ${table.startDate} <= ${table.endDate}`,
+    ),
+  ],
+)
+
+/** A person on a project, with one project role. Must be a member of the organization. */
+export const projectMember = pgTable(
+  'project_member',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    /** One of PROJECT_ROLES (@repo/core). */
+    role: text('role').$type<ProjectRole>().notNull(),
+    addedBy: text('added_by').references(() => user.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.userId] }),
+    index('project_member_user_id_idx').on(table.userId),
+  ],
+)

@@ -36,7 +36,14 @@ const app = createApp({
       await redis.ping()
     },
   },
-  auth: { auth, db, audit, sso },
+  auth: {
+    auth,
+    db,
+    audit,
+    sso,
+    // The realtime server needs the HTTP server, created after the app: bound below.
+    publish: (organizationId, message) => realtime.publish(organizationId, message),
+  },
   webDir: env.WEB_DIR,
 })
 
