@@ -241,8 +241,8 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
   return (
     <div className="grid gap-4">
       <FormMessage tone="success">
-        Conservez ces codes en lieu sûr (gestionnaire de mots de passe, papier). Chacun permet une
-        connexion si vous n’avez plus votre téléphone. Ils ne seront plus affichés.
+        Conservez ces codes dans votre gestionnaire de mots de passe. Chacun permet une connexion si
+        vous n’avez plus votre téléphone. Ils ne seront plus affichés.
       </FormMessage>
       <ul
         aria-label="Codes de secours"
