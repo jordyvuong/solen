@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui/components/too
 import { cn } from '@repo/ui/lib/utils'
 import { Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import {
   ApprovalIcon,
   BellIcon,
@@ -179,10 +179,10 @@ function Group({ collapsed, children }: { collapsed: boolean; children: ReactNod
   )
 }
 
-function Hint({ label, children }: { label: string; children: ReactNode }) {
+function Hint({ label, children }: { label: string; children: ReactElement }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipTrigger render={children} />
       <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   )

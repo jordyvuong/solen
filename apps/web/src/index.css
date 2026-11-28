@@ -39,7 +39,13 @@
   --border: rgba(0, 0, 0, 0.08);
   --input: rgba(0, 0, 0, 0.12);
   --ring: #2563eb;
-  --radius: 0.875rem; /* 14 px : cartes */
+  --radius: 0.625rem; /* 10 px : base de l'échelle des rayons de shadcn */
+  /* Mouvement (DESIGN.md) : pour les animations propres à Ariane, pas pour les composants shadcn */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .dark {
@@ -120,11 +126,14 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: 6px; /* étiquette */
-  --radius-md: 8px; /* puce, champ */
-  --radius-lg: 9px; /* bouton */
-  --radius-xl: 14px; /* carte */
-  --radius-2xl: 16px; /* fenêtre */
+  /* Échelle de shadcn : 6, 8, 10, 14, 18, 22, 26 px */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 @layer base {
@@ -151,5 +160,26 @@
   }
   .num {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Accessibilité (DESIGN.md) : sans déplacement ni changement d'échelle, seul le fondu reste. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 120ms !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+  [data-open],
+  [data-closed],
+  [data-state] {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
   }
 }

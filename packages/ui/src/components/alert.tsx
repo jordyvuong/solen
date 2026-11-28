@@ -1,60 +1,73 @@
+import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
-import type { ComponentProps } from 'react'
 import { cn } from '#lib/utils'
 
-// shadcn Alert, adapted to DESIGN.md: 14 % tinted background, light-tint text, 10 px radius.
 const alertVariants = cva(
-  'relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-[10px] border px-3 py-2.5 text-[13px] has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-2.5 [&>svg]:size-4 [&>svg]:translate-y-px [&>svg]:text-current',
+  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'bg-background text-muted-foreground',
-        destructive: 'border-destructive/30 bg-destructive/14 text-destructive-soft',
-        success: 'border-success/30 bg-success/14 text-success-soft',
+        default: 'bg-card text-card-foreground',
+        destructive:
+          'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
+        // Ariane additions (not in shadcn): status colors of DESIGN.md.
+        warning:
+          'border-warning/25 bg-warning/8 text-foreground-2 *:data-[slot=alert-description]:text-foreground-2 *:[svg]:text-warning',
+        success:
+          'bg-card text-success-soft *:data-[slot=alert-description]:text-success-soft/90 *:[svg]:text-current',
       },
     },
-    defaultVariants: { variant: 'default' },
+    defaultVariants: {
+      variant: 'default',
+    },
   },
 )
 
-/**
- * Errors are announced at once (`role="alert"`), confirmations politely
- * (`role="status"`); neutral notes are not announced.
- */
-export function Alert({
+function Alert({
   className,
   variant,
-  role,
   ...props
-}: ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
-  const defaultRole =
-    variant === 'destructive' ? 'alert' : variant === 'success' ? 'status' : undefined
+}: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
   return (
     <div
       data-slot="alert"
-      role={role ?? defaultRole}
+      role="alert"
       className={cn(alertVariants({ variant }), className)}
       {...props}
     />
   )
 }
 
-export function AlertTitle({ className, ...props }: ComponentProps<'div'>) {
+function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-title"
-      className={cn('col-start-2 font-medium tracking-tight', className)}
+      className={cn(
+        'font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground',
+        className,
+      )}
       {...props}
     />
   )
 }
 
-export function AlertDescription({ className, ...props }: ComponentProps<'div'>) {
+function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-description"
-      className={cn('col-start-2 grid justify-items-start gap-1 [&_p]:leading-relaxed', className)}
+      className={cn(
+        'text-sm text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4',
+        className,
+      )}
       {...props}
     />
   )
 }
+
+function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div data-slot="alert-action" className={cn('absolute top-2 right-2', className)} {...props} />
+  )
+}
+
+export { Alert, AlertTitle, AlertDescription, AlertAction }

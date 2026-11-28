@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@repo/ui/components/dialog'
-import { Field } from '@repo/ui/components/field'
+import { TextField } from '@repo/ui/components/text-field'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -132,7 +132,7 @@ function PasswordRow() {
               }}
             >
               <FormMessage>{change.error ? errorMessage(change.error) : null}</FormMessage>
-              <Field
+              <TextField
                 label="Mot de passe actuel"
                 name="currentPassword"
                 type="password"
@@ -140,14 +140,14 @@ function PasswordRow() {
                 autoFocus
                 error={errors.currentPassword}
               />
-              <Field
+              <TextField
                 label="Nouveau mot de passe"
                 name="newPassword"
                 type="password"
                 autoComplete="new-password"
                 error={errors.newPassword}
               />
-              <Field
+              <TextField
                 label="Confirmation"
                 name="confirmation"
                 type="password"
@@ -259,11 +259,7 @@ function ActiveSessions() {
             title={
               <span className="flex flex-wrap items-center gap-2">
                 {device.label}
-                {current ? (
-                  <Badge tone="success" dot={false}>
-                    Cet appareil
-                  </Badge>
-                ) : null}
+                {current ? <Badge variant="success">Cet appareil</Badge> : null}
               </span>
             }
             description={

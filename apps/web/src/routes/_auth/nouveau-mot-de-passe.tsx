@@ -1,5 +1,5 @@
 import { Button } from '@repo/ui/components/button'
-import { Field } from '@repo/ui/components/field'
+import { TextField } from '@repo/ui/components/text-field'
 import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
@@ -50,8 +50,8 @@ function ResetPassword() {
         description="Ce lien a expiré ou a déjà servi. Demandez-en un nouveau : il est valable une heure."
         organizationName={instance.organizationName}
       >
-        <Button asChild size="lg">
-          <Link to="/mot-de-passe-oublie">Demander un nouveau lien</Link>
+        <Button size="lg" nativeButton={false} render={<Link to="/mot-de-passe-oublie" />}>
+          Demander un nouveau lien
         </Button>
       </AuthShell>
     )
@@ -79,21 +79,19 @@ function ResetPassword() {
         }}
       >
         <FormMessage>{reset.error ? errorMessage(reset.error) : null}</FormMessage>
-        <Field
+        <TextField
           label="Nouveau mot de passe"
           name="password"
           type="password"
-          size="lg"
           autoComplete="new-password"
           autoFocus
           hint={PASSWORD_HINT}
           error={errors.password}
         />
-        <Field
+        <TextField
           label="Confirmation"
           name="confirmation"
           type="password"
-          size="lg"
           autoComplete="new-password"
           error={errors.confirmation}
         />

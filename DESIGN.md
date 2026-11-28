@@ -48,9 +48,9 @@ Thème clair : à dériver avant la v1.0 avec les mêmes rôles.
 ## Espacement et formes
 
 - Grille de 4 px. Espacements courants : 8, 12, 14, 16, 20, 24, 28, 32.
-- Rayons : 6 (étiquette), 8 (puce, champ), 9 (bouton), 12 (carte de tâche), 14 (carte), 16 (fenêtre), 999 (pastille).
-- Hauteurs : 34–36 (bouton), 38 (élément de menu), 46 (ligne de liste), 64 (barre du haut).
-- Ombres : aucune, sauf l'anneau de sélection (`0 0 0 3px` de l'accent à 18 %).
+- Rayons : l'échelle de shadcn, calculée depuis `--radius` (10 px) : 6, 8, 10, 14, 18 px ; 999 (pastille).
+- Hauteurs : celles des composants shadcn (bouton et champ 32 px, 36 px en taille `lg`) ; 38 (élément de menu), 46 (ligne de liste), 64 (barre du haut).
+- Ombres : celles des composants shadcn pour ce qui flotte (menus, popovers, fenêtres) ; aucune sur les cartes et les boutons.
 
 ## Iconographie
 
@@ -77,13 +77,15 @@ Thème clair : à dériver avant la v1.0 avec les mêmes rôles.
 - Prévu ou à venir : bordure en pointillés. Fait : plein.
 - Couverture de projet : dégradé pastel, 120 px de haut, logo du projet qui chevauche le bas.
 
-## Composants (shadcn de base, à adapter)
+## Composants (shadcn, style base-nova)
+
+Les composants de `packages/ui` sont ceux de shadcn (style base-nova, sur Base UI), générés par le CLI et **non retouchés** : Ariane les adapte par les variables du thème (`apps/web/src/index.css`), pas en réécrivant leurs classes. Quand shadcn et ce document diffèrent sur une dimension, un rayon ou une animation, shadcn fait foi. Les seules exceptions, notées dans le code : les variantes `success` et `warning` de `badge` et `alert`, aux couleurs d'état d'Ariane.
 
 | Composant | Base shadcn | Notes |
 |---|---|---|
-| Bouton | `button` | variantes `default` (blanc), `outline`, `ghost`, `destructive-outline` ; raccourci affiché à droite |
+| Bouton | `button` | variantes `default` (blanc), `outline`, `secondary`, `ghost`, `destructive`, `link` ; raccourci affiché à droite |
 | Puce | `badge` (variante) | lien vers un outil ou une preuve : icône + texte, 28 px |
-| Pastille d'état | `badge` | point de couleur + libellé |
+| Pastille d'état | `badge` | variante de couleur + libellé (`success` ajoutée par Ariane) |
 | Raccourci | `kbd` | bordure fine, 11 px |
 | Carte | `card` | bordure fine, pas d'ombre |
 | Menu latéral | `sidebar` | menu unique de 264 px : organisation en haut, navigation et projets, profil en bas ; repliable en icônes (Ctrl+B) |
@@ -103,9 +105,44 @@ Thème clair : à dériver avant la v1.0 avec les mêmes rôles.
 - Ce qui dépend d'un rôle est caché pour les autres ; quand une information est restreinte, un cadenas indique qui la voit.
 - Chaque état vide explique quoi faire et propose l'action en un clic.
 
+## Mouvement
+
+Une animation explique d'où vient un élément ou ce qui a changé. Elle ne décore pas et ne fait jamais attendre.
+
+**Réglages** (variables dans `apps/web/src/index.css`)
+
+| Variable | Valeur | Usage |
+|---|---|---|
+| `--duration-fast` | 120 ms | survol, menus, fermetures |
+| `--duration-base` | 180 ms | modales, panneaux, toasts |
+| `--duration-slow` | 240 ms | changements de mise en page (liste, tableau) |
+| `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | entrées |
+| `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | déplacements |
+
+Une sortie est toujours plus rapide que l'entrée correspondante. Pas de rebond, pas d'effet élastique, rien au-delà de 300 ms.
+
+**Catalogue**
+
+| Élément | Entrée | Sortie |
+|---|---|---|
+| Modale, panneau latéral, menu, popover, infobulle, palette Ctrl+K | animation des composants shadcn (échelle et fondu depuis le bouton qui les ouvre), non retouchée | idem |
+| Bouton appuyé | s'enfonce de 1 px (composant shadcn), sauf s'il ouvre un menu | remonte au relâchement |
+| Toast « Annuler » | monte de 8 px + fondu ; barre qui se vide pendant le délai d'annulation | fondu 120 ms |
+| Case cochée | la coche se dessine (150 ms), puis le texte se barre | — |
+| Carte de tâche glissée | se soulève (ombre + 102 %), les autres cartes se décalent en 240 ms | se repose en 180 ms |
+| Étape validée | la barre de la frise se remplit, la pastille passe au vert, 240 ms | — |
+| Survol | changement de fond en 120 ms | — |
+| Chargement | rien avant 300 ms ; ensuite un squelette, jamais un spinner plein écran | — |
+
+**À ne pas faire** : animer l'arrivée de chaque ligne d'une liste, les transitions de page qui retardent l'affichage, les compteurs qui défilent, les confettis.
+
+**Accessibilité** : avec `prefers-reduced-motion: reduce`, les déplacements et changements d'échelle sont supprimés, seuls les fondus de 120 ms restent.
+
+**Outils** : `tw-animate-css` (fourni avec shadcn), déjà utilisé par les composants via `data-open` / `data-closed` de Base UI ; Motion pour les changements de mise en page (réordonner, tableau) ; dnd-kit pour le glisser-déposer.
+
 ## À ne pas faire
 
-- Dégradés décoratifs, effets de verre, ombres portées.
+- Dégradés décoratifs, effets de verre, ombres portées sur les cartes et les boutons.
 - Cartes imbriquées dans des cartes.
 - Texte gris sur fond coloré.
 - Plus d'une action principale (bouton blanc) par zone.

@@ -1,5 +1,5 @@
 import { Button } from '@repo/ui/components/button'
-import { Field } from '@repo/ui/components/field'
+import { TextField } from '@repo/ui/components/text-field'
 import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
@@ -102,11 +102,10 @@ function InvitationPage() {
   )
   const title = `Rejoindre ${invitation.organizationName}`
   const emailField = (
-    <Field
+    <TextField
       label="E-mail professionnel"
       name="email"
       type="email"
-      size="lg"
       value={invitation.email}
       readOnly
     />
@@ -160,11 +159,10 @@ function InvitationPage() {
             </p>
           ) : null}
           {emailField}
-          <Field
+          <TextField
             label="Mot de passe"
             name="password"
             type="password"
-            size="lg"
             autoComplete="current-password"
             autoFocus
             error={errors.password}
@@ -196,19 +194,17 @@ function InvitationPage() {
       >
         <FormMessage>{create.error ? errorMessage(create.error) : null}</FormMessage>
         {emailField}
-        <Field
+        <TextField
           label="Votre nom"
           name="name"
-          size="lg"
           autoComplete="name"
           autoFocus
           error={errors.name}
         />
-        <Field
+        <TextField
           label="Mot de passe"
           name="password"
           type="password"
-          size="lg"
           autoComplete="new-password"
           hint={PASSWORD_HINT}
           error={errors.password}

@@ -1,6 +1,6 @@
 import { Badge } from '@repo/ui/components/badge'
 import { Button } from '@repo/ui/components/button'
-import { Field } from '@repo/ui/components/field'
+import { TextField } from '@repo/ui/components/text-field'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { z } from 'zod'
@@ -97,9 +97,9 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
     <span className="flex items-center gap-2">
       Double authentification
       {security.twoFactorEnabled ? (
-        <Badge tone="success">Activée</Badge>
+        <Badge variant="success">Activée</Badge>
       ) : (
-        <Badge tone="neutral">Désactivée</Badge>
+        <Badge variant="secondary">Désactivée</Badge>
       )}
     </span>
   )
@@ -120,7 +120,7 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
           Nouveaux codes de secours
         </Button>
         {security.twoFactorRequired ? null : (
-          <Button variant="destructive-outline" size="sm" onClick={() => start('disable')}>
+          <Button variant="destructive" size="sm" onClick={() => start('disable')}>
             Désactiver
           </Button>
         )}
@@ -154,7 +154,7 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
         >
           <p className="text-[13px] text-foreground-2">{INTENT_LABELS[step.intent].title}</p>
           <FormMessage>{withPassword.error ? errorMessage(withPassword.error) : null}</FormMessage>
-          <Field
+          <TextField
             label="Mot de passe"
             name="password"
             type="password"
@@ -165,7 +165,7 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
           <div className="flex flex-wrap gap-2">
             <Button
               type="submit"
-              variant={step.intent === 'disable' ? 'destructive-outline' : 'default'}
+              variant={step.intent === 'disable' ? 'destructive' : 'default'}
               disabled={withPassword.isPending}
             >
               {withPassword.isPending ? 'Vérification…' : INTENT_LABELS[step.intent].submit}
@@ -204,7 +204,7 @@ export function TwoFactorSettings({ security }: { security: Me['security'] }) {
             </div>
           </div>
           <FormMessage>{confirm.error ? errorMessage(confirm.error) : null}</FormMessage>
-          <Field
+          <TextField
             label="Code affiché"
             name="code"
             inputMode="numeric"
@@ -259,13 +259,17 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
         >
           {copied ? 'Copiés' : 'Copier'}
         </Button>
-        <Button variant="outline" asChild>
-          <a
-            href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Codes de secours Ariane\n\n${text}\n`)}`}
-            download="ariane-codes-de-secours.txt"
-          >
-            Télécharger
-          </a>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={
+            <a
+              href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Codes de secours Ariane\n\n${text}\n`)}`}
+              download="ariane-codes-de-secours.txt"
+            />
+          }
+        >
+          Télécharger
         </Button>
         <Button onClick={onDone}>J’ai conservé mes codes</Button>
       </div>

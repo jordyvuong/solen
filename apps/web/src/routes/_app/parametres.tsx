@@ -1,4 +1,5 @@
 import { MAX_ALLOWED_DOMAINS, normalizeDomain } from '@repo/core'
+import { Alert, AlertDescription } from '@repo/ui/components/alert'
 import { Button } from '@repo/ui/components/button'
 import {
   Dialog,
@@ -8,12 +9,18 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@repo/ui/components/dialog'
-import { EmptyState } from '@repo/ui/components/empty-state'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@repo/ui/components/empty'
 import { Input } from '@repo/ui/components/input'
-import { Notice } from '@repo/ui/components/notice'
 import { Switch } from '@repo/ui/components/switch'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { FormMessage } from '#components/auth-shell'
 import { GlobeIcon } from '#components/icons'
@@ -130,10 +137,17 @@ function Settings() {
         title="Domaines autorisés"
         after={
           instance && instance.providers.length === 0 ? (
-            <Notice action={<ProvidersHelp />}>
-              Aucun fournisseur de connexion n’est encore configuré : les domaines serviront dès
-              qu’il le sera.
-            </Notice>
+            <Alert variant="warning" role="note">
+              <CircleAlert />
+              {/* The action is long: under the text rather than in AlertAction (top-right). */}
+              <AlertDescription>
+                Aucun fournisseur de connexion n’est encore configuré : les domaines serviront dès
+                qu’il le sera.
+                <div className="mt-1.5">
+                  <ProvidersHelp />
+                </div>
+              </AlertDescription>
+            </Alert>
           ) : null
         }
       >
@@ -195,11 +209,17 @@ function Settings() {
           ) : null}
         </SettingsBlock>
         {domains.length === 0 ? (
-          <EmptyState
-            icon={<GlobeIcon />}
-            title="Aucun domaine"
-            description={`Seules les personnes invitées peuvent rejoindre ${organization}.`}
-          />
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <GlobeIcon />
+              </EmptyMedia>
+              <EmptyTitle>Aucun domaine</EmptyTitle>
+              <EmptyDescription>
+                Seules les personnes invitées peuvent rejoindre {organization}.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           domains.map((domain) => (
             <SettingsRow
@@ -230,10 +250,8 @@ function Settings() {
 function ProvidersHelp() {
   return (
     <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          Configurer Google, Microsoft ou SSO
-        </Button>
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>
+        Configurer Google, Microsoft ou SSO
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

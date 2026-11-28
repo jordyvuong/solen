@@ -1,5 +1,5 @@
 import { Button } from '@repo/ui/components/button'
-import { Field } from '@repo/ui/components/field'
+import { TextField } from '@repo/ui/components/text-field'
 import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
@@ -75,11 +75,10 @@ function ForgotPassword() {
         }}
       >
         <FormMessage>{request.error ? errorMessage(request.error) : null}</FormMessage>
-        <Field
+        <TextField
           label="E-mail professionnel"
           name="email"
           type="email"
-          size="lg"
           autoComplete="username"
           placeholder="prenom@entreprise.fr"
           autoFocus

@@ -1,6 +1,6 @@
 import { Button } from '@repo/ui/components/button'
 import { Checkbox } from '@repo/ui/components/checkbox'
-import { Field } from '@repo/ui/components/field'
+import { TextField } from '@repo/ui/components/text-field'
 import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
@@ -89,19 +89,20 @@ function TwoFactor() {
       >
         <FormMessage>{verify.error ? errorMessage(verify.error) : null}</FormMessage>
         {mustRestart ? (
-          <Button asChild size="lg">
-            <Link to="/connexion" search={{ redirect }}>
-              Se reconnecter
-            </Link>
+          <Button
+            size="lg"
+            nativeButton={false}
+            render={<Link to="/connexion" search={{ redirect }} />}
+          >
+            Se reconnecter
           </Button>
         ) : (
           <>
             {backup ? (
-              <Field
+              <TextField
                 key="backup"
                 label="Code de secours"
                 name="code"
-                size="lg"
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
@@ -109,11 +110,10 @@ function TwoFactor() {
                 error={errors.code}
               />
             ) : (
-              <Field
+              <TextField
                 key="totp"
                 label="Code de vérification"
                 name="code"
-                size="lg"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={7}
@@ -133,7 +133,7 @@ function TwoFactor() {
             </Button>
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="lg"
               onClick={() => {
                 setBackup(!backup)

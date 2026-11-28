@@ -1,6 +1,7 @@
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -48,7 +49,7 @@ export function UserMenu({
       <DropdownMenuTrigger
         aria-label={`Compte de ${me.user.name}`}
         className={cn(
-          'flex items-center gap-2.5 rounded-lg text-left outline-none hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring/18 data-[state=open]:bg-secondary',
+          'flex items-center gap-2.5 rounded-lg text-left outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:bg-secondary',
           compact ? 'size-10 justify-center' : 'h-11 w-full px-1.5',
         )}
       >
@@ -66,34 +67,33 @@ export function UserMenu({
         side={compact ? 'right' : 'top'}
         align={compact ? 'end' : 'start'}
         sideOffset={8}
-        className="w-(--radix-dropdown-menu-trigger-width) min-w-60"
+        className="min-w-60"
       >
-        <DropdownMenuLabel className="grid gap-0.5 font-normal">
-          <span className="truncate text-sm font-medium">{me.user.name}</span>
-          <span className="truncate text-xs text-muted-foreground">{me.user.email}</span>
-          {me.role ? (
-            <span className="truncate text-xs text-muted-foreground">
-              {ROLE_LABELS[me.role]} · {me.organization?.name}
-            </span>
-          ) : null}
-        </DropdownMenuLabel>
+        {/* Base UI: a menu label belongs to a group. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="grid gap-0.5 font-normal">
+            <span className="truncate text-sm font-medium">{me.user.name}</span>
+            <span className="truncate text-xs text-muted-foreground">{me.user.email}</span>
+            {me.role ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {ROLE_LABELS[me.role]} · {me.organization?.name}
+              </span>
+            ) : null}
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/compte">
-            <PersonIcon />
-            Mon compte
-          </Link>
+        <DropdownMenuItem render={<Link to="/compte" />}>
+          <PersonIcon />
+          Mon compte
         </DropdownMenuItem>
         {me.role === 'admin' ? (
-          <DropdownMenuItem asChild>
-            <Link to="/parametres">
-              <GearIcon />
-              Paramètres
-            </Link>
+          <DropdownMenuItem render={<Link to="/parametres" />}>
+            <GearIcon />
+            Paramètres
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onSignOut}>
+        <DropdownMenuItem onClick={onSignOut}>
           <LogOut />
           Se déconnecter
         </DropdownMenuItem>

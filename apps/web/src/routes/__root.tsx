@@ -23,8 +23,8 @@ function NotFound() {
         Cette adresse ne mène nulle part. Le lien est peut-être incomplet, ou la page a été
         déplacée.
       </p>
-      <Button asChild variant="outline">
-        <Link to="/">Revenir à l’accueil</Link>
+      <Button variant="outline" nativeButton={false} render={<Link to="/" />}>
+        Revenir à l’accueil
       </Button>
     </main>
   )

@@ -1,5 +1,5 @@
 import { Button } from '@repo/ui/components/button'
-import { Field } from '@repo/ui/components/field'
+import { TextField } from '@repo/ui/components/text-field'
 import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
@@ -68,30 +68,27 @@ function Setup() {
         }}
       >
         <FormMessage>{setup.error ? errorMessage(setup.error) : null}</FormMessage>
-        <Field
+        <TextField
           label="Organisation"
           name="organizationName"
-          size="lg"
           autoComplete="organization"
           placeholder="Atelier Nord"
           autoFocus
           error={errors.organizationName}
         />
-        <Field label="Votre nom" name="name" size="lg" autoComplete="name" error={errors.name} />
-        <Field
+        <TextField label="Votre nom" name="name" autoComplete="name" error={errors.name} />
+        <TextField
           label="E-mail professionnel"
           name="email"
           type="email"
-          size="lg"
           autoComplete="email"
           placeholder="prenom@entreprise.fr"
           error={errors.email}
         />
-        <Field
+        <TextField
           label="Mot de passe"
           name="password"
           type="password"
-          size="lg"
           autoComplete="new-password"
           hint={PASSWORD_HINT}
           error={errors.password}

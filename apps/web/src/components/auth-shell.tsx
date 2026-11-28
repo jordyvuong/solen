@@ -82,7 +82,10 @@ export function FormMessage({
 }) {
   if (!children) return null
   return (
-    <Alert variant={tone === 'error' ? 'destructive' : 'success'}>
+    <Alert
+      variant={tone === 'error' ? 'destructive' : 'success'}
+      role={tone === 'error' ? 'alert' : 'status'}
+    >
       <AlertDescription>{children}</AlertDescription>
     </Alert>
   )

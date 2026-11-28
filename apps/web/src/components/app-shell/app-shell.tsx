@@ -72,7 +72,7 @@ export function AppShell({
   }, [])
 
   return (
-    <TooltipProvider delayDuration={300}>
+    <TooltipProvider delay={300}>
       <div className="flex h-dvh bg-background lg:gap-1 lg:py-2.5 lg:pr-2.5">
         <div
           className={`hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[264px]' : 'w-14'}`}

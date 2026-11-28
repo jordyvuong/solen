@@ -1,5 +1,11 @@
 import { Card } from '@repo/ui/components/card'
-import { EmptyState } from '@repo/ui/components/empty-state'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@repo/ui/components/empty'
 import { createFileRoute } from '@tanstack/react-router'
 import { ApprovalIcon, DocumentIcon, HomeIcon, PersonIcon } from '#components/icons'
 import { PageBody, PageHeader, PageTabs, Section } from '#components/page'
@@ -61,11 +67,18 @@ function Home() {
 
         <Section title="À décider">
           <Card>
-            <EmptyState
-              icon={<ApprovalIcon />}
-              title="Rien à décider pour l’instant"
-              description="Les passages d’étape, les achats au-dessus de votre seuil et les documents à relire apparaîtront ici."
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <ApprovalIcon />
+                </EmptyMedia>
+                <EmptyTitle>Rien à décider pour l’instant</EmptyTitle>
+                <EmptyDescription>
+                  Les passages d’étape, les achats au-dessus de votre seuil et les documents à
+                  relire apparaîtront ici.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           </Card>
         </Section>
 

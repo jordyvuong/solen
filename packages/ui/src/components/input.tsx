@@ -1,28 +1,19 @@
-import { cva, type VariantProps } from 'class-variance-authority'
-import type { ComponentProps } from 'react'
+import * as React from 'react'
+import { Input as InputPrimitive } from '@base-ui/react/input'
 import { cn } from '#lib/utils'
 
-// DESIGN.md: control border, no shadow, 3 px accent ring on focus.
-// `lg` (42 px, 10 px radius) is for the signed-out screens, as in the sign-in mockup.
-const inputVariants = cva(
-  [
-    'w-full min-w-0 border border-input bg-background text-sm transition-[color,box-shadow] outline-none selection:bg-info/30 placeholder:text-subtle disabled:pointer-events-none disabled:opacity-50 read-only:text-muted-foreground',
-    'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/18 focus-visible:outline-none',
-    'aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/18',
-  ],
-  {
-    variants: {
-      size: {
-        default: 'h-9 rounded-md px-3',
-        lg: 'h-[42px] rounded-[10px] px-3',
-      },
-    },
-    defaultVariants: { size: 'default' },
-  },
-)
-
-export type InputProps = Omit<ComponentProps<'input'>, 'size'> & VariantProps<typeof inputVariants>
-
-export function Input({ className, size, ...props }: InputProps) {
-  return <input data-slot="input" className={cn(inputVariants({ size }), className)} {...props} />
+function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
+  return (
+    <InputPrimitive
+      type={type}
+      data-slot="input"
+      className={cn(
+        'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40',
+        className,
+      )}
+      {...props}
+    />
+  )
 }
+
+export { Input }

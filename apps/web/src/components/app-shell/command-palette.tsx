@@ -1,4 +1,5 @@
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -46,51 +47,54 @@ export function CommandPalette({
       description="Aller à une page ou lancer une action"
       showCloseButton={false}
     >
-      <CommandInput placeholder="Rechercher une page ou une action…" />
-      <CommandList>
-        <CommandEmpty>
-          Aucun résultat. La recherche dans les tâches, documents et personnes arrivera avec les
-          projets.
-        </CommandEmpty>
-        <CommandGroup heading="Aller à">
-          <CommandItem onSelect={run(() => navigate({ to: '/' }))}>
-            <HomeIcon />
-            Ce qui m’attend
-          </CommandItem>
-          <CommandItem onSelect={run(() => navigate({ to: '/compte' }))}>
-            <PersonIcon />
-            Mon compte
-          </CommandItem>
-          <CommandItem
-            keywords={['2fa', 'double authentification', 'mot de passe']}
-            onSelect={run(() => navigate({ to: '/compte/securite' }))}
-          >
-            <ShieldIcon />
-            Sécurité du compte
-          </CommandItem>
-          {me.role === 'admin' ? (
-            <CommandItem
-              keywords={['organisation', 'domaines', 'sécurité']}
-              onSelect={run(() => navigate({ to: '/parametres' }))}
-            >
-              <GearIcon />
-              Paramètres de l’organisation
+      {/* base-nova: CommandDialog does not provide the Command root itself. */}
+      <Command>
+        <CommandInput placeholder="Rechercher une page ou une action…" />
+        <CommandList>
+          <CommandEmpty>
+            Aucun résultat. La recherche dans les tâches, documents et personnes arrivera avec les
+            projets.
+          </CommandEmpty>
+          <CommandGroup heading="Aller à">
+            <CommandItem onSelect={run(() => navigate({ to: '/' }))}>
+              <HomeIcon />
+              Ce qui m’attend
             </CommandItem>
-          ) : null}
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Actions">
-          <CommandItem onSelect={run(onToggleSidebar)}>
-            <SidebarIcon />
-            {sidebarOpen ? 'Replier le menu' : 'Afficher le menu'}
-            <CommandShortcut>Ctrl B</CommandShortcut>
-          </CommandItem>
-          <CommandItem onSelect={run(onSignOut)}>
-            <LogOut />
-            Se déconnecter
-          </CommandItem>
-        </CommandGroup>
-      </CommandList>
+            <CommandItem onSelect={run(() => navigate({ to: '/compte' }))}>
+              <PersonIcon />
+              Mon compte
+            </CommandItem>
+            <CommandItem
+              keywords={['2fa', 'double authentification', 'mot de passe']}
+              onSelect={run(() => navigate({ to: '/compte/securite' }))}
+            >
+              <ShieldIcon />
+              Sécurité du compte
+            </CommandItem>
+            {me.role === 'admin' ? (
+              <CommandItem
+                keywords={['organisation', 'domaines', 'sécurité']}
+                onSelect={run(() => navigate({ to: '/parametres' }))}
+              >
+                <GearIcon />
+                Paramètres de l’organisation
+              </CommandItem>
+            ) : null}
+          </CommandGroup>
+          <CommandSeparator />
+          <CommandGroup heading="Actions">
+            <CommandItem onSelect={run(onToggleSidebar)}>
+              <SidebarIcon />
+              {sidebarOpen ? 'Replier le menu' : 'Afficher le menu'}
+              <CommandShortcut>Ctrl B</CommandShortcut>
+            </CommandItem>
+            <CommandItem onSelect={run(onSignOut)}>
+              <LogOut />
+              Se déconnecter
+            </CommandItem>
+          </CommandGroup>
+        </CommandList>
+      </Command>
     </CommandDialog>
   )
 }

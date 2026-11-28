@@ -59,7 +59,7 @@ pnpm db:generate              génère une migration après un changement de pac
 pnpm --filter @repo/api auth:generate   régénère le schéma Better Auth après un changement de plugins
 ```
 
-Ajouter un composant shadcn : `pnpm --filter @repo/ui component <composant>` (le script corrige l'import de `cn` que le CLI écrit mal), puis l'adapter à DESIGN.md. Composants génériques et interactifs : shadcn ; composants propres à Ariane (mise en page, logo, QR code, frise des phases) : écrits à la main. Icônes génériques : `lucide-react` (version épinglée).
+Ajouter un composant shadcn : `pnpm --filter @repo/ui component <composant>` (style base-nova, sur Base UI ; le script corrige l'import de `cn` que le CLI écrit mal). **Ne pas retoucher les classes des composants shadcn** : Ariane s'adapte par les variables du thème (`index.css`) ; shadcn fait foi sur les dimensions, rayons et animations (voir DESIGN.md). Base UI : `render={<Link … />}` au lieu de `asChild` (avec `nativeButton={false}` sur un `Button` rendu en lien), `onClick` sur les éléments de menu, `data-open` / `data-closed` pour les états. Champ de formulaire complet : `TextField` (`packages/ui`), bâti sur `Field` et `InputGroup`. Composants propres à Ariane (mise en page, logo, QR code, frise des phases) : écrits à la main. Icônes génériques : `lucide-react` (version épinglée).
 
 ## Authentification
 
@@ -75,7 +75,7 @@ Better Auth, monté sur `/api/auth` (`apps/api/src/auth`). Décisions : `docs/ad
 - Une organisation peut exiger la 2FA : `requireSession` répond 403 `two_factor_setup_required` tant qu'elle n'est pas activée (sauf `/api/me`, avec `allowPendingTwoFactor`).
 - Journal d'audit : table `audit_log`, actions listées dans `packages/core/src/audit.ts`. Les événements de connexion sont écrits par le plugin `auditTrail` (`apps/api/src/auth/audit-trail.ts`) ; les autres actions sensibles appellent `audit()` dans leur route.
 - Interface connectée : `apps/web/src/components/app-shell` (menu latéral unique repliable en icônes avec Ctrl B, barre du haut, palette Ctrl K, menu du profil). Une page déclare son nom pour le fil d'Ariane avec `staticData: { title }` et se compose de `PageHeader`, `PageTabs` et `PageBody` (`components/page.tsx`). Les entrées pas encore construites restent visibles, grisées et marquées « Bientôt ».
-- Pages de réglages (Mon compte, Paramètres) : `components/settings.tsx` (`SettingsLayout` : menu de 220 px groupé Mon compte / Organisation / Serveur, colonne centrée de 1 040 px). Un réglage est une `SettingsRow` (titre et description à gauche, commande à droite) dans une seule carte par `SettingsSection`. Pas d'encadré gris dans une carte : un avertissement est un `Notice` sous la carte, une liste vide un `EmptyState` (`packages/ui`).
+- Pages de réglages (Mon compte, Paramètres) : `components/settings.tsx` (`SettingsLayout` : menu de 220 px groupé Mon compte / Organisation / Serveur, colonne centrée de 1 040 px). Un réglage est une `SettingsRow` (titre et description à gauche, commande à droite) dans une seule carte par `SettingsSection`. Pas d'encadré gris dans une carte : un avertissement est une `Alert` `warning` sous la carte, une liste vide un `Empty` (shadcn).
 - Côté web : `apps/web/src/lib/session.ts` (`meQuery`, `setupQuery`). La zone `_app` exige une session, la zone `_auth` regroupe les écrans hors connexion. Les messages d'erreur en français sont dans `lib/messages.ts`.
 
 ## Branches et versions

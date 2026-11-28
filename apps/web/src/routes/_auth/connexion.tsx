@@ -1,6 +1,6 @@
 import { Button } from '@repo/ui/components/button'
 import { Checkbox } from '@repo/ui/components/checkbox'
-import { Field } from '@repo/ui/components/field'
+import { TextField } from '@repo/ui/components/text-field'
 import { Kbd } from '@repo/ui/components/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useRouter } from '@tanstack/react-router'
@@ -157,22 +157,20 @@ function SignIn() {
               ? signInRedirectMessage(search.error)
               : null}
         </FormMessage>
-        <Field
+        <TextField
           ref={emailRef}
           label="E-mail professionnel"
           name="email"
           type="email"
-          size="lg"
           autoComplete="username"
           placeholder="prenom@entreprise.fr"
           autoFocus
           error={errors.email}
         />
-        <Field
+        <TextField
           label="Mot de passe"
           name="password"
           type="password"
-          size="lg"
           autoComplete="current-password"
           error={errors.password}
           aside={
@@ -189,7 +187,13 @@ function SignIn() {
           {signIn.isPending ? 'Connexion…' : 'Se connecter'}
           <Kbd aria-hidden>Entrée</Kbd>
         </Button>
-        <Button type="button" variant="soft" size="lg" disabled={link.isPending} onClick={sendLink}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          disabled={link.isPending}
+          onClick={sendLink}
+        >
           {link.isPending ? 'Envoi du lien…' : 'Recevoir un lien de connexion par e-mail'}
         </Button>
       </form>
