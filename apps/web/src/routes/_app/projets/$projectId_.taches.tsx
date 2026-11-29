@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@repo/ui/components/dropdown-menu'
 import { Kbd } from '@repo/ui/components/kbd'
+import { Shortcut } from '#components/shortcut'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@repo/ui/components/sheet'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -378,9 +379,7 @@ function TasksPage() {
           >
             <Plus aria-hidden />
             Nouvelle tâche
-            <span aria-hidden className="ml-0.5 text-[11px] text-primary-foreground/55">
-              T
-            </span>
+            <Shortcut keys={['T']} />
           </Button>
         </TopBarAction>
       ) : null}

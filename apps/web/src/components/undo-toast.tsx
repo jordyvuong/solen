@@ -1,5 +1,6 @@
 import { Button } from '@repo/ui/components/button'
 import { Kbd } from '@repo/ui/components/kbd'
+import { shortcutLabel } from '#lib/shortcuts'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -72,7 +73,7 @@ export function showUndoToast({
           onClick={() => pending.includes(entry) && entry.undo()}
         >
           Annuler
-          <Kbd>Ctrl Z</Kbd>
+          <Kbd aria-hidden>{shortcutLabel(['Mod', 'Z'])}</Kbd>
         </Button>
         {/* Time left to undo (index.css: paused while hovered, as the toast's timer). */}
         <span

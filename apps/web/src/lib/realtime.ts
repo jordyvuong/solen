@@ -26,6 +26,11 @@ export function useRealtime() {
         const message = parse(event.data)
         if (message?.type === 'project.changed') {
           void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
+        } else if (message?.type === 'members.changed') {
+          // People pickers, the members page, the teams of projects and the member count.
+          void queryClient.invalidateQueries({ queryKey: ['organization'] })
+          void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
+          void queryClient.invalidateQueries({ queryKey: ['me'] })
         }
       }
       socket.onclose = () => {

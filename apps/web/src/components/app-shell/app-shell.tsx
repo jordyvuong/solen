@@ -1,5 +1,6 @@
 import { Button } from '@repo/ui/components/button'
 import { Kbd } from '@repo/ui/components/kbd'
+import { shortcutAria, shortcutLabel } from '#lib/shortcuts'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@repo/ui/components/sheet'
 import { Toaster } from '@repo/ui/components/sonner'
 import { TooltipProvider } from '@repo/ui/components/tooltip'
@@ -174,14 +175,14 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                aria-keyshortcuts="Control+K"
+                aria-keyshortcuts={shortcutAria(['Mod', 'K'])}
                 className="hidden h-10 w-full items-center gap-2.5 rounded-[10px] border bg-card pr-2 pl-3.5 text-sm text-muted-foreground outline-none hover:border-input focus-visible:ring-[3px] focus-visible:ring-ring/18 md:flex"
               >
                 <Search aria-hidden className="size-4" />
                 <span className="flex-1 truncate text-left">
                   Rechercher une tâche, un document, une personne
                 </span>
-                <Kbd aria-hidden>Ctrl K</Kbd>
+                <Kbd aria-hidden>{shortcutLabel(['Mod', 'K'])}</Kbd>
               </button>
               <div className="flex flex-none items-center justify-end gap-2.5">
                 <Button

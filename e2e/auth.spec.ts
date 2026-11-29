@@ -22,6 +22,12 @@ const guest = {
   email: `marc.${run}@dupont.example`,
   password: 'marc password 42',
 }
+const ines = {
+  name: 'Inès Garnier',
+  email: `ines.${run}@dupont.example`,
+  password: 'ines password 42',
+}
+const paul = { email: `paul.${run}@dupont.example` }
 
 test.beforeAll(resetInstance)
 
@@ -140,15 +146,35 @@ test('forgotten password: the emailed link sets a new one', async ({ page }) => 
 })
 
 test('invitation: a new member creates their account from the email', async ({ page, browser }) => {
-  // Inviting from the interface comes with the members screen; the API is enough here.
   await page.goto('/connexion')
   await signIn(page, admin.email, newPassword)
   await expectHome(page, 'Claire')
-  const invite = await page.request.post('/api/auth/organization/invite-member', {
-    headers: { Origin: APP_URL },
-    data: { email: guest.email, role: 'executive' },
-  })
-  expect(invite.ok()).toBe(true)
+
+  // Ctrl K "Inviter des personnes" opens the members page, cursor in the first address.
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('inviter')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Membres', exact: true })).toBeVisible()
+  const first = page.getByLabel('Adresse e-mail 1')
+  await expect(first).toBeFocused()
+
+  // Addresses pasted from an address book spread over one line each, then each gets its role.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const pasted = `${guest.name} <${guest.email}>, ${ines.email}; ${paul.email}`
+  await page.evaluate(`navigator.clipboard.writeText(${JSON.stringify(pasted)})`)
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(page.getByLabel('Adresse e-mail 3')).toHaveValue(paul.email)
+  await page.getByRole('combobox', { name: `Rôle de ${guest.email}` }).click()
+  await page.getByRole('option', { name: /^Direction/ }).click()
+  await page.getByRole('button', { name: 'Inviter 3 personnes' }).click()
+  await expect(page.getByText('3 invitations envoyées')).toBeVisible()
+
+  const pending = page.getByRole('region', { name: /^Invitations en attente/ })
+  await expect(pending).toContainText(guest.email)
+  await expect(pending).toContainText('Direction')
+  await page.getByRole('button', { name: `Annuler l’invitation de ${paul.email}` }).click()
+  await expect(pending).not.toContainText(paul.email)
+  await expect(page.getByRole('region', { name: /^Invitations en attente \(2\)/ })).toBeVisible()
 
   const email = await latestEmail(guest.email)
   const context = await browser.newContext()
@@ -677,6 +703,68 @@ test('projects: created in three steps, then the team changes live', async ({ pa
       name: 'Essai à jeter',
     }),
   ).toBeHidden()
+  await signOut(page)
+})
+
+test('members: a role changes, and someone leaves after handing over their project', async ({
+  page,
+  browser,
+}) => {
+  // Inès, invited earlier, joins and creates a project: she is its only manager.
+  const context = await browser.newContext()
+  const inesPage = await context.newPage()
+  await inesPage.goto((await latestEmail(ines.email)).link)
+  await inesPage.getByLabel('Votre nom').fill(ines.name)
+  await inesPage.getByLabel('Mot de passe', { exact: true }).fill(ines.password)
+  await inesPage.getByRole('button', { name: 'Créer mon compte' }).click()
+  await expectHome(inesPage, 'Inès')
+  const created = await inesPage.request.post('/api/projects', {
+    headers: { Origin: APP_URL },
+    data: { name: 'Salon Batimat', phases: [{ name: 'Cadrage' }] },
+  })
+  expect(created.ok()).toBe(true)
+
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await expectHome(page, 'Claire')
+  await page.goto('/parametres/membres')
+  const members = page.getByRole('region', { name: /^Membres/ })
+  await expect(members).toContainText(ines.name)
+  await expect(page.getByRole('region', { name: /^Invitations en attente/ })).toBeHidden()
+
+  // One's own role is left to another admin.
+  await expect(page.getByRole('combobox', { name: `Rôle de ${admin.name}` })).toBeDisabled()
+  await page.getByRole('combobox', { name: `Rôle de ${ines.name}` }).click()
+  await page.getByRole('option', { name: /^Direction/ }).click()
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: `Rôle de ${ines.name}` })).toHaveText(/Direction/)
+
+  // Removing her asks who takes her project over first.
+  await page.getByRole('button', { name: `Plus d’actions pour ${ines.name}` }).click()
+  await page.getByRole('menuitem', { name: 'Retirer de l’organisation…' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Salon Batimat')
+  const remove = dialog.getByRole('button', { name: 'Retirer de l’organisation' })
+  await expect(remove).toBeDisabled()
+  await dialog.getByRole('combobox', { name: 'Nouveau chef de projet de Salon Batimat' }).click()
+  await page.getByRole('option', { name: new RegExp(admin.name) }).click()
+  await remove.click()
+  await expect(dialog).toBeHidden()
+  await expect(members).not.toContainText(ines.name)
+  await page.reload()
+  await expect(members).not.toContainText(ines.name)
+
+  // Her session is over; the project is Claire's now.
+  await inesPage.reload()
+  await expect(inesPage).toHaveURL(/\/connexion/)
+  await context.close()
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('Salon Batimat')
+  await page
+    .getByRole('option', { name: /Salon Batimat/ })
+    .first()
+    .click()
+  await expect(page.getByRole('heading', { name: 'Salon Batimat' })).toBeVisible()
   await signOut(page)
 })
 

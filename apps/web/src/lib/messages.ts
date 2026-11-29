@@ -79,6 +79,11 @@ const AUTH_MESSAGES: Record<string, string> = {
   blocker_not_in_project: 'Une tâche ne peut attendre qu’une tâche du même projet.',
   dependency_cycle: 'Ces tâches s’attendraient l’une l’autre : choisissez-en une autre.',
   too_many_items: 'Une tâche compte au plus 50 sous-tâches.',
+  cannot_change_own_role: 'Un autre administrateur doit changer votre rôle.',
+  last_admin: 'L’organisation garde toujours au moins un administrateur.',
+  cannot_remove_self: 'Un autre administrateur doit vous retirer de l’organisation.',
+  successor_required: 'Choisissez qui reprend chacun de ses projets.',
+  invalid_successor: 'Le nouveau chef de projet doit être un autre membre de l’organisation.',
 }
 
 /**

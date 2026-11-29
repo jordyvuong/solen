@@ -99,7 +99,12 @@ Les composants de `packages/ui` sont ceux de shadcn (style base-nova, sur Base U
 ## Comportements
 
 - Mises à jour optimistes : aucune action courante n'attend le serveur à l'écran.
-- Toute action courante a un raccourci, affiché dans l'interface.
+- Toute action courante a un raccourci, affiché dans l'interface avec le composant `Kbd` :
+  - dans le bouton, à droite du libellé, jamais à côté (« Inviter ⌘ ↵ ») ;
+  - en symboles adaptés au système : ⌘ ⌥ ⇧ ↵ sur Mac, Ctrl Alt ⇧ ↵ sur Windows et Linux ;
+  - sans verbe ni texte autour, à 55 % d'opacité de la couleur du bouton ;
+  - `aria-hidden` sur le raccourci et `aria-keyshortcuts` sur le bouton ;
+  - les aides de second niveau (« I place le curseur ici ») vont dans une info-bulle, pas dans le texte.
 - Une action réversible se fait sans confirmation, avec « Annuler » pendant quelques secondes. Une suppression passe par la corbeille.
 - Un module désactivé est invisible, jamais grisé.
 - Ce qui dépend d'un rôle est caché pour les autres ; quand une information est restreinte, un cadenas indique qui la voit.

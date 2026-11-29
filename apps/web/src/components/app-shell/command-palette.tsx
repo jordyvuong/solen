@@ -10,6 +10,7 @@ import {
   CommandShortcut,
 } from '@repo/ui/components/command'
 import { useQuery } from '@tanstack/react-query'
+import { shortcutLabel } from '#lib/shortcuts'
 import { canEditTasks, isReadOnly } from '@repo/core'
 import { useMatch, useNavigate, useParams } from '@tanstack/react-router'
 import { CalendarRange, LogOut, Pencil, Plus } from 'lucide-react'
@@ -17,6 +18,7 @@ import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
 import {
   GearIcon,
+  PeopleIcon,
   HomeIcon,
   PersonIcon,
   ShieldIcon,
@@ -135,6 +137,17 @@ export function CommandPalette({
                 Paramètres de l’organisation
               </CommandItem>
             ) : null}
+            {me.role === 'admin' ? (
+              <CommandItem
+                keywords={['membres', 'inviter', 'équipe', 'rôles']}
+                onSelect={run(() =>
+                  navigate({ to: '/parametres/membres', search: { inviter: true } }),
+                )}
+              >
+                <PeopleIcon />
+                Inviter des personnes
+              </CommandItem>
+            ) : null}
           </CommandGroup>
           {projects.length > 0 ? (
             <>
@@ -245,7 +258,7 @@ export function CommandPalette({
             <CommandItem onSelect={run(onToggleSidebar)}>
               <SidebarIcon />
               {sidebarOpen ? 'Replier le menu' : 'Afficher le menu'}
-              <CommandShortcut>Ctrl B</CommandShortcut>
+              <CommandShortcut>{shortcutLabel(['Mod', 'B'])}</CommandShortcut>
             </CommandItem>
             <CommandItem onSelect={run(onSignOut)}>
               <LogOut />

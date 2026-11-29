@@ -39,6 +39,7 @@ export const AUDIT_ACTIONS = [
   'phase.approvers_changed',
   'organization.validations_updated',
   'task.deleted',
+  'member.invitation_cancelled',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

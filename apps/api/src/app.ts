@@ -11,6 +11,7 @@ import { errorHandler, notFound } from './http/errors'
 import { requireSession } from './http/session'
 import { invitationsRouter } from './routes/invitations'
 import { meRouter } from './routes/me'
+import { membersRouter } from './routes/members'
 import { organizationRouter } from './routes/organization'
 import { projectsRouter, type Publish } from './routes/projects'
 import { setupRouter } from './routes/setup'
@@ -37,14 +38,27 @@ export interface AppDeps {
   webDir?: string
 }
 
+const CLOSED_AUTH_PATHS = [
+  '/api/auth/organization/remove-member',
+  '/api/auth/organization/update-member-role',
+  '/api/auth/organization/leave',
+]
+
 export function createApp({ checks, auth, webDir }: AppDeps) {
   const app = express()
   app.disable('x-powered-by')
   // Behind Caddy in production: trust the proxy for the client IP (rate limits, sessions).
   app.set('trust proxy', 'loopback, linklocal, uniquelocal')
 
-  // Better Auth reads the raw body: mount it before express.json().
-  if (auth) app.all('/api/auth/*splat', toNodeHandler(auth.auth))
+  if (auth) {
+    // Members change role or leave through /api/members only, which keeps an admin
+    // and a manager on every project: Better Auth's own endpoints are closed.
+    app.all(CLOSED_AUTH_PATHS, (_req, res) => {
+      res.status(404).json({ error: 'not_found' })
+    })
+    // Better Auth reads the raw body: mount it before express.json().
+    app.all('/api/auth/*splat', toNodeHandler(auth.auth))
+  }
 
   app.use(express.json({ limit: '1mb' }))
 
@@ -76,6 +90,7 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     api.use(requireSession(auth, { pendingTwoFactorPaths: ['/me'] }))
     api.use('/me', meRouter(auth))
     api.use('/organization', organizationRouter(auth))
+    api.use('/members', membersRouter(auth))
     api.use('/projects', projectsRouter(auth))
     api.use('/users', usersRouter(auth))
   }

@@ -1,3 +1,4 @@
+import { shortcutLabel } from '#lib/shortcuts'
 import { Button } from '@repo/ui/components/button'
 import {
   ContextMenu,
@@ -74,7 +75,9 @@ export function Sidebar({
     openNewProject()
   }
   const toggle = onToggle ? (
-    <Hint label={collapsed ? 'Afficher le menu · Ctrl B' : 'Replier le menu · Ctrl B'}>
+    <Hint
+      label={`${collapsed ? 'Afficher le menu' : 'Replier le menu'} · ${shortcutLabel(['Mod', 'B'])}`}
+    >
       <Button
         variant="ghost"
         size="icon"

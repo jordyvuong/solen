@@ -42,7 +42,7 @@ function groupsFor(me: Me): Group[] {
         label: 'Organisation',
         entries: [
           { label: 'Général', icon: LayoutIcon, soon: true },
-          { label: 'Membres', icon: PeopleIcon, soon: true },
+          { label: 'Membres', icon: PeopleIcon, to: '/parametres/membres' },
           { label: 'Sécurité', icon: ShieldIcon, to: '/parametres' },
           { label: 'Validations', icon: ApprovalIcon, to: '/parametres/validations' },
           { label: 'Modèles de projet', icon: TemplatesIcon, soon: true },

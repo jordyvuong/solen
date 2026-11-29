@@ -11,6 +11,7 @@ import {
   type TaskStatus,
 } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
+import { shortcutLabel } from '#lib/shortcuts'
 import { Checkbox } from '@repo/ui/components/checkbox'
 import { DateField } from '@repo/ui/components/date-field'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@repo/ui/components/dialog'
@@ -1712,7 +1713,7 @@ function CommentComposer({
         {body.trim() || wide ? (
           <div className={cn('flex flex-none items-center justify-end gap-2', !wide && 'mt-2')}>
             <span className="text-xs text-muted-foreground">
-              <Kbd>Ctrl Entrée</Kbd>
+              <Kbd>{shortcutLabel(['Mod', 'Enter'])}</Kbd>
             </span>
             <Button size="sm" onClick={send} disabled={!body.trim()}>
               Envoyer
