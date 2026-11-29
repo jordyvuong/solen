@@ -1,6 +1,8 @@
 import {
   canBeApprover,
   canCreateProject,
+  CRITERION_LABEL_MAX,
+  MAX_CRITERIA,
   canReorderPhases,
   canEditProject,
   canUndoCreation,
@@ -88,7 +90,17 @@ const createBody = projectFields.partial({ client: true, objective: true, code: 
   endDate: date.optional(),
   modules: projectFields.shape.modules.default([]),
   phases: z
-    .array(phaseFields.partial({ startDate: true, endDate: true, ownerId: true }))
+    .array(
+      phaseFields.partial({ startDate: true, endDate: true, ownerId: true }).extend({
+        /** Exit criteria, from the template or typed on the creation screen. */
+        criteria: z
+          .array(z.string().trim().min(1).max(CRITERION_LABEL_MAX))
+          .max(MAX_CRITERIA)
+          .default([]),
+        /** Approvers of the phase: approvers or project managers of the team (ADR 0004). */
+        approverIds: z.array(z.string().min(1)).max(20).default([]),
+      }),
+    )
     .max(MAX_PHASES)
     .default([]),
   members: z.array(memberFields).max(500).default([]),
@@ -331,6 +343,13 @@ export function projectsRouter({
     if (body.phases.some((phase) => phase.ownerId && !team.has(phase.ownerId))) {
       throw new HttpError(400, 'owner_not_in_project')
     }
+    if (
+      body.phases.some((phase) =>
+        phase.approverIds.some((userId) => !canBeApprover(team.get(userId) ?? null)),
+      )
+    ) {
+      throw new HttpError(400, 'approver_not_eligible')
+    }
 
     // Without a code, one is proposed from the name, free in the organization.
     const code =
@@ -374,17 +393,39 @@ export function projectsRouter({
         })),
       )
       if (body.phases.length > 0) {
-        await tx.insert(schema.projectPhase).values(
-          body.phases.map((phase, position) => ({
-            projectId: created.id,
-            organizationId: s.organizationId,
-            position,
-            name: phase.name,
-            ownerId: phase.ownerId ?? null,
-            startDate: phase.startDate ?? null,
-            endDate: phase.endDate ?? null,
+        const phases = await tx
+          .insert(schema.projectPhase)
+          .values(
+            body.phases.map((phase, position) => ({
+              projectId: created.id,
+              organizationId: s.organizationId,
+              position,
+              name: phase.name,
+              ownerId: phase.ownerId ?? null,
+              startDate: phase.startDate ?? null,
+              endDate: phase.endDate ?? null,
+            })),
+          )
+          .returning({ id: schema.projectPhase.id, position: schema.projectPhase.position })
+        const idAt = (position: number) => phases.find((p) => p.position === position)?.id ?? ''
+        const owners = { organizationId: s.organizationId, projectId: created.id }
+        const criteria = body.phases.flatMap((phase, position) =>
+          phase.criteria.map((label, index) => ({
+            ...owners,
+            phaseId: idAt(position),
+            position: index,
+            label,
           })),
         )
+        if (criteria.length > 0) await tx.insert(schema.phaseCriterion).values(criteria)
+        const approvers = body.phases.flatMap((phase, position) =>
+          [...new Set(phase.approverIds)].map((userId) => ({
+            ...owners,
+            phaseId: idAt(position),
+            userId,
+          })),
+        )
+        if (approvers.length > 0) await tx.insert(schema.phaseApprover).values(approvers)
       }
       return {
         result: created,

@@ -327,6 +327,81 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     page.getByRole('region', { name: 'Étapes du projet' }).getByRole('listitem'),
   ).toHaveText([/^Préparation/, /^Retour d’expérience/])
 
+  // The project starts (no launch approval by default): its first phase opens.
+  await page.getByRole('button', { name: 'Démarrer le projet' }).click()
+  const exit = page.getByRole('region', { name: 'Pour sortir de Préparation' })
+  await expect(exit).toContainText('0 sur 2')
+
+  // A criterion checked, then the validation asked for.
+  await exit.getByRole('checkbox', { name: 'Lieu réservé' }).click()
+  await expect(exit).toContainText('1 sur 2')
+  await exit.getByRole('button', { name: 'Demander la validation' }).click()
+  const ask = page.getByRole('dialog', { name: 'Demander la validation de Préparation' })
+  await ask.getByLabel('Message').fill('Le lieu est réservé, les prestataires suivent.')
+  await ask.getByRole('button', { name: 'Envoyer la demande' }).click()
+
+  // Without an approver left (Marc now contributes), the manager decides, on proof.
+  // A refusal first, with its reason…
+  await exit.getByRole('link', { name: 'Examiner' }).click()
+  await page.getByRole('button', { name: /Refuser/ }).click()
+  await expect(page.getByRole('alert')).toContainText('Expliquez votre refus')
+  await page.getByLabel(/Commentaire/).fill('Il manque la confirmation du traiteur.')
+  await page.getByRole('button', { name: /Refuser/ }).click()
+  await expect(page.getByRole('heading', { name: 'Décisions' })).toBeVisible()
+  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await expect(exit).toContainText('Il manque la confirmation du traiteur.')
+
+  // …then a new request: the discussion keeps the whole thread.
+  await exit.getByRole('button', { name: 'Demander la validation' }).click()
+  await ask.getByLabel('Message').fill('Le traiteur a confirmé.')
+  await ask.getByRole('button', { name: 'Envoyer la demande' }).click()
+  await exit.getByRole('link', { name: 'Examiner' }).click()
+  const discussion = page.getByRole('region', { name: 'Discussion' })
+  await expect(discussion.getByRole('listitem')).toHaveText([
+    /Le lieu est réservé, les prestataires suivent\./,
+    /refusé.*Il manque la confirmation du traiteur\./,
+    /Le traiteur a confirmé\./,
+  ])
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    /Préparation.*Retour d’expérience/,
+  )
+  const approve = page.getByRole('button', { name: /Valider le passage en Retour d’expérience/ })
+  await expect(approve).toBeDisabled()
+  await page.getByRole('button', { name: 'Lever le critère Prestataires confirmés' }).click()
+  await page.getByLabel('Pourquoi le lever ?').fill('Confirmés par téléphone')
+  await page.getByRole('button', { name: 'Lever le critère', exact: true }).click()
+  await expect(approve).toBeEnabled()
+  await approve.click()
+  await expect(page.getByRole('heading', { name: 'Décisions' })).toBeVisible()
+  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await expect(
+    page.getByRole('region', { name: 'Pour sortir de Retour d’expérience' }),
+  ).toBeVisible()
+
+  // A right click on the project in the menu offers the same actions.
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Refonte du site web' })
+    .click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Modifier les phases' }).click()
+  await expect(page.getByRole('dialog', { name: 'Modifier les phases' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Modifier les phases' })).toBeHidden()
+
+  // An admin can ask the direction to approve each launch (off by default).
+  await page.goto('/parametres/validations')
+  const launchApproval = page.getByRole('switch', {
+    name: 'Faire approuver le lancement des projets par la direction',
+  })
+  await expect(launchApproval).not.toBeChecked()
+  await launchApproval.click()
+  await expect(launchApproval).toBeChecked()
+  await page.reload()
+  await expect(launchApproval).toBeChecked()
+  await launchApproval.click()
+  await expect(launchApproval).not.toBeChecked()
+
+  // Ctrl K reaches the project from anywhere.
   await page.goto('/')
   await expectHome(page, 'Claire')
   await page.keyboard.press('Control+k')

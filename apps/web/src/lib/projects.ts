@@ -1,6 +1,10 @@
 import {
   isDateRange,
   isProjectCode,
+  type CriterionStatus,
+  type Decision,
+  type GateKind,
+  type GateStatus,
   type PhaseStatus,
   type ProjectIcon,
   type ProjectModule,
@@ -29,6 +33,17 @@ export interface ProjectSummary {
   myRole: ProjectRole | null
 }
 
+export interface Criterion {
+  id: string
+  position: number
+  label: string
+  status: CriterionStatus
+  evidenceUrl: string | null
+  waivedReason: string | null
+  resolvedBy: string | null
+  resolvedAt: string | null
+}
+
 export interface Phase {
   id: string
   position: number
@@ -37,6 +52,42 @@ export interface Phase {
   status: PhaseStatus
   startDate: string | null
   endDate: string | null
+  startedAt: string | null
+  completedAt: string | null
+  criteria: Criterion[]
+  approverIds: string[]
+}
+
+export interface GateValidation {
+  approverId: string | null
+  approverName: string | null
+  decision: Decision
+  comment: string | null
+  reservations: string[]
+  createdAt: string
+}
+
+/** A request to pass a gate (ADR 0004), with the decisions taken on it. */
+export interface Gate {
+  id: string
+  kind: GateKind
+  phaseId: string | null
+  status: GateStatus
+  message: string | null
+  requestedBy: string | null
+  requesterName: string | null
+  createdAt: string
+  decidedAt: string | null
+  validations: GateValidation[]
+}
+
+export interface Reservation {
+  id: string
+  phaseId: string | null
+  label: string
+  gateId: string | null
+  createdAt: string
+  liftedAt: string | null
 }
 
 export interface ProjectMember {
@@ -55,8 +106,14 @@ export interface Project extends Omit<ProjectSummary, 'updatedAt'> {
   createdAt: string
   createdBy: string | null
   updatedAt: string
+  closedAt: string | null
+  /** The organization asks the direction to approve each launch. */
+  launchApproval: boolean
   phases: Phase[]
   members: ProjectMember[]
+  /** Newest first. */
+  gates: Gate[]
+  reservations: Reservation[]
 }
 
 /** All project queries share this prefix: one invalidation refreshes them all (realtime.ts). */

@@ -15,8 +15,10 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { MAX_PHASES, PHASE_NAME_MAX } from '@repo/core'
+import { CRITERION_LABEL_MAX, MAX_CRITERIA, MAX_PHASES, PHASE_NAME_MAX } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
+import { Input } from '@repo/ui/components/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import {
   Select,
   SelectContent,
@@ -25,8 +27,8 @@ import {
   SelectValue,
 } from '@repo/ui/components/select'
 import { cn } from '@repo/ui/lib/utils'
-import { GripVertical, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { GripVertical, Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { weeksLabel } from '#lib/project-templates'
 import { formatRange, phaseColor } from '#lib/projects'
 
@@ -34,6 +36,10 @@ export interface DraftPhase {
   key: string
   name: string
   weeks: number
+  /** Exit criteria: a phase closes on proof (ADR 0004). */
+  criteria: string[]
+  /** Chosen on the people screen; unset, the team's approvers. */
+  approverIds?: string[]
 }
 
 const WEEK_OPTIONS = Array.from({ length: 12 }, (_, index) => ({
@@ -117,7 +123,10 @@ export function PhaseListEditor({
         <button
           type="button"
           onClick={() =>
-            onChange([...phases, { key: crypto.randomUUID(), name: 'Nouvelle phase', weeks: 1 }])
+            onChange([
+              ...phases,
+              { key: crypto.randomUUID(), name: 'Nouvelle phase', weeks: 1, criteria: [] },
+            ])
           }
           className={cn(
             'flex h-[46px] w-full items-center gap-2.5 rounded-lg px-3.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
@@ -203,6 +212,11 @@ function PhaseRow({
       <span className="num w-[130px] text-xs text-muted-foreground max-sm:order-last max-sm:pl-[52px]">
         {range ? formatRange(range.startDate, range.endDate) : null}
       </span>
+      <CriteriaPopover
+        phaseName={phase.name}
+        criteria={phase.criteria}
+        onChange={(criteria) => onChange({ criteria })}
+      />
       <Select
         items={WEEK_OPTIONS}
         value={phase.weeks}
@@ -230,5 +244,91 @@ function PhaseRow({
         <Trash2 aria-hidden />
       </Button>
     </li>
+  )
+}
+
+/** "2 critères" (Création mockup): the exit criteria of the phase, edited in place. */
+function CriteriaPopover({
+  phaseName,
+  criteria,
+  onChange,
+}: {
+  phaseName: string
+  criteria: string[]
+  onChange: (criteria: string[]) => void
+}) {
+  const [label, setLabel] = useState('')
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`Critères de sortie de ${phaseName} : ${criteria.length}`}
+            className={cn('num', criteria.length === 0 && 'text-muted-foreground')}
+          />
+        }
+      >
+        {criteria.length} critère{criteria.length > 1 ? 's' : ''}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80">
+        <div className="text-sm font-medium">Pour sortir de {phaseName}</div>
+        <p className="text-xs text-muted-foreground">
+          Cochés avec leur preuve, ou levés par un valideur, avant de passer à la suite.
+        </p>
+        <ul className="grid gap-1">
+          {criteria.map((criterion, index) => (
+            <li key={`${criterion}-${index}`} className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1">{criterion}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Supprimer le critère ${criterion}`}
+                onClick={() => onChange(criteria.filter((_, i) => i !== index))}
+              >
+                <X aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {criteria.length < MAX_CRITERIA ? (
+          <div className="flex gap-2">
+            <Input
+              aria-label={`Nouveau critère de ${phaseName}`}
+              maxLength={CRITERION_LABEL_MAX}
+              placeholder="Maquettes validées"
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              onKeyDown={(event) => {
+                // Inside the creation form: Enter adds the criterion, not the next step.
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  if (label.trim()) {
+                    onChange([...criteria, label.trim()])
+                    setLabel('')
+                  }
+                }
+              }}
+              className="h-8"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!label.trim()}
+              onClick={() => {
+                onChange([...criteria, label.trim()])
+                setLabel('')
+              }}
+            >
+              Ajouter
+            </Button>
+          </div>
+        ) : null}
+      </PopoverContent>
+    </Popover>
   )
 }

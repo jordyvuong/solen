@@ -366,6 +366,44 @@ describe('the end of a project', () => {
   })
 })
 
+describe('creating a project with its gates', () => {
+  it('takes each phase’s criteria and approvers from the creation screen', async () => {
+    const res = await lea
+      .post('/api/projects')
+      .send({
+        name: 'Refonte du site web',
+        phases: [
+          {
+            name: 'Cadrage',
+            criteria: ['Maquettes validées', 'Devis signé'],
+            approverIds: [ids.tom],
+          },
+          { name: 'Production' },
+        ],
+        members: [{ userId: ids.tom, role: 'approver' }],
+      })
+      .expect(201)
+    const project = res.body as Detail
+    expect(project.phases[0]?.criteria.map((c) => [c.label, c.status])).toEqual([
+      ['Maquettes validées', 'unchecked'],
+      ['Devis signé', 'unchecked'],
+    ])
+    expect(project.phases[0]?.approverIds).toEqual([ids.tom])
+    expect(project.phases[1]?.criteria).toEqual([])
+  })
+
+  it('refuses an approver who does not validate', async () => {
+    await lea
+      .post('/api/projects')
+      .send({
+        name: 'Refonte du site web',
+        phases: [{ name: 'Cadrage', approverIds: [ids.tom] }],
+        members: [{ userId: ids.tom, role: 'contributor' }],
+      })
+      .expect(400, { error: 'approver_not_eligible' })
+  })
+})
+
 describe('phases of a running project', () => {
   it('keep their history: started ones stay in place and cannot be deleted', async () => {
     const project = await startedProject()

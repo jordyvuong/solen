@@ -3,6 +3,7 @@ import { Link, type LinkProps } from '@tanstack/react-router'
 import { useId, type ReactNode } from 'react'
 import { SoonTag, type IconComponent } from '#components/app-shell/soon'
 import {
+  ApprovalIcon,
   BackupIcon,
   DocumentIcon,
   LayoutIcon,
@@ -43,6 +44,7 @@ function groupsFor(me: Me): Group[] {
           { label: 'Général', icon: LayoutIcon, soon: true },
           { label: 'Membres', icon: PeopleIcon, soon: true },
           { label: 'Sécurité', icon: ShieldIcon, to: '/parametres' },
+          { label: 'Validations', icon: ApprovalIcon, to: '/parametres/validations' },
           { label: 'Modèles de projet', icon: TemplatesIcon, soon: true },
         ],
       },

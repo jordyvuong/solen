@@ -1,6 +1,7 @@
-import { PROJECT_ROLES, type ProjectRole } from '@repo/core'
+import { canBeApprover, PROJECT_ROLES, type ProjectRole } from '@repo/core'
 import { Avatar, AvatarFallback } from '@repo/ui/components/avatar'
 import { Button } from '@repo/ui/components/button'
+import { Checkbox } from '@repo/ui/components/checkbox'
 import {
   Combobox,
   ComboboxContent,
@@ -10,6 +11,8 @@ import {
   ComboboxList,
 } from '@repo/ui/components/combobox'
 import { Input } from '@repo/ui/components/input'
+import { Label } from '@repo/ui/components/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import {
   Select,
   SelectContent,
@@ -18,7 +21,7 @@ import {
   SelectValue,
 } from '@repo/ui/components/select'
 import { useQuery } from '@tanstack/react-query'
-import { X } from 'lucide-react'
+import { Pencil, X } from 'lucide-react'
 import { SoonTag } from '#components/app-shell/soon'
 import { FormMessage } from '#components/auth-shell'
 import { errorMessage } from '#lib/messages'
@@ -42,8 +45,8 @@ const matches = (member: OrganizationMember, query: string) => {
 }
 
 /**
- * "3. Les personnes" (Création mockup): the team and its roles. Phase approvers
- * and external guests come with phase gates; they are shown, marked "Bientôt".
+ * "3. Les personnes" (Création mockup): the team and its roles, and who validates
+ * each phase. External guests come later; they are shown, marked "Bientôt".
  */
 export function ProjectPeople({
   organizationId,
@@ -51,12 +54,15 @@ export function ProjectPeople({
   roles,
   onChange,
   phases,
+  onApproversChange,
 }: {
   organizationId: string
   meId: string
   roles: Record<string, ProjectRole>
   onChange: (roles: Record<string, ProjectRole>) => void
-  phases: string[]
+  /** Phases of the creation screen; `approverIds` unset means the team's approvers. */
+  phases: { key: string; name: string; approverIds?: string[] }[]
+  onApproversChange: (key: string, approverIds: string[]) => void
 }) {
   const { data: members, error } = useQuery(organizationMembersQuery(organizationId))
   if (error) return <FormMessage>{errorMessage(error)}</FormMessage>
@@ -66,6 +72,11 @@ export function ProjectPeople({
   // You first, then in the organization's order.
   team.sort((a, b) => Number(b.userId === meId) - Number(a.userId === meId))
   const candidates = members.filter((member) => !roles[member.userId])
+  // Approvers are chosen among approvers and project managers (ADR 0004).
+  const eligible = team.filter((member) => canBeApprover(roles[member.userId] ?? null))
+  const defaultApprovers = team
+    .filter((member) => roles[member.userId] === 'approver')
+    .map((member) => member.userId)
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -193,12 +204,12 @@ export function ProjectPeople({
         className="overflow-hidden rounded-[14px] border bg-card"
       >
         <div className="px-3.5 pt-4 pb-3">
-          <h2 id="approvers" className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 id="approvers" className="text-[15px] font-semibold">
             Qui valide chaque phase
-            <SoonTag className="ml-0" />
           </h2>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Arrive avec la validation d’étape. D’ici là, le chef de projet clôt chaque phase.
+            Proposé à partir des rôles. Une phase sans valideur se ferme sur décision du chef de
+            projet.
           </p>
         </div>
         {phases.length === 0 ? (
@@ -207,22 +218,107 @@ export function ProjectPeople({
           </p>
         ) : (
           <ul>
-            {phases.map((name, index) => (
-              <li
-                key={`${name}-${index}`}
-                className="flex h-11 items-center gap-3 border-t px-3.5 text-sm text-muted-foreground"
-              >
-                <span
-                  aria-hidden
-                  className="size-2.5 flex-none rounded-[3px]"
-                  style={{ background: phaseColor(index) }}
-                />
-                {name}
-              </li>
-            ))}
+            {phases.map((phase, index) => {
+              const chosen = (phase.approverIds ?? defaultApprovers).filter((id) =>
+                eligible.some((m) => m.userId === id),
+              )
+              return (
+                <li
+                  key={phase.key}
+                  className="flex h-11 items-center gap-3 border-t px-3.5 text-sm"
+                >
+                  <span
+                    aria-hidden
+                    className="size-2.5 flex-none rounded-[3px]"
+                    style={{ background: phaseColor(index) }}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{phase.name}</span>
+                  {chosen.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">Chef de projet</span>
+                  ) : (
+                    <span className="flex">
+                      {chosen.map((id) => (
+                        <Avatar key={id} size="sm" className="-ml-1.5 ring-2 ring-card first:ml-0">
+                          <AvatarFallback>
+                            {initials(members.find((m) => m.userId === id)?.name ?? '?')}
+                          </AvatarFallback>
+                        </Avatar>
+                      ))}
+                    </span>
+                  )}
+                  <ApproversPicker
+                    phaseName={phase.name}
+                    eligible={eligible}
+                    chosen={chosen}
+                    onChange={(ids) => onApproversChange(phase.key, ids)}
+                  />
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
     </div>
+  )
+}
+
+/** Who validates one phase: checkboxes among those who may. */
+function ApproversPicker({
+  phaseName,
+  eligible,
+  chosen,
+  onChange,
+}: {
+  phaseName: string
+  eligible: OrganizationMember[]
+  chosen: string[]
+  onChange: (ids: string[]) => void
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Changer les valideurs de ${phaseName}`}
+            className="text-muted-foreground"
+          />
+        }
+      >
+        <Pencil aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64">
+        <div className="text-sm font-medium">Valideurs de {phaseName}</div>
+        {eligible.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Donnez le rôle Valideur à quelqu’un de l’équipe pour le choisir ici.
+          </p>
+        ) : (
+          eligible.map((member) => {
+            const id = `${phaseName}-${member.userId}`
+            return (
+              <div key={member.userId} className="flex items-center gap-2.5">
+                <Checkbox
+                  id={id}
+                  checked={chosen.includes(member.userId)}
+                  onCheckedChange={(on) =>
+                    onChange(
+                      on === true
+                        ? [...chosen, member.userId]
+                        : chosen.filter((x) => x !== member.userId),
+                    )
+                  }
+                />
+                <Label htmlFor={id} className="font-normal">
+                  {member.name}
+                </Label>
+              </div>
+            )
+          })
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }

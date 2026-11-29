@@ -22,9 +22,11 @@ import { Route as AuthVerificationRouteImport } from './routes/_auth/verificatio
 import { Route as InvitationIdRouteImport } from './routes/invitation.$id'
 import { Route as AppCompteIndexRouteImport } from './routes/_app/compte/index'
 import { Route as AppCompteSecuriteRouteImport } from './routes/_app/compte/securite'
+import { Route as AppParametresValidationsRouteImport } from './routes/_app/parametres_.validations'
 import { Route as AppProjetsProjectIdRouteImport } from './routes/_app/projets/$projectId'
 import { Route as AppProjetsCorbeilleRouteImport } from './routes/_app/projets/corbeille'
 import { Route as AppProjetsNouveauRouteImport } from './routes/_app/projets/nouveau'
+import { Route as AppProjetsProjectIdValidationsGateIdRouteImport } from './routes/_app/projets/$projectId_.validations.$gateId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -89,6 +91,12 @@ const AppCompteSecuriteRoute = AppCompteSecuriteRouteImport.update({
   path: '/securite',
   getParentRoute: () => AppCompteRoute,
 } as any)
+const AppParametresValidationsRoute =
+  AppParametresValidationsRouteImport.update({
+    id: '/parametres_/validations',
+    path: '/parametres/validations',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjetsProjectIdRoute = AppProjetsProjectIdRouteImport.update({
   id: '/projets/$projectId',
   path: '/projets/$projectId',
@@ -104,6 +112,12 @@ const AppProjetsNouveauRoute = AppProjetsNouveauRouteImport.update({
   path: '/projets/nouveau',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjetsProjectIdValidationsGateIdRoute =
+  AppProjetsProjectIdValidationsGateIdRouteImport.update({
+    id: '/projets/$projectId_/validations/$gateId',
+    path: '/projets/$projectId/validations/$gateId',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -116,10 +130,12 @@ export interface FileRoutesByFullPath {
   '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
   '/compte/securite': typeof AppCompteSecuriteRoute
+  '/parametres/validations': typeof AppParametresValidationsRoute
   '/projets/$projectId': typeof AppProjetsProjectIdRoute
   '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte/': typeof AppCompteIndexRoute
+  '/projets/$projectId/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -131,10 +147,12 @@ export interface FileRoutesByTo {
   '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
   '/compte/securite': typeof AppCompteSecuriteRoute
+  '/parametres/validations': typeof AppParametresValidationsRoute
   '/projets/$projectId': typeof AppProjetsProjectIdRoute
   '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte': typeof AppCompteIndexRoute
+  '/projets/$projectId/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -150,10 +168,12 @@ export interface FileRoutesById {
   '/invitation/$id': typeof InvitationIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/compte/securite': typeof AppCompteSecuriteRoute
+  '/_app/parametres_/validations': typeof AppParametresValidationsRoute
   '/_app/projets/$projectId': typeof AppProjetsProjectIdRoute
   '/_app/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/_app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/_app/compte/': typeof AppCompteIndexRoute
+  '/_app/projets/$projectId_/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -168,10 +188,12 @@ export interface FileRouteTypes {
     | '/verification'
     | '/invitation/$id'
     | '/compte/securite'
+    | '/parametres/validations'
     | '/projets/$projectId'
     | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte/'
+    | '/projets/$projectId/validations/$gateId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -183,10 +205,12 @@ export interface FileRouteTypes {
     | '/verification'
     | '/invitation/$id'
     | '/compte/securite'
+    | '/parametres/validations'
     | '/projets/$projectId'
     | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte'
+    | '/projets/$projectId/validations/$gateId'
   id:
     | '__root__'
     | '/_app'
@@ -201,10 +225,12 @@ export interface FileRouteTypes {
     | '/invitation/$id'
     | '/_app/'
     | '/_app/compte/securite'
+    | '/_app/parametres_/validations'
     | '/_app/projets/$projectId'
     | '/_app/projets/corbeille'
     | '/_app/projets/nouveau'
     | '/_app/compte/'
+    | '/_app/projets/$projectId_/validations/$gateId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -306,6 +332,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCompteSecuriteRouteImport
       parentRoute: typeof AppCompteRoute
     }
+    '/_app/parametres_/validations': {
+      id: '/_app/parametres_/validations'
+      path: '/parametres/validations'
+      fullPath: '/parametres/validations'
+      preLoaderRoute: typeof AppParametresValidationsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projets/$projectId': {
       id: '/_app/projets/$projectId'
       path: '/projets/$projectId'
@@ -325,6 +358,13 @@ declare module '@tanstack/react-router' {
       path: '/projets/nouveau'
       fullPath: '/projets/nouveau'
       preLoaderRoute: typeof AppProjetsNouveauRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projets/$projectId_/validations/$gateId': {
+      id: '/_app/projets/$projectId_/validations/$gateId'
+      path: '/projets/$projectId/validations/$gateId'
+      fullPath: '/projets/$projectId/validations/$gateId'
+      preLoaderRoute: typeof AppProjetsProjectIdValidationsGateIdRouteImport
       parentRoute: typeof AppRoute
     }
   }
@@ -348,18 +388,23 @@ interface AppRouteChildren {
   AppCompteRoute: typeof AppCompteRouteWithChildren
   AppParametresRoute: typeof AppParametresRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppParametresValidationsRoute: typeof AppParametresValidationsRoute
   AppProjetsProjectIdRoute: typeof AppProjetsProjectIdRoute
   AppProjetsCorbeilleRoute: typeof AppProjetsCorbeilleRoute
   AppProjetsNouveauRoute: typeof AppProjetsNouveauRoute
+  AppProjetsProjectIdValidationsGateIdRoute: typeof AppProjetsProjectIdValidationsGateIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppCompteRoute: AppCompteRouteWithChildren,
   AppParametresRoute: AppParametresRoute,
   AppIndexRoute: AppIndexRoute,
+  AppParametresValidationsRoute: AppParametresValidationsRoute,
   AppProjetsProjectIdRoute: AppProjetsProjectIdRoute,
   AppProjetsCorbeilleRoute: AppProjetsCorbeilleRoute,
   AppProjetsNouveauRoute: AppProjetsNouveauRoute,
+  AppProjetsProjectIdValidationsGateIdRoute:
+    AppProjetsProjectIdValidationsGateIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

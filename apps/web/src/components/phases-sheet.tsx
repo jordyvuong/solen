@@ -43,8 +43,10 @@ import {
   SheetTitle,
 } from '@repo/ui/components/sheet'
 import { cn } from '@repo/ui/lib/utils'
-import { ArrowRight, GripVertical, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, ChevronRight, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Expand } from '#components/expand'
+import { PhaseGateEditor } from '#components/phase-gate-editor'
 import { api } from '#lib/api'
 import { useProjectChange } from '#lib/project-change'
 import { schedule } from '#lib/project-templates'
@@ -122,6 +124,10 @@ export function PhasesSheet({
       position: phases.length,
       ownerId: null,
       status: 'upcoming',
+      startedAt: null,
+      completedAt: null,
+      criteria: [],
+      approverIds: [],
       ...body,
     }
     change.mutate({
@@ -184,6 +190,7 @@ export function PhasesSheet({
                       key={phase.id}
                       phase={phase}
                       index={index}
+                      project={project}
                       members={project.members}
                       onChange={(fields) => update(phase, fields)}
                       onRemove={() => setDeleting(phase)}
@@ -243,12 +250,14 @@ function nextWorkingDay(iso: string) {
 }
 
 function PhaseRow({
+  project,
   phase,
   index,
   members,
   onChange,
   onRemove,
 }: {
+  project: Project
   phase: Phase
   index: number
   members: Project['members']
@@ -256,6 +265,9 @@ function PhaseRow({
   onRemove: () => void
 }) {
   const pending = isPending(phase)
+  // Started phases are the project's history: they keep their place and stay (ADR 0004).
+  const started = phase.status !== 'upcoming'
+  const [gateOpen, setGateOpen] = useState(false)
   const {
     attributes,
     listeners,
@@ -264,7 +276,7 @@ function PhaseRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: phase.id, disabled: pending })
+  } = useSortable({ id: phase.id, disabled: pending || started })
   const [draft, setDraft] = useState(phase.name)
   // Renamed elsewhere (another tab, a rollback): the field follows.
   const [shown, setShown] = useState(phase.name)
@@ -300,7 +312,7 @@ function PhaseRow({
           ref={setActivatorNodeRef}
           type="button"
           aria-label={`Déplacer ${phase.name}`}
-          disabled={pending}
+          disabled={pending || started}
           className="flex size-7 flex-none cursor-grab items-center justify-center rounded-md text-subtle outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing"
           {...attributes}
           {...listeners}
@@ -354,7 +366,8 @@ function PhaseRow({
           variant="ghost"
           size="icon-sm"
           aria-label={`Supprimer ${phase.name}`}
-          disabled={pending}
+          disabled={pending || started}
+          title={started ? 'Une phase commencée ne se supprime plus' : undefined}
           onClick={onRemove}
           className="text-subtle hover:text-foreground"
         >
@@ -390,6 +403,32 @@ function PhaseRow({
           />
         </div>
       </div>
+      {pending ? null : (
+        <div className="pl-[52px]">
+          <button
+            type="button"
+            aria-expanded={gateOpen}
+            onClick={() => setGateOpen(!gateOpen)}
+            className="flex items-center gap-1.5 rounded-md py-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <ChevronRight
+              aria-hidden
+              className={cn('size-3.5 transition-transform', gateOpen && 'rotate-90')}
+            />
+            {phase.criteria.length} critère{phase.criteria.length > 1 ? 's' : ''} ·{' '}
+            {phase.approverIds.length === 0
+              ? 'sans valideur'
+              : `${phase.approverIds.length} valideur${phase.approverIds.length > 1 ? 's' : ''}`}
+          </button>
+          <Expand>
+            {gateOpen ? (
+              <div className="pt-2">
+                <PhaseGateEditor project={project} phase={phase} />
+              </div>
+            ) : null}
+          </Expand>
+        </div>
+      )}
     </li>
   )
 }

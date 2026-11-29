@@ -1,4 +1,5 @@
 import {
+  canBeApprover,
   hasProjectManager,
   PROJECT_COVER_COUNT,
   suggestProjectCode,
@@ -72,13 +73,16 @@ const STEPS: { title: string; hint: string }[] = [
 
 const COPY = 'copy'
 
-const withKeys = (phases: { name: string; weeks: number }[]): DraftPhase[] =>
-  phases.map((phase) => ({ ...phase, key: crypto.randomUUID() }))
+const withKeys = (
+  phases: { name: string; weeks: number; criteria: string[]; approverIds?: string[] }[],
+): DraftPhase[] => phases.map((phase) => ({ ...phase, key: crypto.randomUUID() }))
 
 /** Phases of a copied project, as weeks laid end to end (its dates do not carry over). */
 function copiedPhases(source: Project) {
   return source.phases.map((phase) => ({
     name: phase.name,
+    criteria: phase.criteria.map((criterion) => criterion.label),
+    approverIds: phase.approverIds,
     weeks:
       phase.startDate && phase.endDate
         ? Math.min(
@@ -145,6 +149,11 @@ function Wizard() {
     return team
   })
 
+  /** Unless chosen per phase: the team's approvers validate each phase. */
+  const defaultApprovers = Object.entries(roles)
+    .filter(([, role]) => role === 'approver')
+    .map(([userId]) => userId)
+
   const takenCodes = projects.map((project) => project.code)
   const code = essentials.code || suggestProjectCode(essentials.name || 'Projet', takenCodes)
   const clients = clientSuggestions(projects)
@@ -177,6 +186,11 @@ function Wizard() {
             name: phase.name.trim() || `Phase ${index + 1}`,
             startDate: dates?.[index]?.startDate ?? null,
             endDate: dates?.[index]?.endDate ?? null,
+            criteria: phase.criteria,
+            // Only those who still validate (roles may have changed since).
+            approverIds: (phase.approverIds ?? defaultApprovers).filter((id) =>
+              canBeApprover(roles[id] ?? null),
+            ),
           })),
           members: Object.entries(roles).map(([userId, role]) => ({ userId, role })),
         },
@@ -397,7 +411,16 @@ function Wizard() {
                 setRoles(next)
                 setErrors({})
               }}
-              phases={phases.map((phase, index) => phase.name.trim() || `Phase ${index + 1}`)}
+              phases={phases.map((phase, index) => ({
+                key: phase.key,
+                name: phase.name.trim() || `Phase ${index + 1}`,
+                approverIds: phase.approverIds,
+              }))}
+              onApproversChange={(key, approverIds) =>
+                setPhases((current) =>
+                  current.map((phase) => (phase.key === key ? { ...phase, approverIds } : phase)),
+                )
+              }
             />
             <FormMessage>
               {errors.roles ?? (create.error ? errorMessage(create.error) : null)}

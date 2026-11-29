@@ -29,6 +29,7 @@ import { FilesFolderIcon, FolderIcon, TasksDoneIcon } from '#components/icons'
 import { PhasesSheet } from '#components/phases-sheet'
 import { ProjectDetailsSheet } from '#components/project-details-sheet'
 import { ProjectIcon } from '#components/project-icon'
+import { ProjectProgress } from '#components/project-progress'
 import { ProjectTeam } from '#components/project-team'
 import { useTrashProject } from '#components/trash-project'
 import { api, ApiError } from '#lib/api'
@@ -161,6 +162,11 @@ function ProjectPage() {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-5">
+            <ProjectProgress
+              project={project}
+              viewer={{ userId: me.user.id, orgRole: me.role ?? 'member' }}
+              onEditPhases={canEdit ? () => openPanel('phases') : undefined}
+            />
             <GettingStarted project={project} />
             <div className="grid gap-5 sm:grid-cols-2">
               <SoonCard

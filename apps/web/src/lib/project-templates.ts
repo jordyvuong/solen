@@ -7,7 +7,8 @@ import { addDays } from './projects'
 export interface ProjectTemplate {
   id: string
   name: string
-  phases: { name: string; weeks: number }[]
+  /** Each phase with its exit criteria: a phase closes on proof (ADR 0004). */
+  phases: { name: string; weeks: number; criteria: string[] }[]
 }
 
 export const TEMPLATES: ProjectTemplate[] = [
@@ -15,30 +16,50 @@ export const TEMPLATES: ProjectTemplate[] = [
     id: 'immersive',
     name: 'Installation immersive',
     phases: [
-      { name: 'Cadrage', weeks: 2 },
-      { name: 'Conception', weeks: 3 },
-      { name: 'Production', weeks: 4 },
-      { name: 'Recette', weeks: 1 },
-      { name: 'Livraison', weeks: 1 },
+      { name: 'Cadrage', weeks: 2, criteria: ['Besoins validés par le client', 'Planning validé'] },
+      {
+        name: 'Conception',
+        weeks: 3,
+        criteria: ['Maquettes validées par le client', 'Scénario validé'],
+      },
+      {
+        name: 'Production',
+        weeks: 4,
+        criteria: ['Contenus produits et exportés', 'Recette interne sans bloquant'],
+      },
+      { name: 'Recette', weeks: 1, criteria: ['Recette passée avec le client'] },
+      {
+        name: 'Livraison',
+        weeks: 1,
+        criteria: ['Installation terminée sur site', 'Procès-verbal de livraison signé'],
+      },
     ],
   },
   {
     id: 'software',
     name: 'Développement logiciel',
     phases: [
-      { name: 'Cadrage', weeks: 1 },
-      { name: 'Conception', weeks: 2 },
-      { name: 'Développement', weeks: 6 },
-      { name: 'Mise en production', weeks: 1 },
+      { name: 'Cadrage', weeks: 1, criteria: ['Besoins validés', 'Devis signé'] },
+      { name: 'Conception', weeks: 2, criteria: ['Maquettes validées'] },
+      {
+        name: 'Développement',
+        weeks: 6,
+        criteria: ['Fonctionnalités terminées', 'Tests automatisés au vert'],
+      },
+      {
+        name: 'Mise en production',
+        weeks: 1,
+        criteria: ['Application en production', 'Documentation remise'],
+      },
     ],
   },
   {
     id: 'event',
     name: 'Événement',
     phases: [
-      { name: 'Préparation', weeks: 4 },
-      { name: 'Logistique', weeks: 2 },
-      { name: 'Jour J', weeks: 1 },
+      { name: 'Préparation', weeks: 4, criteria: ['Lieu réservé', 'Prestataires confirmés'] },
+      { name: 'Logistique', weeks: 2, criteria: ['Matériel livré', 'Déroulé du jour J diffusé'] },
+      { name: 'Jour J', weeks: 1, criteria: ['Événement tenu', 'Bilan partagé avec le client'] },
     ],
   },
   { id: 'blank', name: 'Projet vide', phases: [] },

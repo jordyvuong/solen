@@ -94,6 +94,7 @@ Décisions : `docs/adr/0004-portes-et-validations.md`. Règles pures : `packages
 
 - Une porte par passage (lancement, phase, recette), une seule demande en attente par projet. L'approbation du lancement par la direction est un réglage de l'organisation (`organization_settings`, désactivé par défaut : le chef de projet démarre directement). Une décision (`validation`) est écrite une fois et jamais modifiée ; elle est générique pour servir aussi aux achats.
 - Une phase en examen ou terminée est figée ; une phase commencée ne se supprime plus et garde sa place.
+- Côté web : `lib/gates.ts` (porte en attente, phase en cours, qui décide), `lib/gate-actions.ts` (actions optimistes) ; carte « Pour sortir de… » et cycle de vie sur la page projet (`components/project-progress.tsx`) ; écran Validation : `routes/_app/projets/$projectId_.validations.$gateId.tsx` (V valide, R refuse) ; critères et valideurs dans le panneau des phases (`phase-gate-editor.tsx`) et à la création ; réglage : `routes/_app/parametres_.validations.tsx`.
 - Chaque décision et son effet (phase suivante ouverte, réserves, statut du projet) s'écrivent avec leurs entrées d'audit dans la même transaction (`createAudited`, `apps/api/src/http/audited.ts`) ; les e-mails partent ensuite, sans bloquer.
 
 ## Branches et versions
