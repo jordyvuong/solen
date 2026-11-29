@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+import { DEFAULT_FILE_MAX_MB } from '@repo/core'
 import { z } from 'zod'
 
 try {
@@ -21,6 +23,19 @@ const envSchema = z.object({
   /** Signs sessions and tokens. Generate with: openssl rand -base64 32 */
   BETTER_AUTH_SECRET: z.string().min(32),
   WEB_DIR: z.string().optional(),
+  /** Project files, on this disk (local storage driver). Default: storage/ at the repository root. */
+  STORAGE_DIR: optional.transform(
+    (value) => value ?? fileURLToPath(new URL('../../../storage', import.meta.url)),
+  ),
+  /**
+   * The antivirus every upload goes through. "off" only for automated tests:
+   * without it, files would join projects unchecked.
+   */
+  FILE_SCAN: z.enum(['clamav', 'off']).default('clamav'),
+  /** clamd, e.g. tcp://clamav:3310 (the docker compose service). */
+  CLAMAV_URL: z.url().default('tcp://localhost:3310'),
+  /** Largest file accepted, in megabytes. */
+  FILE_MAX_MB: z.coerce.number().int().positive().default(DEFAULT_FILE_MAX_MB),
   /** Brute-force protection on /api/auth. Only end-to-end tests turn it off. */
   AUTH_RATE_LIMIT: z.stringbool().default(true),
 

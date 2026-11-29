@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 
 try {
@@ -12,6 +13,11 @@ const envSchema = z.object({
   /** SMTP relay, e.g. smtp://user:pass@smtp.example.com:587 (Mailpit in dev). */
   SMTP_URL: z.url(),
   MAIL_FROM: z.string().min(3),
+  /** Project files (local storage driver), as for the API. Default: storage/ at the repository root. */
+  STORAGE_DIR: z
+    .string()
+    .optional()
+    .transform((value) => value || fileURLToPath(new URL('../../../storage', import.meta.url))),
 })
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env) {

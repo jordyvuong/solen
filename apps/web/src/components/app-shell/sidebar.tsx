@@ -410,7 +410,6 @@ function ProjectSubmenu({ projectId, onNavigate }: { projectId: string; onNaviga
     { icon: SpecIcon, label: 'Cahier des charges' },
     { icon: MinutesIcon, label: 'Comptes rendus' },
     { icon: BudgetIcon, label: 'Budget', shown: project?.modules.includes('budget') ?? false },
-    { icon: FilesFolderIcon, label: 'Fichiers' },
   ]
   return (
     <div
@@ -444,6 +443,16 @@ function ProjectSubmenu({ projectId, onNavigate }: { projectId: string; onNaviga
             {open}
           </span>
         ) : null}
+      </Link>
+      <Link
+        to="/projets/$projectId/fichiers"
+        params={params}
+        activeOptions={{ includeSearch: false }}
+        onClick={onNavigate}
+        className={linkClass}
+      >
+        <FilesFolderIcon />
+        Fichiers
       </Link>
       {soon
         .filter((entry) => entry.shown !== false)

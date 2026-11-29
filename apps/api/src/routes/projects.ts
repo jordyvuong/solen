@@ -1,3 +1,6 @@
+import { DEFAULT_FILE_MAX_MB } from '@repo/core'
+import type { Scanner, Storage } from '@repo/storage'
+import { registerFileRoutes } from './files'
 import {
   canBeApprover,
   canCreateProject,
@@ -128,12 +131,20 @@ export function projectsRouter({
   publish = () => {},
   enqueueEmail = async () => {},
   appUrl = '',
+  storage,
+  scanner,
+  fileMaxBytes = DEFAULT_FILE_MAX_MB * 1024 * 1024,
 }: {
   db: Database
   audit: AuditLogger
   publish?: Publish
   enqueueEmail?: (job: EmailJob) => Promise<void>
   appUrl?: string
+  /** Where project files live; without it, the file routes are not mounted. */
+  storage?: Storage
+  /** The antivirus; without it, no file routes either (nothing goes in unchecked). */
+  scanner?: Scanner
+  fileMaxBytes?: number
 }) {
   const router = Router()
 
@@ -826,6 +837,18 @@ export function projectsRouter({
 
   registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl })
   registerTaskRoutes(router, { db, scope, audited, notify })
+  if (storage && scanner) {
+    registerFileRoutes(router, {
+      db,
+      storage,
+      scanner,
+      audit,
+      fileMaxBytes,
+      scope,
+      audited,
+      notify,
+    })
+  }
 
   return router
 }

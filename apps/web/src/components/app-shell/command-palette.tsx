@@ -17,6 +17,7 @@ import { CalendarRange, LogOut, Pencil, Plus } from 'lucide-react'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
 import {
+  FilesFolderIcon,
   GearIcon,
   PeopleIcon,
   HomeIcon,
@@ -229,6 +230,18 @@ export function CommandPalette({
                 >
                   <CalendarRange />
                   Modifier les phases
+                </CommandItem>
+                <CommandItem
+                  keywords={['fichiers', 'déposer', 'documents', 'livrables', 'factures']}
+                  onSelect={run(() =>
+                    navigate({
+                      to: '/projets/$projectId/fichiers',
+                      params: { projectId: currentProject.id },
+                    }),
+                  )}
+                >
+                  <FilesFolderIcon />
+                  Fichiers du projet
                 </CommandItem>
               </CommandGroup>
             </>

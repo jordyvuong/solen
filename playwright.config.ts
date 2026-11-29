@@ -33,6 +33,9 @@ export default defineConfig({
         BETTER_AUTH_SECRET: 'Zq8vN2kL5xR1tW7yB4mC9pF3hJ6sD0gA',
         // A whole story signs in more often than a person would.
         AUTH_RATE_LIMIT: 'false',
+        // ClamAV's signatures are too heavy for a test run; the API tests cover the scan.
+        FILE_SCAN: 'off',
+        STORAGE_DIR: fileURLToPath(new URL('./test-results/storage', import.meta.url)),
       },
     },
     {

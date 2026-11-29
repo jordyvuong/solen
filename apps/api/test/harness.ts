@@ -1,4 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createDb } from '@repo/db'
+import { createLocalStorage, ScannerUnavailableError, type Scanner } from '@repo/storage'
+import { text } from 'node:stream/consumers'
 import type { EmailJob } from '@repo/queue'
 import { Redis } from 'ioredis'
 import request from 'supertest'
@@ -13,6 +18,20 @@ export function createTestApp() {
   const redis = new Redis(TEST_REDIS_URL)
   const emails: EmailJob[] = []
   const audit = createAuditLogger(db)
+  /** Project files of this test file, in a folder of its own. */
+  const storageDir = mkdtempSync(join(tmpdir(), 'ariane-files-'))
+  const storage = createLocalStorage(storageDir)
+  /** ClamAV stand-in: flags the EICAR test file, or is down when a test says so. */
+  const antivirus = { down: false }
+  const scanner: Scanner = {
+    async scan(content) {
+      const body = await text(content)
+      if (antivirus.down) throw new ScannerUnavailableError(new Error('down'))
+      return body.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE')
+        ? { clean: false, signature: 'Eicar-Test-Signature' }
+        : { clean: true }
+    },
+  }
 
   const auth = createAuth({
     db,
@@ -38,6 +57,10 @@ export function createTestApp() {
         emails.push(job)
       },
       appUrl: APP_URL,
+      storage,
+      scanner,
+      // Small, so the size limit is easy to test.
+      fileMaxBytes: 1024 * 1024,
     },
   })
 
@@ -47,6 +70,9 @@ export function createTestApp() {
     db,
     emails,
     published,
+    storage,
+    storageDir,
+    antivirus,
     /** Audit log entries, oldest first. */
     async auditLog() {
       return client<
@@ -68,10 +94,13 @@ export function createTestApp() {
     async reset() {
       emails.length = 0
       published.length = 0
+      antivirus.down = false
       await client`truncate table "audit_log", "two_factor", "invitation", "member", "organization", "session", "account", "user" cascade`
       await redis.flushdb()
+      rmSync(join(storageDir, 'projets'), { recursive: true, force: true })
     },
     async close() {
+      rmSync(storageDir, { recursive: true, force: true })
       await Promise.all([client.end(), redis.quit()])
     },
   }

@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { createDb } from '@repo/db'
+import { createClamavScanner, createLocalStorage, noScanner } from '@repo/storage'
 import { Redis } from 'ioredis'
 import { createApp } from './app'
 import { createAuditLogger } from './audit'
@@ -15,6 +16,10 @@ const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 1 })
 const emails = createEmailQueue(env.REDIS_URL)
 const audit = createAuditLogger(db)
 const sso = ssoFromEnv(env)
+if (env.FILE_SCAN === 'off') {
+  console.warn('FILE_SCAN=off: uploaded files are NOT checked by an antivirus (tests only).')
+}
+const scanner = env.FILE_SCAN === 'off' ? noScanner : createClamavScanner(env.CLAMAV_URL)
 
 const auth = createAuth({
   db,
@@ -45,6 +50,9 @@ const app = createApp({
     publish: (organizationId, message) => realtime.publish(organizationId, message),
     enqueueEmail: emails.enqueueEmail,
     appUrl: env.APP_URL,
+    storage: createLocalStorage(env.STORAGE_DIR),
+    scanner,
+    fileMaxBytes: env.FILE_MAX_MB * 1024 * 1024,
   },
   webDir: env.WEB_DIR,
 })

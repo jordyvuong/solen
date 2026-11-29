@@ -1,0 +1,807 @@
+import { randomUUID } from 'node:crypto'
+import {
+  canEditFiles,
+  canPreview,
+  cleanFileName,
+  DEFAULT_FOLDERS,
+  folderDepth,
+  isBlockedFileName,
+  MAX_FOLDER_DEPTH,
+  storedContentType,
+  freeName,
+  guestFolderIds,
+  isReadOnly,
+  projectDirName,
+  sameName,
+  seesAllFiles,
+  storageKey,
+  subtreeIds,
+  trashPurgeDate,
+  uploadKey,
+  versionKey,
+  type FolderNode,
+  type ProjectAccess,
+} from '@repo/core'
+import { schema, type Database } from '@repo/db'
+import { FileTooLargeError, type Scanner, type Storage } from '@repo/storage'
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import type { Response, Router } from 'express'
+import { z } from 'zod'
+import type { AuditLogger } from '../audit'
+import type { Audited, Tx } from '../http/audited'
+import { HttpError, parseBody } from '../http/errors'
+import { loadProject, type Scope } from '../http/projects'
+import { sessionOf } from '../http/session'
+
+/** What the file routes share with the projects router. */
+export interface FileContext {
+  db: Database
+  storage: Storage
+  /** The antivirus every upload goes through before it joins the project. */
+  scanner: Scanner
+  audit: AuditLogger
+  /** Largest file accepted, in bytes. */
+  fileMaxBytes: number
+  scope: (res: Response) => Promise<Scope>
+  audited: Audited
+  notify: (s: Scope, projectId: string) => void
+}
+
+type Project = typeof schema.project.$inferSelect
+type FileRow = typeof schema.projectFile.$inferSelect
+type FolderRow = typeof schema.projectFolder.$inferSelect
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const id = z.string().regex(UUID)
+const name = z.string().max(400)
+
+/**
+ * Files and folders of a project (docs/adr/0006-fichiers.md). Every change that
+ * touches the storage runs in a transaction holding the project's row, so two
+ * uploads of one name never cross; the storage moves are undone if it fails.
+ */
+export function registerFileRoutes(
+  router: Router,
+  { db, storage, scanner, audit, fileMaxBytes, scope, audited, notify }: FileContext,
+) {
+  /** The first bytes of a stored file, to tell its real type. */
+  async function firstBytes(key: string) {
+    const stream = await storage.read(key)
+    for await (const chunk of stream) {
+      stream.destroy()
+      return new Uint8Array(chunk as Buffer).subarray(0, 64)
+    }
+    return new Uint8Array()
+  }
+
+  async function projectFor(res: Response, projectId: string, write: boolean) {
+    const s = await scope(res)
+    const { project, access } = await loadProject(db, s, projectId)
+    if (write) {
+      if (!canEditFiles(access)) throw new HttpError(403, 'forbidden')
+      if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
+    }
+    return { s, project, access }
+  }
+
+  /** The project's folder on the storage, fixed by its first file (unique on the storage). */
+  async function filesDir(project: Project): Promise<string> {
+    if (project.filesDir) return project.filesDir
+    const taken = await db
+      .select({ dir: schema.project.filesDir })
+      .from(schema.project)
+      .where(sql`${schema.project.filesDir} is not null`)
+    const dir = freeName(
+      projectDirName(project.code, project.name),
+      taken.map((row) => row.dir!),
+    )
+    // Another request may have set it first: theirs wins.
+    const [row] = await db
+      .update(schema.project)
+      .set({ filesDir: sql`coalesce(${schema.project.filesDir}, ${dir})` })
+      .where(eq(schema.project.id, project.id))
+      .returning({ dir: schema.project.filesDir })
+    return row!.dir!
+  }
+
+  /** The default folders, created the first time someone opens the files of the project. */
+  async function ensureDefaultFolders(project: Project) {
+    await db
+      .insert(schema.projectFolder)
+      .values(
+        DEFAULT_FOLDERS.map((folder) => ({
+          organizationId: project.organizationId,
+          projectId: project.id,
+          name: folder.name,
+          kind: folder.kind,
+        })),
+      )
+      .onConflictDoNothing()
+  }
+
+  async function folderRows(executor: Database | Tx, projectId: string) {
+    return executor
+      .select()
+      .from(schema.projectFolder)
+      .where(eq(schema.projectFolder.projectId, projectId))
+  }
+
+  function treeOf(folders: FolderRow[]): Map<string, FolderNode> {
+    return new Map(folders.map((folder) => [folder.id, folder]))
+  }
+
+  /** True when the folder and all its parents are live. */
+  function isLive(tree: Map<string, FolderNode>, folderId: string | null): boolean {
+    let current = folderId
+    while (current) {
+      const folder = tree.get(current)
+      if (!folder || folder.deletedAt) return false
+      current = folder.parentId
+    }
+    return true
+  }
+
+  /** Holds the project's row until the transaction ends: file changes of a project queue up. */
+  async function lockProject(tx: Tx, projectId: string) {
+    await tx.execute(
+      sql`select 1 from ${schema.project} where ${schema.project.id} = ${projectId} for update`,
+    )
+  }
+
+  /** Names already used at a place, files and folders alike (they share the disk folder). */
+  async function namesAt(tx: Tx, projectId: string, folderId: string | null, except?: string) {
+    const place = (
+      column: typeof schema.projectFile.folderId | typeof schema.projectFolder.parentId,
+    ) => (folderId ? eq(column, folderId) : isNull(column))
+    const [files, folders] = await Promise.all([
+      tx
+        .select({ id: schema.projectFile.id, name: schema.projectFile.name })
+        .from(schema.projectFile)
+        .where(
+          and(
+            eq(schema.projectFile.projectId, projectId),
+            place(schema.projectFile.folderId),
+            isNull(schema.projectFile.deletedAt),
+          ),
+        ),
+      tx
+        .select({ id: schema.projectFolder.id, name: schema.projectFolder.name })
+        .from(schema.projectFolder)
+        .where(
+          and(
+            eq(schema.projectFolder.projectId, projectId),
+            place(schema.projectFolder.parentId),
+            isNull(schema.projectFolder.deletedAt),
+          ),
+        ),
+    ])
+    return [...files, ...folders].filter((row) => row.id !== except).map((row) => row.name)
+  }
+
+  /**
+   * Storage moves done for a change, undone in reverse if the change fails, so
+   * the files stay where the database says they are.
+   */
+  function moves() {
+    const done: [string, string][] = []
+    return {
+      async move(from: string, to: string, { optional = false } = {}) {
+        if (from === to) return
+        if (optional && !(await storage.stat(from))) return
+        await storage.move(from, to)
+        done.push([from, to])
+      },
+      async undo() {
+        for (const [from, to] of done.reverse()) {
+          await storage.move(to, from).catch((error: unknown) => {
+            console.error('could not undo a storage move', { from, to, error })
+          })
+        }
+      },
+    }
+  }
+
+  async function withMoves<T>(work: (m: ReturnType<typeof moves>) => Promise<T>): Promise<T> {
+    const m = moves()
+    try {
+      return await work(m)
+    } catch (error) {
+      await m.undo()
+      throw error
+    }
+  }
+
+  async function loadFile(projectId: string, fileId: string) {
+    if (!UUID.test(fileId)) throw new HttpError(404, 'not_found')
+    const [file] = await db
+      .select()
+      .from(schema.projectFile)
+      .where(and(eq(schema.projectFile.id, fileId), eq(schema.projectFile.projectId, projectId)))
+      .limit(1)
+    if (!file) throw new HttpError(404, 'not_found')
+    return file
+  }
+
+  async function loadFolder(projectId: string, folderId: string) {
+    if (!UUID.test(folderId)) throw new HttpError(404, 'not_found')
+    const [folder] = await db
+      .select()
+      .from(schema.projectFolder)
+      .where(
+        and(eq(schema.projectFolder.id, folderId), eq(schema.projectFolder.projectId, projectId)),
+      )
+      .limit(1)
+    if (!folder) throw new HttpError(404, 'not_found')
+    return folder
+  }
+
+  /** A live folder of the project to put something in (null: the root). */
+  function checkPlace(tree: Map<string, FolderNode>, folderId: string | null) {
+    if (folderId && !isLive(tree, folderId)) throw new HttpError(400, 'folder_not_found')
+  }
+
+  /** Guests see Livrables and what it holds, nothing else (404 like an unknown file). */
+  function visibleTo(access: ProjectAccess, tree: Map<string, FolderNode>) {
+    if (seesAllFiles(access)) return () => true
+    const allowed = guestFolderIds(tree.values())
+    return (folderId: string | null) => folderId !== null && allowed.has(folderId)
+  }
+
+  function cleanName(input: string) {
+    const cleaned = cleanFileName(input)
+    if (!cleaned) throw new HttpError(400, 'invalid_name')
+    return cleaned
+  }
+
+  /** People's names for "modifié par". */
+  async function names(organizationId: string) {
+    const rows = await db
+      .select({ id: schema.user.id, name: schema.user.name })
+      .from(schema.member)
+      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+      .where(eq(schema.member.organizationId, organizationId))
+    return new Map(rows.map((row) => [row.id, row.name]))
+  }
+
+  function fileView(file: FileRow, people: Map<string, string>) {
+    return {
+      id: file.id,
+      folderId: file.folderId,
+      name: file.name,
+      version: file.version,
+      size: file.size,
+      contentType: file.contentType,
+      createdAt: file.createdAt,
+      updatedAt: file.updatedAt,
+      updatedByName: file.updatedBy ? (people.get(file.updatedBy) ?? null) : null,
+      deletedAt: file.deletedAt,
+      deletedByName: file.deletedBy ? (people.get(file.deletedBy) ?? null) : null,
+      purgeAt: file.deletedAt ? trashPurgeDate(file.deletedAt) : null,
+    }
+  }
+
+  function folderView(folder: FolderRow, people: Map<string, string>) {
+    return {
+      id: folder.id,
+      parentId: folder.parentId,
+      name: folder.name,
+      kind: folder.kind,
+      createdAt: folder.createdAt,
+      deletedAt: folder.deletedAt,
+      deletedByName: folder.deletedBy ? (people.get(folder.deletedBy) ?? null) : null,
+      purgeAt: folder.deletedAt ? trashPurgeDate(folder.deletedAt) : null,
+    }
+  }
+
+  /**
+   * The project's files and folders. With `?corbeille=true`, what is in its trash
+   * instead: the items put there themselves (a trashed folder brings what it holds).
+   */
+  router.get('/:projectId/files', async (req, res) => {
+    const { s, project, access } = await projectFor(res, req.params.projectId, false)
+    const trash = req.query.corbeille === 'true'
+    if (trash && !canEditFiles(access)) throw new HttpError(403, 'forbidden')
+    await ensureDefaultFolders(project)
+    const [folders, files, people] = await Promise.all([
+      folderRows(db, project.id),
+      db
+        .select()
+        .from(schema.projectFile)
+        .where(eq(schema.projectFile.projectId, project.id))
+        .orderBy(asc(schema.projectFile.name)),
+      names(s.organizationId),
+    ])
+    const tree = treeOf(folders)
+    const visible = visibleTo(access, tree)
+
+    if (trash) {
+      res.json({
+        folders: folders
+          .filter((folder) => folder.deletedAt && isLive(tree, folder.parentId))
+          .map((folder) => folderView(folder, people)),
+        files: files
+          .filter((file) => file.deletedAt && isLive(tree, file.folderId))
+          .map((file) => fileView(file, people)),
+      })
+      return
+    }
+    res.json({
+      folders: folders
+        .filter((folder) => isLive(tree, folder.id) && visible(folder.id))
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        .map((folder) => folderView(folder, people)),
+      files: files
+        .filter((file) => !file.deletedAt && isLive(tree, file.folderId) && visible(file.folderId))
+        .map((file) => fileView(file, people)),
+    })
+  })
+
+  /**
+   * Upload: the raw bytes in the body (sent as application/octet-stream, so no
+   * body parser touches them), the name, folder and type in the query. A file of
+   * the same name at that place gets a new version; the previous one is kept.
+   */
+  router.post('/:projectId/files', async (req, res) => {
+    const query = parseBody(
+      z.object({ name, folderId: id.optional(), type: z.string().max(200).optional() }),
+      req.query,
+    )
+    // Raw bytes only: a form or a text body (what another site can send without
+    // asking the browser first) never reaches the storage.
+    if (!req.is('application/octet-stream')) throw new HttpError(415, 'unsupported_media_type')
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const fileName = cleanName(query.name)
+    if (isBlockedFileName(fileName)) throw new HttpError(400, 'blocked_file_type')
+    const folderId = query.folderId ?? null
+    const declared = Number(req.get('content-length'))
+    if (declared > fileMaxBytes) throw new HttpError(413, 'file_too_large')
+
+    const dir = await filesDir(project)
+    const upload = uploadKey(dir, randomUUID())
+    let written
+    try {
+      written = await storage.write(upload, req, { maxBytes: fileMaxBytes })
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw new HttpError(413, 'file_too_large')
+      throw error
+    }
+
+    try {
+      // Its type from its first bytes, and the antivirus, before it takes its place.
+      const contentType = storedContentType(mediaType(query.type), await firstBytes(upload))
+      let verdict
+      try {
+        verdict = await scanner.scan(await storage.read(upload))
+      } catch (error) {
+        console.error('antivirus unavailable', error)
+        throw new HttpError(503, 'antivirus_unavailable')
+      }
+      if (!verdict.clean) {
+        await audit({
+          action: 'file.rejected',
+          organizationId: s.organizationId,
+          actorId: s.userId,
+          actorEmail: sessionOf(res).user.email,
+          targetType: 'project',
+          targetId: project.id,
+          metadata: {
+            name: fileName,
+            signature: verdict.signature,
+            size: written.size,
+            sha256: written.sha256,
+          },
+          ipAddress: req.ip ?? null,
+          userAgent: req.get('user-agent') ?? null,
+        })
+        throw new HttpError(422, 'file_infected')
+      }
+
+      const result = await withMoves((m) =>
+        db.transaction(async (tx) => {
+          await lockProject(tx, project.id)
+          const tree = treeOf(await folderRows(tx, project.id))
+          checkPlace(tree, folderId)
+          const [existing] = await tx
+            .select()
+            .from(schema.projectFile)
+            .where(
+              and(
+                eq(schema.projectFile.projectId, project.id),
+                folderId
+                  ? eq(schema.projectFile.folderId, folderId)
+                  : isNull(schema.projectFile.folderId),
+                isNull(schema.projectFile.deletedAt),
+                sql`lower(${schema.projectFile.name}) = lower(${fileName})`,
+              ),
+            )
+            .limit(1)
+          const now = new Date()
+
+          if (existing) {
+            // The current contents step aside under .versions; the new ones take their place.
+            const current = storageKey(dir, tree, existing)
+            await m.move(current, versionKey(dir, existing.id, existing.version, existing.name))
+            await m.move(upload, current)
+            const number = existing.version + 1
+            await tx.insert(schema.fileVersion).values({
+              organizationId: project.organizationId,
+              projectId: project.id,
+              fileId: existing.id,
+              number,
+              name: existing.name,
+              size: written.size,
+              contentType,
+              sha256: written.sha256,
+              uploadedBy: s.userId,
+            })
+            const [file] = await tx
+              .update(schema.projectFile)
+              .set({
+                version: number,
+                size: written.size,
+                contentType,
+                updatedBy: s.userId,
+                updatedAt: now,
+              })
+              .where(eq(schema.projectFile.id, existing.id))
+              .returning()
+            return { file: file!, replaced: true }
+          }
+
+          const folderNames = (await namesAt(tx, project.id, folderId)).filter((taken) =>
+            sameName(taken, fileName),
+          )
+          if (folderNames.length > 0) throw new HttpError(409, 'name_taken')
+          const fileId = randomUUID()
+          await m.move(
+            upload,
+            storageKey(dir, tree, { id: fileId, folderId, name: fileName, deletedAt: null }),
+          )
+          const [file] = await tx
+            .insert(schema.projectFile)
+            .values({
+              id: fileId,
+              organizationId: project.organizationId,
+              projectId: project.id,
+              folderId,
+              name: fileName,
+              size: written.size,
+              contentType,
+              createdBy: s.userId,
+              updatedBy: s.userId,
+            })
+            .returning()
+          await tx.insert(schema.fileVersion).values({
+            organizationId: project.organizationId,
+            projectId: project.id,
+            fileId,
+            number: 1,
+            name: fileName,
+            size: written.size,
+            contentType,
+            sha256: written.sha256,
+            uploadedBy: s.userId,
+          })
+          return { file: file!, replaced: false }
+        }),
+      )
+      notify(s, project.id)
+      res.status(201).json({
+        ...fileView(result.file, await names(s.organizationId)),
+        replaced: result.replaced,
+      })
+    } finally {
+      await storage.remove(upload)
+    }
+  })
+
+  /** The contents: shown in the page for images and PDF, downloaded otherwise. */
+  router.get('/:projectId/files/:fileId/content', async (req, res) => {
+    const { project, access } = await projectFor(res, req.params.projectId, false)
+    const file = await loadFile(project.id, req.params.fileId)
+    const tree = treeOf(await folderRows(db, project.id))
+    const seen = file.deletedAt
+      ? canEditFiles(access)
+      : isLive(tree, file.folderId) && visibleTo(access, tree)(file.folderId)
+    if (!seen) {
+      throw new HttpError(404, 'not_found')
+    }
+    if (!project.filesDir) throw new HttpError(404, 'not_found')
+    const content = await storage.read(storageKey(project.filesDir, tree, file))
+    const inline = canPreview(file.contentType) && req.query.download !== 'true'
+    const pdf = file.contentType === 'application/pdf'
+    res.set({
+      'Content-Type': inline ? file.contentType : 'application/octet-stream',
+      'Content-Length': String(file.size),
+      'Content-Disposition': contentDisposition(inline ? 'inline' : 'attachment', file.name),
+      'X-Content-Type-Options': 'nosniff',
+      // Nothing in a file runs: no scripts, no requests, even if a type was wrong.
+      // Shown only inside Ariane's own pages; an image also opens in a sandbox (the
+      // browser's PDF viewer does not work in one, and runs no page script anyway).
+      'Content-Security-Policy': `default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'${pdf ? '' : '; sandbox'}`,
+      // Other sites cannot embed it, even with the visitor's session.
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'Referrer-Policy': 'no-referrer',
+      'Cache-Control': 'private, no-cache',
+    })
+    content.pipe(res)
+  })
+
+  /** Renames a file or moves it to another folder. */
+  router.patch('/:projectId/files/:fileId', async (req, res) => {
+    const body = parseBody(z.object({ name, folderId: id.nullable() }).partial(), req.body)
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const file = await loadFile(project.id, req.params.fileId)
+    if (file.deletedAt) throw new HttpError(404, 'not_found')
+    const dir = await filesDir(project)
+    const nextName = body.name !== undefined ? cleanName(body.name) : file.name
+    const nextFolder = body.folderId !== undefined ? body.folderId : file.folderId
+
+    const updated = await withMoves((m) =>
+      db.transaction(async (tx) => {
+        await lockProject(tx, project.id)
+        const tree = treeOf(await folderRows(tx, project.id))
+        checkPlace(tree, nextFolder)
+        const taken = await namesAt(tx, project.id, nextFolder, file.id)
+        if (taken.some((other) => sameName(other, nextName))) throw new HttpError(409, 'name_taken')
+        await m.move(
+          storageKey(dir, tree, file),
+          storageKey(dir, tree, { ...file, name: nextName, folderId: nextFolder }),
+        )
+        const [row] = await tx
+          .update(schema.projectFile)
+          .set({ name: nextName, folderId: nextFolder, updatedBy: s.userId, updatedAt: new Date() })
+          .where(eq(schema.projectFile.id, file.id))
+          .returning()
+        return row!
+      }),
+    )
+    notify(s, project.id)
+    res.json(fileView(updated, await names(s.organizationId)))
+  })
+
+  /** To the trash: out of the tree, restorable for TRASH_RETENTION_DAYS. */
+  router.delete('/:projectId/files/:fileId', async (req, res) => {
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const file = await loadFile(project.id, req.params.fileId)
+    if (file.deletedAt) throw new HttpError(404, 'not_found')
+    const dir = await filesDir(project)
+    await withMoves((m) =>
+      audited(req, res, s, async (tx) => {
+        await lockProject(tx, project.id)
+        const tree = treeOf(await folderRows(tx, project.id))
+        const now = new Date()
+        await m.move(
+          storageKey(dir, tree, file),
+          storageKey(dir, tree, { ...file, deletedAt: now }),
+        )
+        await tx
+          .update(schema.projectFile)
+          .set({ deletedAt: now, deletedBy: s.userId })
+          .where(eq(schema.projectFile.id, file.id))
+        return {
+          result: undefined,
+          entry: {
+            action: 'file.trashed',
+            targetType: 'project',
+            targetId: project.id,
+            metadata: { fileId: file.id, name: file.name, folderId: file.folderId },
+          },
+        }
+      }),
+    )
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  /** Back from the trash, to its folder if it is still there (else the root), renamed if taken. */
+  router.post('/:projectId/files/:fileId/restore', async (req, res) => {
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const file = await loadFile(project.id, req.params.fileId)
+    if (!file.deletedAt) throw new HttpError(404, 'not_found')
+    const dir = await filesDir(project)
+    const restored = await withMoves((m) =>
+      audited(req, res, s, async (tx) => {
+        await lockProject(tx, project.id)
+        const tree = treeOf(await folderRows(tx, project.id))
+        const folderId = isLive(tree, file.folderId) ? file.folderId : null
+        const fileName = freeName(file.name, await namesAt(tx, project.id, folderId))
+        await m.move(
+          storageKey(dir, tree, file),
+          storageKey(dir, tree, { ...file, folderId, name: fileName, deletedAt: null }),
+        )
+        const [row] = await tx
+          .update(schema.projectFile)
+          .set({ deletedAt: null, deletedBy: null, folderId, name: fileName })
+          .where(eq(schema.projectFile.id, file.id))
+          .returning()
+        return {
+          result: row!,
+          entry: {
+            action: 'file.restored',
+            targetType: 'project',
+            targetId: project.id,
+            metadata: { fileId: file.id, name: fileName, folderId },
+          },
+        }
+      }),
+    )
+    notify(s, project.id)
+    res.json(fileView(restored, await names(s.organizationId)))
+  })
+
+  // Folders
+
+  router.post('/:projectId/folders', async (req, res) => {
+    const body = parseBody(z.object({ name, parentId: id.nullable().default(null) }), req.body)
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const folderName = cleanName(body.name)
+    await ensureDefaultFolders(project)
+    const folder = await db.transaction(async (tx) => {
+      await lockProject(tx, project.id)
+      const tree = treeOf(await folderRows(tx, project.id))
+      checkPlace(tree, body.parentId)
+      if (folderDepth(tree, body.parentId) + 1 > MAX_FOLDER_DEPTH)
+        throw new HttpError(400, 'too_deep')
+      const taken = await namesAt(tx, project.id, body.parentId)
+      if (taken.some((other) => sameName(other, folderName))) throw new HttpError(409, 'name_taken')
+      // Nothing on the storage yet: a folder appears there with its first file.
+      const [row] = await tx
+        .insert(schema.projectFolder)
+        .values({
+          organizationId: project.organizationId,
+          projectId: project.id,
+          parentId: body.parentId,
+          name: folderName,
+          createdBy: s.userId,
+        })
+        .returning()
+      return row!
+    })
+    notify(s, project.id)
+    res.status(201).json(folderView(folder, new Map()))
+  })
+
+  /** Renames a folder or moves it, with everything it holds. */
+  router.patch('/:projectId/folders/:folderId', async (req, res) => {
+    const body = parseBody(z.object({ name, parentId: id.nullable() }).partial(), req.body)
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const folder = await loadFolder(project.id, req.params.folderId)
+    if (folder.deletedAt) throw new HttpError(404, 'not_found')
+    const dir = await filesDir(project)
+    const nextName = body.name !== undefined ? cleanName(body.name) : folder.name
+    const nextParent = body.parentId !== undefined ? body.parentId : folder.parentId
+
+    const updated = await withMoves((m) =>
+      db.transaction(async (tx) => {
+        await lockProject(tx, project.id)
+        const tree = treeOf(await folderRows(tx, project.id))
+        checkPlace(tree, nextParent)
+        const inside = subtreeIds(tree.values(), folder.id)
+        if (nextParent && inside.has(nextParent)) throw new HttpError(400, 'folder_into_itself')
+        // The deepest folder it holds, once moved, stays within MAX_FOLDER_DEPTH.
+        const height = Math.max(
+          ...[...inside].map((id) => folderDepth(tree, id) - folderDepth(tree, folder.id) + 1),
+        )
+        if (folderDepth(tree, nextParent) + height > MAX_FOLDER_DEPTH)
+          throw new HttpError(400, 'too_deep')
+        const taken = await namesAt(tx, project.id, nextParent, folder.id)
+        if (taken.some((other) => sameName(other, nextName))) throw new HttpError(409, 'name_taken')
+        // An empty folder is not on the storage: nothing to move then.
+        await m.move(
+          folderKey(dir, tree, folder),
+          folderKey(dir, tree, { ...folder, name: nextName, parentId: nextParent }),
+          { optional: true },
+        )
+        const [row] = await tx
+          .update(schema.projectFolder)
+          .set({ name: nextName, parentId: nextParent })
+          .where(eq(schema.projectFolder.id, folder.id))
+          .returning()
+        return row!
+      }),
+    )
+    notify(s, project.id)
+    res.json(folderView(updated, new Map()))
+  })
+
+  /** To the trash with what it holds. The default folders stay. */
+  router.delete('/:projectId/folders/:folderId', async (req, res) => {
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const folder = await loadFolder(project.id, req.params.folderId)
+    if (folder.deletedAt) throw new HttpError(404, 'not_found')
+    if (folder.kind) throw new HttpError(409, 'default_folder')
+    const dir = await filesDir(project)
+    await withMoves((m) =>
+      audited(req, res, s, async (tx) => {
+        await lockProject(tx, project.id)
+        const tree = treeOf(await folderRows(tx, project.id))
+        const now = new Date()
+        await m.move(
+          folderKey(dir, tree, folder),
+          folderKey(dir, tree, { ...folder, deletedAt: now }),
+          {
+            optional: true,
+          },
+        )
+        await tx
+          .update(schema.projectFolder)
+          .set({ deletedAt: now, deletedBy: s.userId })
+          .where(eq(schema.projectFolder.id, folder.id))
+        return {
+          result: undefined,
+          entry: {
+            action: 'folder.trashed',
+            targetType: 'project',
+            targetId: project.id,
+            metadata: { folderId: folder.id, name: folder.name, parentId: folder.parentId },
+          },
+        }
+      }),
+    )
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  router.post('/:projectId/folders/:folderId/restore', async (req, res) => {
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const folder = await loadFolder(project.id, req.params.folderId)
+    if (!folder.deletedAt) throw new HttpError(404, 'not_found')
+    const dir = await filesDir(project)
+    const restored = await withMoves((m) =>
+      audited(req, res, s, async (tx) => {
+        await lockProject(tx, project.id)
+        const tree = treeOf(await folderRows(tx, project.id))
+        const parentId = isLive(tree, folder.parentId) ? folder.parentId : null
+        const folderName = freeName(folder.name, await namesAt(tx, project.id, parentId))
+        await m.move(
+          folderKey(dir, tree, folder),
+          folderKey(dir, tree, { ...folder, parentId, name: folderName, deletedAt: null }),
+          { optional: true },
+        )
+        const [row] = await tx
+          .update(schema.projectFolder)
+          .set({ deletedAt: null, deletedBy: null, parentId, name: folderName })
+          .where(eq(schema.projectFolder.id, folder.id))
+          .returning()
+        return {
+          result: row!,
+          entry: {
+            action: 'folder.restored',
+            targetType: 'project',
+            targetId: project.id,
+            metadata: { folderId: folder.id, name: folderName, parentId },
+          },
+        }
+      }),
+    )
+    notify(s, project.id)
+    res.json(folderView(restored, new Map()))
+  })
+}
+
+/** A folder's key: the same rules as a file's, the folder standing in for itself. */
+function folderKey(
+  dir: string,
+  tree: Map<string, FolderNode>,
+  folder: { id: string; parentId: string | null; name: string; deletedAt: Date | string | null },
+) {
+  return storageKey(dir, tree, {
+    id: folder.id,
+    folderId: folder.parentId,
+    name: folder.name,
+    deletedAt: folder.deletedAt,
+  })
+}
+
+/** "image/png" from what the browser said, or a neutral type when it said nothing usable. */
+function mediaType(declared: string | undefined) {
+  const type = declared?.split(';')[0]?.trim().toLowerCase()
+  return type && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(type) ? type : 'application/octet-stream'
+}
+
+/** `attachment; filename="devis.pdf"; filename*=UTF-8''devis%20%C3%A9t%C3%A9.pdf` */
+function contentDisposition(kind: 'inline' | 'attachment', fileName: string) {
+  const ascii = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')
+  return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`
+}

@@ -28,6 +28,7 @@ import { Route as AppParametresValidationsRouteImport } from './routes/_app/para
 import { Route as AppProjetsProjectIdRouteImport } from './routes/_app/projets/$projectId'
 import { Route as AppProjetsCorbeilleRouteImport } from './routes/_app/projets/corbeille'
 import { Route as AppProjetsNouveauRouteImport } from './routes/_app/projets/nouveau'
+import { Route as AppProjetsProjectIdFichiersRouteImport } from './routes/_app/projets/$projectId_.fichiers'
 import { Route as AppProjetsProjectIdTachesRouteImport } from './routes/_app/projets/$projectId_.taches'
 import { Route as AppProjetsProjectIdValidationsGateIdRouteImport } from './routes/_app/projets/$projectId_.validations.$gateId'
 
@@ -125,6 +126,12 @@ const AppProjetsNouveauRoute = AppProjetsNouveauRouteImport.update({
   path: '/projets/nouveau',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjetsProjectIdFichiersRoute =
+  AppProjetsProjectIdFichiersRouteImport.update({
+    id: '/projets/$projectId_/fichiers',
+    path: '/projets/$projectId/fichiers',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjetsProjectIdTachesRoute =
   AppProjetsProjectIdTachesRouteImport.update({
     id: '/projets/$projectId_/taches',
@@ -156,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte/': typeof AppCompteIndexRoute
+  '/projets/$projectId/fichiers': typeof AppProjetsProjectIdFichiersRoute
   '/projets/$projectId/taches': typeof AppProjetsProjectIdTachesRoute
   '/projets/$projectId/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
@@ -176,6 +184,7 @@ export interface FileRoutesByTo {
   '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte': typeof AppCompteIndexRoute
+  '/projets/$projectId/fichiers': typeof AppProjetsProjectIdFichiersRoute
   '/projets/$projectId/taches': typeof AppProjetsProjectIdTachesRoute
   '/projets/$projectId/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
@@ -200,6 +209,7 @@ export interface FileRoutesById {
   '/_app/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/_app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/_app/compte/': typeof AppCompteIndexRoute
+  '/_app/projets/$projectId_/fichiers': typeof AppProjetsProjectIdFichiersRoute
   '/_app/projets/$projectId_/taches': typeof AppProjetsProjectIdTachesRoute
   '/_app/projets/$projectId_/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
@@ -223,6 +233,7 @@ export interface FileRouteTypes {
     | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte/'
+    | '/projets/$projectId/fichiers'
     | '/projets/$projectId/taches'
     | '/projets/$projectId/validations/$gateId'
   fileRoutesByTo: FileRoutesByTo
@@ -243,6 +254,7 @@ export interface FileRouteTypes {
     | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte'
+    | '/projets/$projectId/fichiers'
     | '/projets/$projectId/taches'
     | '/projets/$projectId/validations/$gateId'
   id:
@@ -266,6 +278,7 @@ export interface FileRouteTypes {
     | '/_app/projets/corbeille'
     | '/_app/projets/nouveau'
     | '/_app/compte/'
+    | '/_app/projets/$projectId_/fichiers'
     | '/_app/projets/$projectId_/taches'
     | '/_app/projets/$projectId_/validations/$gateId'
   fileRoutesById: FileRoutesById
@@ -411,6 +424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjetsNouveauRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projets/$projectId_/fichiers': {
+      id: '/_app/projets/$projectId_/fichiers'
+      path: '/projets/$projectId/fichiers'
+      fullPath: '/projets/$projectId/fichiers'
+      preLoaderRoute: typeof AppProjetsProjectIdFichiersRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projets/$projectId_/taches': {
       id: '/_app/projets/$projectId_/taches'
       path: '/projets/$projectId/taches'
@@ -452,6 +472,7 @@ interface AppRouteChildren {
   AppProjetsProjectIdRoute: typeof AppProjetsProjectIdRoute
   AppProjetsCorbeilleRoute: typeof AppProjetsCorbeilleRoute
   AppProjetsNouveauRoute: typeof AppProjetsNouveauRoute
+  AppProjetsProjectIdFichiersRoute: typeof AppProjetsProjectIdFichiersRoute
   AppProjetsProjectIdTachesRoute: typeof AppProjetsProjectIdTachesRoute
   AppProjetsProjectIdValidationsGateIdRoute: typeof AppProjetsProjectIdValidationsGateIdRoute
 }
@@ -466,6 +487,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjetsProjectIdRoute: AppProjetsProjectIdRoute,
   AppProjetsCorbeilleRoute: AppProjetsCorbeilleRoute,
   AppProjetsNouveauRoute: AppProjetsNouveauRoute,
+  AppProjetsProjectIdFichiersRoute: AppProjetsProjectIdFichiersRoute,
   AppProjetsProjectIdTachesRoute: AppProjetsProjectIdTachesRoute,
   AppProjetsProjectIdValidationsGateIdRoute:
     AppProjetsProjectIdValidationsGateIdRoute,

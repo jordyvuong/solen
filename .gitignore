@@ -175,4 +175,4 @@ Thumbs.db
 .claude/settings.local.json
 
 # Local file storage (storage driver "local" in development)
-storage/
+/storage/

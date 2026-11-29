@@ -63,6 +63,11 @@ export const project = pgTable(
       .notNull()
       .default(sql`'{}'`),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Its folder on the file storage ("RSW Refonte du site web"), set by its first
+     * file and never changed after: renaming the project moves nothing.
+     */
+    filesDir: text('files_dir'),
     /** Last task number given (RSW-12): numbers are never reused. */
     taskCounter: integer('task_counter').notNull().default(0),
     /** When the project manager closed it (archived, read-only). */

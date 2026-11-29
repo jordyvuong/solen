@@ -1,0 +1,191 @@
+import type { FolderKind } from '@repo/core'
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { api, ApiError } from './api'
+import { errorMessage } from './messages'
+import { PROJECTS_KEY } from './projects'
+
+export interface ProjectFile {
+  id: string
+  folderId: string | null
+  name: string
+  version: number
+  size: number
+  contentType: string
+  createdAt: string
+  updatedAt: string
+  updatedByName: string | null
+  deletedAt: string | null
+  deletedByName: string | null
+  purgeAt: string | null
+}
+
+export interface ProjectFolder {
+  id: string
+  parentId: string | null
+  name: string
+  kind: FolderKind | null
+  createdAt: string
+  deletedAt: string | null
+  deletedByName: string | null
+  purgeAt: string | null
+}
+
+export interface FilesTree {
+  folders: ProjectFolder[]
+  files: ProjectFile[]
+}
+
+/** Under the project's key: `project.changed` (lib/realtime.ts) refreshes it. */
+export const filesQuery = (projectId: string, trash = false) =>
+  queryOptions({
+    queryKey: [...PROJECTS_KEY, projectId, 'files', trash ? 'trash' : 'tree'],
+    queryFn: () => api<FilesTree>(`/projects/${projectId}/files${trash ? '?corbeille=true' : ''}`),
+  })
+
+export const fileUrl = (projectId: string, fileId: string, { download = false } = {}) =>
+  `/api/projects/${projectId}/files/${fileId}/content${download ? '?download=true' : ''}`
+
+/** "4,2 Mo", "820 Ko", "12 octets". */
+export function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} octet${bytes > 1 ? 's' : ''}`
+  const units = ['Ko', 'Mo', 'Go', 'To']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  const digits = value < 10 ? 1 : 0
+  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: digits })} ${units[unit]}`
+}
+
+export type FileFamily =
+  'image' | 'pdf' | 'video' | 'audio' | 'sheet' | 'slides' | 'text' | 'archive' | 'other'
+
+/** What a file is, for its icon: by its type, else by its extension. */
+export function fileFamily(file: { name: string; contentType: string }): FileFamily {
+  const type = file.contentType
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+  if (type.startsWith('image/')) return 'image'
+  if (type === 'application/pdf' || extension === 'pdf') return 'pdf'
+  if (type.startsWith('video/')) return 'video'
+  if (type.startsWith('audio/')) return 'audio'
+  if (['xls', 'xlsx', 'ods', 'csv', 'numbers'].includes(extension)) return 'sheet'
+  if (['ppt', 'pptx', 'odp', 'key'].includes(extension)) return 'slides'
+  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(extension)) return 'archive'
+  if (
+    type.startsWith('text/') ||
+    ['doc', 'docx', 'odt', 'md', 'rtf', 'pages'].includes(extension)
+  ) {
+    return 'text'
+  }
+  return 'other'
+}
+
+/** The folders from the root down to `folderId`, for the path above the list. */
+export function folderPath(folders: ProjectFolder[], folderId: string | null): ProjectFolder[] {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]))
+  const path: ProjectFolder[] = []
+  let current = folderId ? byId.get(folderId) : undefined
+  while (current) {
+    path.unshift(current)
+    current = current.parentId ? byId.get(current.parentId) : undefined
+  }
+  return path
+}
+
+export interface Upload {
+  /** Temporary id of the row shown while it uploads. */
+  key: string
+  name: string
+  folderId: string | null
+  size: number
+  /** 0 to 1. */
+  progress: number
+}
+
+/**
+ * Sends one file (XMLHttpRequest: fetch cannot report upload progress). The
+ * bytes go raw, as application/octet-stream; name, folder and type in the query.
+ */
+export function uploadFile(
+  projectId: string,
+  file: File,
+  folderId: string | null,
+  onProgress: (progress: number) => void,
+): Promise<ProjectFile & { replaced: boolean }> {
+  const query = new URLSearchParams({
+    name: file.name,
+    type: file.type || 'application/octet-stream',
+  })
+  if (folderId) query.set('folderId', folderId)
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', `/api/projects/${projectId}/files?${query}`)
+    request.setRequestHeader('Content-Type', 'application/octet-stream')
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total)
+    }
+    request.onload = () => {
+      let payload: unknown = null
+      try {
+        payload = JSON.parse(request.responseText)
+      } catch {
+        // Not JSON: the status speaks.
+      }
+      if (request.status >= 200 && request.status < 300) {
+        resolve(payload as ProjectFile & { replaced: boolean })
+        return
+      }
+      const code =
+        payload &&
+        typeof payload === 'object' &&
+        'error' in payload &&
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'unknown_error'
+      reject(new ApiError(request.status, code))
+    }
+    request.onerror = () => reject(new TypeError('network'))
+    request.send(file)
+  })
+}
+
+/**
+ * A change to the files, shown at once (optimistic) and rolled back with the
+ * API's reason if it refuses. Both the tree and the trash refetch after.
+ */
+export function useFilesChange<V>(
+  projectId: string,
+  mutationFn: (variables: V) => Promise<unknown>,
+  apply: (tree: FilesTree, variables: V) => FilesTree,
+) {
+  const queryClient = useQueryClient()
+  const key = filesQuery(projectId).queryKey
+  return useMutation({
+    mutationFn,
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData(key)
+      if (previous) queryClient.setQueryData(key, apply(previous, variables))
+      return { previous }
+    },
+    onError: (error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous)
+      toast.error(errorMessage(error))
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, projectId, 'files'] }),
+  })
+}
+
+const dayFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
+const timeFormat = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
+/** "14:32" today, "6 janv." before. */
+export function when(iso: string) {
+  const date = new Date(iso)
+  const today = new Date().toDateString() === date.toDateString()
+  return today ? timeFormat.format(date) : dayFormat.format(date)
+}

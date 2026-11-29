@@ -49,7 +49,7 @@ Les paquets internes s'appellent `@repo/*` (préfixe neutre, indépendant du nom
 Node 22 (`nvm use`) et pnpm via corepack. Copier `.env.example` en `.env` au premier lancement.
 
 ```
-docker compose up -d --wait   Postgres (5433), Redis (6380), Mailpit (mails de dev : http://localhost:8025)
+docker compose up -d --wait   Postgres (5433), Redis (6380), Mailpit (mails de dev : http://localhost:8025), ClamAV (3310 ; premier démarrage : quelques minutes)
 pnpm install
 pnpm db:migrate               applique les migrations Drizzle
 pnpm dev                      web (5173, proxy /api et /ws vers 3000), api (3000), worker
@@ -107,6 +107,15 @@ Décisions : `docs/adr/0005-taches.md`. Règles : `packages/core/src/tasks.ts` ;
 - Les réserves d'une validation sont des tâches « Réserve » de la phase suivante. Une tâche liée à un critère le coche quand toutes ses tâches sont terminées (`syncCriterion`, à appeler après tout changement de statut, de critère ou de suppression).
 - L'activité d'une tâche (`task_event`) n'est pas le journal d'audit ; seule la suppression y est inscrite.
 - Côté web : `lib/tasks.ts` (requêtes sous la clé du projet, `useTaskChange` optimiste sur le tableau et le détail) ; tableau : `routes/_app/projets/$projectId_.taches.tsx` (filtres et tâche ouverte dans l'URL, `?tache=RSW-12`), `components/task-board.tsx` (dnd-kit : M saisit une carte au clavier, Espace l'ouvre), menu au clic droit d'une carte ou d'une ligne `components/task-menu.tsx` (ouvrir, en grand, copier le lien, statut, responsable, supprimer), vue Liste `components/task-list.tsx` (`?vue=liste`, un groupe par statut, Terminé replié, colonnes selon la largeur de la liste), `components/task-detail.tsx` (panneau de détail `TaskDetail`, et grande fenêtre `TaskWindow` ouverte par Espace ou « Agrandir », `?agrandie=true`, K et J pour la tâche précédente ou suivante de la colonne). Une page place son action principale dans la barre du haut avec `TopBarAction`. Dans le menu latéral, le projet affiché déplie ses parties (`ProjectSubmenu`, `components/app-shell/sidebar.tsx`) : Vue d'ensemble, Tâches avec le nombre à terminer, puis les modules à venir, grisés ; un module que le projet n'utilise pas (budget) n'y figure pas. Les tâches de l'utilisateur, tous projets confondus : page `/mes-taches` (le menu porte les listes, l'accueil les résume et y mène), `components/my-tasks.tsx`, données `assignedTasksQuery` (avec les tâches terminées cette semaine) ; une tâche en liste est une `TaskRow` (`components/task-row.tsx`), terminée d'un clic par `useCompleteTask` (toast pour annuler). Page projet : bloc « Tâches de l'étape » (`components/phase-tasks.tsx`) ; chaque critère montre ses tâches liées. Ctrl K cherche les tâches de l'utilisateur et celles du projet affiché, et propose « Nouvelle tâche » (`?nouvelle=true` sur le tableau).
+
+## Fichiers
+
+Décisions : `docs/adr/0006-fichiers.md`. Stockage : `packages/storage` (interface `Storage`, pilote local, écriture atomique) ; règles : `packages/core/src/files.ts` (noms, clés lisibles `projets/<code> <nom>/…`, droits, aperçu) ; schéma : `packages/db/src/schema/files.ts` ; routes : `apps/api/src/routes/files.ts` (sous `/api/projects/:id/files` et `/folders`) ; purge de la corbeille : `purgeTrashedFiles` (`packages/db/src/maintenance.ts`), lancée chaque nuit par le worker.
+
+- La clé d'un fichier sur le stockage ne s'écrit jamais en base : elle se calcule (`storageKey`). Toute route qui touche le stockage verrouille le projet (`lockProject`) et passe par `withMoves`, qui défait les déplacements si la transaction échoue.
+- Un dépôt envoie les octets bruts en `application/octet-stream` (nom, dossier et type dans la requête) : aucun analyseur de corps ne les lit, et les autres types sont refusés (415). Il passe par l'antivirus (`Scanner` de `@repo/storage`, ClamAV ; refus si injoignable), le refus des exécutables (`isBlockedFileName`) et la lecture du vrai type (`storedContentType`). Variables : `STORAGE_DIR`, `FILE_MAX_MB`, `FILE_SCAN` (`off` pour les tests seulement), `CLAMAV_URL`.
+- Toute modification sous `/api` venue d'une autre origine répond 403 `bad_origin` (`sameOrigin`, `http/session.ts`).
+- Côté web : `lib/files.ts` (requêtes sous la clé du projet, `uploadFile` avec progression, `useFilesChange` optimiste), page `routes/_app/projets/$projectId_.fichiers.tsx` (`?dossier=`, `?corbeille=true` ; D dépose, N crée un dossier, F2 renomme, Suppr met à la corbeille, Ctrl Z annule), rangées et menus `components/project-files.tsx`.
 
 ## Branches et versions
 

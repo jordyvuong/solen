@@ -41,6 +41,26 @@ export function requireSession(
   }
 }
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/**
+ * Refuses a change (POST, PATCH, PUT, DELETE) that a browser sends from another
+ * origin: its Origin header, or Sec-Fetch-Site, says where it comes from. A
+ * request without either is not from a browser page, so carries no visitor's cookies.
+ */
+export function sameOrigin(appUrl: string): RequestHandler {
+  const allowed = new URL(appUrl).origin
+  return (req, _res, next) => {
+    if (SAFE_METHODS.has(req.method)) return next()
+    const origin = req.get('origin')
+    const site = req.get('sec-fetch-site')
+    if ((origin && origin !== allowed) || site === 'cross-site') {
+      throw new HttpError(403, 'bad_origin')
+    }
+    next()
+  }
+}
+
 export function sessionOf(res: { locals: Record<string, unknown> }): Session {
   return res.locals.session as Session
 }

@@ -1,3 +1,4 @@
+import { InvalidKeyError } from '@repo/storage'
 import type { ErrorRequestHandler, RequestHandler } from 'express'
 import { z } from 'zod'
 
@@ -21,6 +22,11 @@ export function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infe
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.code })
+    return
+  }
+  // A path the storage refuses (too long for the disk): the request asked for it.
+  if (err instanceof InvalidKeyError) {
+    res.status(400).json({ error: 'path_too_long' })
     return
   }
   // Body parser (express.json, express.raw): the client's mistake, not ours.

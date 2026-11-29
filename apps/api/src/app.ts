@@ -1,3 +1,4 @@
+import type { Scanner, Storage } from '@repo/storage'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database } from '@repo/db'
@@ -8,7 +9,7 @@ import type { AuditLogger } from './audit'
 import type { Auth } from './auth/auth'
 import type { SsoConfig } from './auth/providers'
 import { errorHandler, notFound } from './http/errors'
-import { requireSession } from './http/session'
+import { requireSession, sameOrigin } from './http/session'
 import { invitationsRouter } from './routes/invitations'
 import { meRouter } from './routes/me'
 import { membersRouter } from './routes/members'
@@ -33,6 +34,10 @@ export interface AppDeps {
     enqueueEmail?: (job: EmailJob) => Promise<void>
     /** Public URL of the app, for the links in those emails. */
     appUrl?: string
+    /** Project files (@repo/storage) and the largest one accepted, in bytes. */
+    storage?: Storage
+    scanner?: Scanner
+    fileMaxBytes?: number
   }
   /** Built web app (apps/web/dist) served on the same origin in production. */
   webDir?: string
@@ -79,6 +84,10 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     const healthy = entries.every(([, status]) => status === 'ok')
     res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', services })
   })
+
+  // A change asked from another site is refused, whatever cookies come with it
+  // (defense in depth on top of SameSite cookies). Reading stays open to the checks below.
+  if (auth?.appUrl) api.use(sameOrigin(auth.appUrl))
 
   if (auth) {
     // Public routes: the only ones reachable without a session. Keep this list short.

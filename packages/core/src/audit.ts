@@ -40,6 +40,13 @@ export const AUDIT_ACTIONS = [
   'organization.validations_updated',
   'task.deleted',
   'member.invitation_cancelled',
+  'file.trashed',
+  'file.rejected',
+  'file.restored',
+  'file.purged',
+  'folder.trashed',
+  'folder.restored',
+  'folder.purged',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

@@ -10,8 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@repo/core": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/queue": "workspace:*",
+    "@repo/storage": "workspace:*",
     "bullmq": "^6.7.10",
     "nodemailer": "^10.6.1",
     "tsx": "^4.23.15",

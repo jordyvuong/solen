@@ -4,7 +4,7 @@ import * as schema from './schema/index'
 
 export * as schema from './schema/index'
 export { createDatabaseIfMissing, runMigrations } from './migrate'
-export { purgeTrashedProjects } from './maintenance'
+export { purgeTrashedFiles, purgeTrashedProjects } from './maintenance'
 
 export function createDb(url: string) {
   const client = postgres(url)

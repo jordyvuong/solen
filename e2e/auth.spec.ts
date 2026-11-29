@@ -778,6 +778,74 @@ test('members: a role changes, and someone leaves after handing over their proje
   await signOut(page)
 })
 
+test('files: folders, uploads, versions and the trash', async ({ page }) => {
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await expectHome(page, 'Claire')
+  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await page.getByRole('link', { name: 'Fichiers', exact: true }).click()
+
+  // The default folders are there; Livrables opens, empty, inviting a drop.
+  const list = page.getByRole('list', { name: 'Fichiers du projet' })
+  await expect(list.getByRole('button', { name: /^Livrables/ })).toBeVisible()
+  await list.getByRole('button', { name: /^Livrables/ }).click()
+  await expect(page.getByText('Livrables est vide')).toBeVisible()
+
+  // Uploaded files take their place; the same name again is a new version.
+  const picker = page.locator('input[type=file]')
+  await picker.setInputFiles([
+    { name: 'brief.txt', mimeType: 'text/plain', buffer: Buffer.from('Le brief') },
+    { name: 'maquette.png', mimeType: 'image/png', buffer: Buffer.from('png') },
+  ])
+  const folder = page.getByRole('list', { name: 'Contenu de Livrables' })
+  await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toBeVisible()
+  await expect(folder.getByRole('button', { name: /^maquette\.png/ })).toBeVisible()
+  await expect(page.getByText('2 fichiers déposés')).toBeVisible()
+  await picker.setInputFiles({
+    name: 'brief.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Le brief, v2'),
+  })
+  await expect(page.getByText('Version 2 de brief.txt')).toBeVisible()
+  await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toContainText('v2')
+
+  // N: a new folder; F2 renames; "Déplacer vers…" moves a file into it.
+  await page.keyboard.press('n')
+  await page.getByLabel('Nom du dossier').fill('Écrans')
+  await page.keyboard.press('Enter')
+  await expect(folder.getByRole('button', { name: /^Écrans/ })).toBeVisible()
+  await folder.getByRole('button', { name: /^maquette\.png/ }).focus()
+  await page.keyboard.press('F2')
+  await page.getByLabel('Nouveau nom').fill('accueil.png')
+  await page.keyboard.press('Enter')
+  await expect(folder.getByRole('button', { name: /^accueil\.png/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Actions sur accueil.png' }).click()
+  await page.getByRole('menuitem', { name: 'Déplacer vers…' }).click()
+  const dialog = page.getByRole('dialog', { name: /Déplacer/ })
+  await dialog.getByRole('radio', { name: 'Écrans' }).click()
+  await dialog.getByRole('button', { name: 'Déplacer ici' }).click()
+  await expect(folder.getByRole('button', { name: /^accueil\.png/ })).toBeHidden()
+  await page.reload()
+  await expect(folder.getByRole('button', { name: /^Écrans.*1 élément/ })).toBeVisible()
+
+  // Suppr puts a file in the trash; Ctrl Z brings it back; the trash lists what is left there.
+  await folder.getByRole('button', { name: /^brief\.txt/ }).focus()
+  await page.keyboard.press('Delete')
+  await expect(page.getByText('Fichier mis à la corbeille')).toBeVisible()
+  await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toBeHidden()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toBeVisible()
+  await folder.getByRole('button', { name: /^brief\.txt/ }).focus()
+  await page.keyboard.press('Delete')
+  await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toBeHidden()
+  await page.getByRole('button', { name: 'Corbeille', exact: true }).click()
+  const trash = page.getByRole('list', { name: 'Corbeille' })
+  await expect(trash).toContainText('brief.txt')
+  await trash.getByRole('button', { name: 'Restaurer' }).click()
+  await expect(trash).toBeHidden()
+  await signOut(page)
+})
+
 test('sign-in link: the emailed link opens a session, once', async ({ page }) => {
   await page.goto('/connexion')
   const sendLink = page.getByRole('button', { name: 'Recevoir un lien de connexion par e-mail' })
