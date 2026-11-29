@@ -14,11 +14,15 @@ export interface ProjectChange {
  * back with the API's reason if it is refused. Then every project query refetches:
  * the page, and the list (menu, palette) for a new name, code or icon.
  */
+/** Every change to one project: `useIsMutating` with it tells whether one is still being saved. */
+export const projectChangeKey = (projectId: string) => ['project-change', projectId] as const
+
 export function useProjectChange(projectId: string) {
   const queryClient = useQueryClient()
   const key = projectQuery(projectId).queryKey
 
   return useMutation({
+    mutationKey: projectChangeKey(projectId),
     mutationFn: (change: ProjectChange) => change.request(),
     onMutate: async (change) => {
       await queryClient.cancelQueries({ queryKey: key })

@@ -6,7 +6,7 @@ import { Input } from '@repo/ui/components/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
-import { useQuery } from '@tanstack/react-query'
+import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, Check, Link2, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -14,6 +14,7 @@ import { SoonTag } from '#components/app-shell/soon'
 import { UserAvatar } from '#components/user-avatar'
 import { ApiError } from '#lib/api'
 import { useGateActions } from '#lib/gate-actions'
+import { projectChangeKey } from '#lib/project-change'
 import {
   approveLabel,
   canDecideOn,
@@ -474,6 +475,9 @@ function Decisions({
   approverIds: string[]
 }) {
   const actions = useGateActions(project, viewer.userId)
+  // A criterion being lifted or checked is not saved yet: deciding waits for it,
+  // or the server would find the phase still blocked.
+  const saving = useIsMutating({ mutationKey: projectChangeKey(project.id) }) > 0
   const [comment, setComment] = useState('')
   const [withReservations, setWithReservations] = useState(false)
   const [reservations, setReservations] = useState<string[]>([''])
@@ -514,7 +518,7 @@ function Decisions({
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return
       const key = event.key.toLowerCase()
-      if (key === 'v' && blocked === 0) {
+      if (key === 'v' && blocked === 0 && !saving) {
         event.preventDefault()
         decide(withReservations ? 'approve_with_reservations' : 'approve')
       } else if (key === 'r') {
@@ -654,7 +658,7 @@ function Decisions({
           <div className="flex flex-col gap-2">
             <Button
               size="lg"
-              disabled={blocked > 0}
+              disabled={blocked > 0 || saving}
               onClick={() => decide(withReservations ? 'approve_with_reservations' : 'approve')}
               aria-keyshortcuts="V"
             >

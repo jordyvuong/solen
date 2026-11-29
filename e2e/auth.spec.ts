@@ -593,7 +593,13 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     name: 'Faire approuver le lancement des projets par la direction',
   })
   await expect(launchApproval).not.toBeChecked()
-  await launchApproval.click()
+  // Saved before the reload (the switch shows the change at once).
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().endsWith('/api/organization/validations') && r.request().method() === 'PATCH',
+    ),
+    launchApproval.click(),
+  ])
   await expect(launchApproval).toBeChecked()
   await page.reload()
   await expect(launchApproval).toBeChecked()
@@ -605,8 +611,8 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expectHome(page, 'Claire')
   await page.keyboard.press('Control+k')
   await page.getByPlaceholder('Rechercher une page ou une action…').fill('Refonte du site')
-  await expect(page.getByRole('option', { name: /^Refonte du site web/ })).toBeVisible()
-  await page.keyboard.press('Enter')
+  // The project, not one of its tasks (they match its name too).
+  await page.getByRole('option', { name: /^Refonte du site web/ }).click()
   await expect(page).toHaveURL(projectUrl)
 
   // To the trash: gone at once, back with Ctrl Z…

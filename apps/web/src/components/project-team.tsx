@@ -281,11 +281,19 @@ function AddMemberDialog({
                 <SelectTrigger aria-labelledby={personId} className="w-full">
                   <SelectValue placeholder="Choisir une personne" />
                 </SelectTrigger>
-                <SelectContent>
+                {/* Under the field, as wide as it: a photo, the name, the address beneath. */}
+                <SelectContent align="start" alignItemWithTrigger={false}>
                   {candidates.map((candidate) => (
                     <SelectItem key={candidate.userId} value={candidate.userId}>
-                      {candidate.name}
-                      <span className="text-muted-foreground">{candidate.email}</span>
+                      <div className="flex min-w-0 items-center gap-2.5 py-0.5">
+                        <UserAvatar name={candidate.name} image={candidate.image} size="sm" />
+                        <div className="min-w-0">
+                          <div className="truncate">{candidate.name}</div>
+                          <div className="truncate text-xs text-muted-foreground">
+                            {candidate.email}
+                          </div>
+                        </div>
+                      </div>
                     </SelectItem>
                   ))}
                 </SelectContent>
