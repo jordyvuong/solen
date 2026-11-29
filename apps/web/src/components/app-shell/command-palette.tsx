@@ -10,8 +10,8 @@ import {
   CommandShortcut,
 } from '@repo/ui/components/command'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
-import { LogOut, Plus } from 'lucide-react'
+import { useMatch, useNavigate } from '@tanstack/react-router'
+import { CalendarRange, LogOut, Pencil, Plus } from 'lucide-react'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
 import { GearIcon, HomeIcon, PersonIcon, ShieldIcon, SidebarIcon } from '#components/icons'
@@ -40,6 +40,12 @@ export function CommandPalette({
   const navigate = useNavigate()
   const openNewProject = useNewProject()
   const { data: projects = [] } = useQuery({ ...projectsQuery, enabled: open })
+  // On a project page: its edit panels (the page only opens them for those who may edit).
+  const current = useMatch({ from: '/_app/projets/$projectId', shouldThrow: false })
+  const currentProject = current
+    ? projects.find((project) => project.id === current.params.projectId)
+    : undefined
+  const canEditCurrent = currentProject?.myRole === 'project_manager' || me.role === 'admin'
   const run = (action: () => void) => () => {
     onOpenChange(false)
     action()
@@ -106,6 +112,39 @@ export function CommandPalette({
                     ) : null}
                   </CommandItem>
                 ))}
+              </CommandGroup>
+            </>
+          ) : null}
+          {currentProject && canEditCurrent ? (
+            <>
+              <CommandSeparator />
+              <CommandGroup heading={currentProject.name}>
+                <CommandItem
+                  keywords={['renommer', 'client', 'dates', 'code', 'icône']}
+                  onSelect={run(() =>
+                    navigate({
+                      to: '/projets/$projectId',
+                      params: { projectId: currentProject.id },
+                      search: { modifier: 'projet' },
+                    }),
+                  )}
+                >
+                  <Pencil />
+                  Modifier le projet
+                </CommandItem>
+                <CommandItem
+                  keywords={['étapes', 'calendrier', 'responsable']}
+                  onSelect={run(() =>
+                    navigate({
+                      to: '/projets/$projectId',
+                      params: { projectId: currentProject.id },
+                      search: { modifier: 'phases' },
+                    }),
+                  )}
+                >
+                  <CalendarRange />
+                  Modifier les phases
+                </CommandItem>
               </CommandGroup>
             </>
           ) : null}

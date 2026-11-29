@@ -42,8 +42,8 @@ async function createProject(extra: Record<string, unknown> = {}) {
   const res = await lea
     .post('/api/projects')
     .send({
-      name: 'Visite immersive Vincennes',
-      client: 'Atelier Patrimoine',
+      name: 'Refonte du site web',
+      client: 'Agence Martin',
       startDate: '2026-09-02',
       endDate: '2026-12-12',
       phases: [
@@ -67,8 +67,8 @@ describe('creating a project', () => {
   it('makes the creator its manager, with the phases and team given', async () => {
     const project = await createProject()
     expect(project).toMatchObject({
-      name: 'Visite immersive Vincennes',
-      client: 'Atelier Patrimoine',
+      name: 'Refonte du site web',
+      client: 'Agence Martin',
       status: 'draft',
       startDate: '2026-09-02',
       endDate: '2026-12-12',
@@ -143,8 +143,8 @@ describe('project codes', () => {
       cover: 2,
     })
     expect([first, second, named].map((p) => (p as unknown as { code: string }).code)).toEqual([
-      'VIV',
-      'VIV2',
+      'RSW',
+      'RSW2',
       'LYO',
     ])
     expect(named).toMatchObject({ icon: 'star', cover: 2 })
@@ -268,18 +268,18 @@ describe('editing a project', () => {
     await eve.patch(path).send({ name: 'Renommé' }).expect(403)
     await lea
       .patch(path)
-      .send({ name: 'Vincennes', modules: ['budget', 'budget'] })
+      .send({ name: 'Site web', modules: ['budget', 'budget'] })
       .expect(200)
     const res = await admin.patch(path).send({ client: '  ' }).expect(200)
-    expect(res.body).toMatchObject({ name: 'Vincennes', client: null, modules: ['budget'] })
+    expect(res.body).toMatchObject({ name: 'Site web', client: null, modules: ['budget'] })
 
     const updated = (await t.auditLog()).filter((e) => e.action === 'project.updated')
     expect(updated.map((e) => e.metadata)).toEqual([
       {
-        before: { name: 'Visite immersive Vincennes', modules: [] },
-        after: { name: 'Vincennes', modules: ['budget'] },
+        before: { name: 'Refonte du site web', modules: [] },
+        after: { name: 'Site web', modules: ['budget'] },
       },
-      { before: { client: 'Atelier Patrimoine' }, after: { client: null } },
+      { before: { client: 'Agence Martin' }, after: { client: null } },
     ])
   })
 

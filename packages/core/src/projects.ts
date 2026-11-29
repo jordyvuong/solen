@@ -128,8 +128,8 @@ const MINOR_WORDS = new Set([
 
 /**
  * Code proposed from a project name: the initials of its first three words, or
- * the start of a single word ("Borne salon Lyon" → BSL, "Vincennes" → VIN), with
- * a number added when it is already taken (BSL2).
+ * the start of a single word ("Refonte du site web" → RSW, "Application" → APP),
+ * with a number added when it is already taken (RSW2).
  */
 export function suggestProjectCode(name: string, taken: Iterable<string> = []): string {
   const words = name

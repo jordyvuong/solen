@@ -81,7 +81,7 @@ describe('project code', () => {
   it('proposes initials, or the start of a single word', () => {
     expect(suggestProjectCode('Borne salon Lyon')).toBe('BSL')
     expect(suggestProjectCode('Visite de la cave à vins')).toBe('VCV')
-    expect(suggestProjectCode('Vincennes')).toBe('VIN')
+    expect(suggestProjectCode('Application')).toBe('APP')
     expect(suggestProjectCode('Éclairage')).toBe('ECL')
     expect(suggestProjectCode('2027 expo')).toBe('P202')
     expect(suggestProjectCode('')).toBe('PRJ')
@@ -91,8 +91,8 @@ describe('project code', () => {
   })
 
   it('adds a number when the code is taken', () => {
-    expect(suggestProjectCode('Vincennes', ['VIN'])).toBe('VIN2')
-    expect(suggestProjectCode('Vincennes', ['VIN', 'VIN2'])).toBe('VIN3')
+    expect(suggestProjectCode('Application', ['APP'])).toBe('APP2')
+    expect(suggestProjectCode('Application', ['APP', 'APP2'])).toBe('APP3')
     expect(suggestProjectCode('Borne salon Lyon Est', ['BSL'])).toBe('BSL2')
   })
 })

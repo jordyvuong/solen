@@ -1,9 +1,11 @@
-import type {
-  PhaseStatus,
-  ProjectIcon,
-  ProjectModule,
-  ProjectRole,
-  ProjectStatus,
+import {
+  isDateRange,
+  isProjectCode,
+  type PhaseStatus,
+  type ProjectIcon,
+  type ProjectModule,
+  type ProjectRole,
+  type ProjectStatus,
 } from '@repo/core'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from './api'
@@ -196,4 +198,41 @@ export function formatRange(start: string | null, end: string | null, separator 
 export function initials(name: string) {
   const parts = name.trim().split(/\s+/)
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase()
+}
+
+/** The details typed on the creation screen and the edit panel (components/project-essentials.tsx). */
+export interface Essentials {
+  name: string
+  /** As typed; empty while it follows the name (suggestProjectCode). */
+  code: string
+  client: string
+  startDate: string
+  endDate: string
+  objective: string
+  icon: ProjectIcon
+  cover: number
+}
+
+/**
+ * What is wrong with these details, by field. `code` is the code that will be
+ * used (typed, or proposed from the name); `takenCodes`, those of the other projects.
+ */
+export function essentialsErrors(value: Essentials, code: string, takenCodes: string[]) {
+  const errors: Record<string, string> = {}
+  if (!value.name.trim()) errors.name = 'Donnez un nom au projet.'
+  if (!isProjectCode(code)) {
+    errors.code = 'De 2 à 6 lettres ou chiffres, en commençant par une lettre.'
+  } else if (takenCodes.includes(code)) {
+    errors.code = 'Un autre projet a déjà ce code.'
+  }
+  if (!isDateRange(value.startDate || null, value.endDate || null)) {
+    errors.endDate = 'La fin doit venir après le début.'
+  }
+  return errors
+}
+
+/** Clients offered as you type: those of the organization's projects, and "Interne", once each. */
+export function clientSuggestions(projects: { client: string | null }[]) {
+  const names = projects.map((project) => project.client?.trim()).filter((c): c is string => !!c)
+  return [...new Set([...names, 'Interne'])].sort((a, b) => a.localeCompare(b, 'fr'))
 }

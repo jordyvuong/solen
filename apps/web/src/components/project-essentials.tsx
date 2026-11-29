@@ -1,9 +1,4 @@
-import {
-  PROJECT_CODE_MAX,
-  PROJECT_ICONS,
-  PROJECT_NAME_MAX,
-  type ProjectIcon as Icon,
-} from '@repo/core'
+import { PROJECT_CODE_MAX, PROJECT_ICONS, PROJECT_NAME_MAX } from '@repo/core'
 import { DateField } from '@repo/ui/components/date-field'
 import { Field, FieldDescription, FieldLabel } from '@repo/ui/components/field'
 import { SuggestField } from '@repo/ui/components/suggest-field'
@@ -13,19 +8,13 @@ import { cn } from '@repo/ui/lib/utils'
 import { ArrowRight } from 'lucide-react'
 import { useId } from 'react'
 import { ProjectIcon } from '#components/project-icon'
-import { daysBetween, formatRange, PROJECT_ICON_LABELS, projectCover } from '#lib/projects'
-
-export interface Essentials {
-  name: string
-  /** As typed; empty while it follows the name (see `suggestedCode`). */
-  code: string
-  client: string
-  startDate: string
-  endDate: string
-  objective: string
-  icon: Icon
-  cover: number
-}
+import {
+  daysBetween,
+  formatRange,
+  PROJECT_ICON_LABELS,
+  projectCover,
+  type Essentials,
+} from '#lib/projects'
 
 const OBJECTIVE_MAX = 2000
 
@@ -39,6 +28,7 @@ export function ProjectEssentials({
   code,
   clients,
   errors,
+  preview = true,
 }: {
   value: Essentials
   onChange: (change: Partial<Essentials>) => void
@@ -47,6 +37,8 @@ export function ProjectEssentials({
   /** Clients of the organization's projects, offered as you type. */
   clients: string[]
   errors: Record<string, string | undefined>
+  /** The preview beside the fields: on the creation screen, not in the edit panel. */
+  preview?: boolean
 }) {
   const objectiveId = useId()
   const weeks =
@@ -55,14 +47,14 @@ export function ProjectEssentials({
       : null
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className={cn('grid items-start gap-8', preview && 'lg:grid-cols-[minmax(0,1fr)_340px]')}>
       <div className="flex flex-col gap-[22px]">
         <TextField
           label="Nom du projet"
           name="name"
           autoFocus
           maxLength={PROJECT_NAME_MAX}
-          placeholder="Visite immersive Vincennes"
+          placeholder="Refonte du site web"
           inputClassName="h-12 text-lg font-medium md:text-lg"
           value={value.name}
           onChange={(event) => onChange({ name: event.target.value })}
@@ -121,7 +113,7 @@ export function ProjectEssentials({
           </div>
           <p className="num text-xs text-muted-foreground">
             {weeks
-              ? `${weeks} semaine${weeks > 1 ? 's' : ''}. Vous pourrez ajuster chaque phase à l’étape suivante.`
+              ? `${weeks} semaine${weeks > 1 ? 's' : ''}.${preview ? ' Vous pourrez ajuster chaque phase à l’étape suivante.' : ''}`
               : 'Les phases s’enchaînent à partir du début. Sans fin, le projet finit avec sa dernière phase.'}
           </p>
         </fieldset>
@@ -170,7 +162,7 @@ export function ProjectEssentials({
         </fieldset>
       </div>
 
-      <Preview value={value} />
+      {preview ? <Preview value={value} /> : null}
     </div>
   )
 }

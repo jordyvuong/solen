@@ -1,7 +1,5 @@
 import {
   hasProjectManager,
-  isDateRange,
-  isProjectCode,
   PROJECT_COVER_COUNT,
   suggestProjectCode,
   type ProjectModule,
@@ -18,16 +16,19 @@ import { SoonTag } from '#components/app-shell/soon'
 import { FormMessage } from '#components/auth-shell'
 import { PhaseCalendar } from '#components/phase-calendar'
 import { PhaseListEditor, type DraftPhase } from '#components/phase-list-editor'
-import { ProjectEssentials, type Essentials } from '#components/project-essentials'
+import { ProjectEssentials } from '#components/project-essentials'
 import { ProjectPeople } from '#components/project-people'
 import { useUndoCreation } from '#components/undo-creation'
 import { api, ApiError } from '#lib/api'
 import { errorMessage } from '#lib/messages'
 import { schedule, TEMPLATES, type ProjectTemplate } from '#lib/project-templates'
 import {
+  clientSuggestions,
   daysBetween,
+  essentialsErrors,
   formatRange,
   PROJECTS_KEY,
+  type Essentials,
   projectQuery,
   projectsQuery,
   type Project,
@@ -146,10 +147,7 @@ function Wizard() {
 
   const takenCodes = projects.map((project) => project.code)
   const code = essentials.code || suggestProjectCode(essentials.name || 'Projet', takenCodes)
-  const clients = [
-    ...new Set(projects.map((project) => project.client).filter((c): c is string => !!c)),
-    'Interne',
-  ].sort((a, b) => a.localeCompare(b, 'fr'))
+  const clients = clientSuggestions(projects)
 
   const dates = essentials.startDate
     ? schedule(
@@ -215,16 +213,7 @@ function Wizard() {
   }
 
   function validateEssentials() {
-    const next: Record<string, string> = {}
-    if (!essentials.name.trim()) next.name = 'Donnez un nom au projet.'
-    if (!isProjectCode(code)) {
-      next.code = 'De 2 à 6 lettres ou chiffres, en commençant par une lettre.'
-    } else if (takenCodes.includes(code)) {
-      next.code = 'Un autre projet a déjà ce code.'
-    }
-    if (!isDateRange(essentials.startDate || null, essentials.endDate || null)) {
-      next.endDate = 'La fin doit venir après le début.'
-    }
+    const next = essentialsErrors(essentials, code, takenCodes)
     setErrors(next)
     return Object.keys(next).length === 0
   }

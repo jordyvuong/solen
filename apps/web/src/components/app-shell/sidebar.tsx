@@ -1,9 +1,18 @@
 import { Button } from '@repo/ui/components/button'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@repo/ui/components/context-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui/components/tooltip'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import type { ReactElement, ReactNode } from 'react'
 import {
   ApprovalIcon,
@@ -20,7 +29,7 @@ import {
 import { Logo } from '#components/logo'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
-import { projectsQuery } from '#lib/projects'
+import { projectsQuery, type ProjectSummary } from '#lib/projects'
 import type { Me } from '#lib/session'
 import { SoonTag, type IconComponent } from './soon'
 import { UserMenu } from './user-menu'
@@ -129,7 +138,7 @@ export function Sidebar({
       {collapsed ? null : (
         <>
           <Label>Projets</Label>
-          <ProjectList onNavigate={onNavigate} onCreate={newProject} />
+          <ProjectList me={me} onNavigate={onNavigate} onCreate={newProject} />
         </>
       )}
 
@@ -203,7 +212,15 @@ function IconSoon({ icon: Icon, label }: { icon: IconComponent; label: string })
 }
 
 /** The projects the user sees, most recently changed first; the first one is created from here. */
-function ProjectList({ onNavigate, onCreate }: { onNavigate?: () => void; onCreate: () => void }) {
+function ProjectList({
+  me,
+  onNavigate,
+  onCreate,
+}: {
+  me: Me
+  onNavigate?: () => void
+  onCreate: () => void
+}) {
   const { data: projects } = useQuery(projectsQuery)
   if (!projects) return null
   if (projects.length === 0) {
@@ -221,22 +238,96 @@ function ProjectList({ onNavigate, onCreate }: { onNavigate?: () => void; onCrea
   return (
     <div className="grid gap-px">
       {projects.map((project) => (
-        <Link
+        <ProjectItem
           key={project.id}
-          to="/projets/$projectId"
-          params={{ projectId: project.id }}
-          onClick={onNavigate}
-          className={cn(
-            itemBase,
-            itemWide,
-            'text-foreground-2 hover:bg-foreground/5 aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground',
-          )}
-        >
-          <ProjectIcon icon={project.icon} />
-          <span className="truncate">{project.name}</span>
-        </Link>
+          project={project}
+          canEdit={project.myRole === 'project_manager' || me.role === 'admin'}
+          onNavigate={onNavigate}
+        />
       ))}
     </div>
+  )
+}
+
+/**
+ * A project of the menu: a link, and a menu on right click (or the context menu
+ * key) with what one does to a project from anywhere.
+ */
+function ProjectItem({
+  project,
+  canEdit,
+  onNavigate,
+}: {
+  project: ProjectSummary
+  canEdit: boolean
+  onNavigate?: () => void
+}) {
+  const navigate = useNavigate()
+  const params = { projectId: project.id }
+  const go = (search: { modifier: 'projet' | 'phases' }) => {
+    onNavigate?.()
+    void navigate({ to: '/projets/$projectId', params, search })
+  }
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={
+          <Link
+            to="/projets/$projectId"
+            params={params}
+            onClick={onNavigate}
+            className={cn(
+              itemBase,
+              itemWide,
+              'text-foreground-2 select-none hover:bg-foreground/5 aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground data-popup-open:bg-foreground/5',
+            )}
+          />
+        }
+      >
+        <ProjectIcon icon={project.icon} />
+        <span className="truncate">{project.name}</span>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-52">
+        {canEdit ? (
+          <>
+            <ContextMenuGroup>
+              <ContextMenuItem onClick={() => go({ modifier: 'projet' })}>
+                Modifier le projet
+              </ContextMenuItem>
+              <ContextMenuItem onClick={() => go({ modifier: 'phases' })}>
+                Modifier les phases
+              </ContextMenuItem>
+            </ContextMenuGroup>
+            <ContextMenuSeparator />
+          </>
+        ) : null}
+        <ContextMenuGroup>
+          <ContextMenuItem
+            onClick={() => {
+              onNavigate?.()
+              void navigate({
+                to: '/projets/nouveau',
+                search: { depart: 'copie', source: project.id },
+              })
+            }}
+          >
+            Dupliquer
+          </ContextMenuItem>
+          <ContextMenuItem
+            onClick={() => {
+              const url = `${window.location.origin}/projets/${project.id}`
+              navigator.clipboard.writeText(url).then(
+                () => toast.success('Lien copié'),
+                () => toast.error('Le lien n’a pas pu être copié.'),
+              )
+            }}
+          >
+            Copier le lien
+          </ContextMenuItem>
+        </ContextMenuGroup>
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }
 

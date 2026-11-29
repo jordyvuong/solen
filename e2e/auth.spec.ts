@@ -226,12 +226,12 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   // 1. The essentials: only the name is required; the code follows it.
   await page.getByRole('button', { name: 'Continuer' }).click()
   await expect(page.getByLabel('Nom du projet')).toHaveAttribute('aria-invalid', 'true')
-  await page.getByLabel('Nom du projet').fill('Visite immersive Vincennes')
-  await expect(page.getByText('Les tâches s’appelleront VIV-1')).toBeVisible()
+  await page.getByLabel('Nom du projet').fill('Refonte du site web')
+  await expect(page.getByText('Les tâches s’appelleront RSW-1')).toBeVisible()
   await expect(page.getByRole('complementary', { name: 'Aperçu' })).toContainText(
-    'Visite immersive Vincennes',
+    'Refonte du site web',
   )
-  await page.getByLabel('Client').fill('Atelier Patrimoine')
+  await page.getByLabel('Client').fill('Agence Martin')
   // The 15th of the month shown: never a day of the next or previous month.
   await page.getByRole('button', { name: 'Début' }).click()
   await page.getByRole('dialog').getByRole('button', { name: / 15 / }).click()
@@ -262,18 +262,16 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await page.getByRole('button', { name: 'Créer le projet' }).click()
   await expect(page.getByText('Projet créé')).toBeVisible()
 
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Visite immersive Vincennes' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Refonte du site web' })).toBeVisible()
   await expect(page.getByRole('banner')).toContainText(
-    `${admin.organization} / Projets / Visite immersive Vincennes`,
+    `${admin.organization} / Projets / Refonte du site web`,
   )
   await expect(
     page.getByRole('region', { name: 'Étapes du projet' }).getByRole('listitem'),
   ).toHaveText([/^Préparation/, /^Jour J/, /^Bilan/])
   await expect(
     page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', {
-      name: 'Visite immersive Vincennes',
+      name: 'Refonte du site web',
     }),
   ).toHaveAttribute('aria-current', 'page')
   const projectUrl = page.url()
@@ -303,12 +301,37 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expect(team.getByRole('alert')).toContainText('au moins un chef de projet')
   await expect(team).toContainText(admin.name)
 
-  // Ctrl K reaches the project from anywhere.
+  // The details change from the page: on screen at once, kept after a reload.
+  await page.getByRole('button', { name: 'Plus d’actions' }).click()
+  await page.getByRole('menuitem', { name: 'Modifier le projet' }).click()
+  const details = page.getByRole('dialog', { name: 'Modifier le projet' })
+  await details.getByLabel('Client').fill('Agence Martin et Fils')
+  await details.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(details).toBeHidden()
+  await expect(page.getByText('Agence Martin et Fils ·')).toBeVisible()
+
+  // So do the phases: renamed, deleted after a confirmation.
+  await page.getByRole('button', { name: 'Plus d’actions' }).click()
+  await page.getByRole('menuitem', { name: 'Modifier les phases' }).click()
+  const phasesPanel = page.getByRole('dialog', { name: 'Modifier les phases' })
+  await phasesPanel.getByLabel('Nom de la phase 3').fill('Retour d’expérience')
+  await phasesPanel.getByLabel('Nom de la phase 3').press('Enter')
+  await phasesPanel.getByRole('button', { name: 'Supprimer Jour J' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click()
+  await expect(phasesPanel.getByLabel('Nom de la phase 2')).toHaveValue('Retour d’expérience')
+  await page.keyboard.press('Escape')
+  await expect(phasesPanel).toBeHidden()
+  await page.reload()
+  await expect(page.getByText('Agence Martin et Fils ·')).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Étapes du projet' }).getByRole('listitem'),
+  ).toHaveText([/^Préparation/, /^Retour d’expérience/])
+
   await page.goto('/')
   await expectHome(page, 'Claire')
   await page.keyboard.press('Control+k')
-  await page.getByPlaceholder('Rechercher une page ou une action…').fill('Vincennes')
-  await expect(page.getByRole('option', { name: /Visite immersive Vincennes/ })).toBeVisible()
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('Refonte du site')
+  await expect(page.getByRole('option', { name: /Refonte du site web/ })).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(projectUrl)
 
@@ -433,7 +456,8 @@ test('required two-factor authentication: members set it up before anything else
   await expect(setup.getByRole('textbox', { name: 'URI de redirection' })).toHaveValue(
     /\/api\/auth\/callback\/microsoft$/,
   )
-  await setup.getByRole('button', { name: 'Fermer' }).click()
+  // The footer button (the corner cross has the same name).
+  await setup.getByRole('button', { name: 'Fermer' }).last().click()
   await expect(setup).toBeHidden()
 
   const required = page.getByRole('switch', { name: 'Double authentification obligatoire' })

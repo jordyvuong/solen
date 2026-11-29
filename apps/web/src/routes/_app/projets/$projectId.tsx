@@ -1,6 +1,13 @@
-import { canEditProject, isReadOnly, type PhaseStatus } from '@repo/core'
+import { canEditProject, isReadOnly, PROJECT_COVER_COUNT, type PhaseStatus } from '@repo/core'
 import { Badge } from '@repo/ui/components/badge'
 import { Button } from '@repo/ui/components/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@repo/ui/components/dropdown-menu'
 import {
   Empty,
   EmptyContent,
@@ -9,17 +16,21 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@repo/ui/components/empty'
+import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import { Progress } from '@repo/ui/components/progress'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { Check, Flag, Plus } from 'lucide-react'
+import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router'
+import { Check, Flag, ImageIcon, MoreHorizontal, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
 import { FilesFolderIcon, FolderIcon, TasksDoneIcon } from '#components/icons'
+import { PhasesSheet } from '#components/phases-sheet'
+import { ProjectDetailsSheet } from '#components/project-details-sheet'
 import { ProjectIcon } from '#components/project-icon'
 import { ProjectTeam } from '#components/project-team'
-import { ApiError } from '#lib/api'
+import { api, ApiError } from '#lib/api'
+import { useProjectChange } from '#lib/project-change'
 import { TEMPLATES } from '#lib/project-templates'
 import {
   formatDay,
@@ -31,8 +42,15 @@ import {
   type Project,
 } from '#lib/projects'
 
+/** The edit panel open on the page, in the URL: the palette opens it, Back closes it. */
+type Panel = 'projet' | 'phases'
+
 export const Route = createFileRoute('/_app/projets/$projectId')({
   staticData: { title: 'Projets' },
+  validateSearch: (search: Record<string, unknown>): { modifier?: Panel } =>
+    search.modifier === 'projet' || search.modifier === 'phases'
+      ? { modifier: search.modifier }
+      : {},
   loader: async ({ context, params }) => {
     try {
       const project = await context.queryClient.ensureQueryData(projectQuery(params.projectId))
@@ -54,6 +72,8 @@ export const Route = createFileRoute('/_app/projets/$projectId')({
 function ProjectPage() {
   const { projectId } = Route.useParams()
   const { me } = Route.useRouteContext()
+  const { modifier } = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
   const { data: project, error } = useQuery(projectQuery(projectId))
   if (error instanceof ApiError && error.status === 404) return <ProjectNotFound />
   if (!project) return null
@@ -63,14 +83,18 @@ function ProjectPage() {
     !isReadOnly(project.status)
   const managers = project.members.filter((member) => member.role === 'project_manager')
   const dates = formatRange(project.startDate, project.endDate, '→')
+  const panel = canEdit ? modifier : undefined
+  const openPanel = (next: Panel | undefined) =>
+    void navigate({ search: next ? { modifier: next } : {}, replace: !next })
 
   return (
     <article>
       <div
-        aria-hidden
-        className="mx-3 mt-3 h-[120px] rounded-[14px]"
+        className="relative mx-3 mt-3 h-[120px] rounded-[14px]"
         style={{ background: projectCover(project.cover) }}
-      />
+      >
+        {canEdit ? <CoverPicker project={project} /> : null}
+      </div>
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pb-10 sm:px-8">
         <header className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-5 sm:grid-cols-[80px_minmax(0,1fr)_auto]">
           <div className="relative -mt-8 flex size-16 items-center justify-center rounded-[18px] border border-input bg-card ring-4 ring-panel sm:size-20 sm:rounded-[20px]">
@@ -95,16 +119,38 @@ function ProjectPage() {
                 .join(' · ')}
             </p>
           </div>
-          {/* Sharing with external guests comes with phase gates. */}
-          <div className="hidden pt-4 sm:block">
-            <Button variant="outline" disabled>
+          <div className="col-span-2 flex gap-2 pt-4 sm:col-span-1">
+            {/* Sharing with external guests comes with phase gates. */}
+            <Button variant="outline" disabled className="max-sm:hidden">
               Partager
               <SoonTag className="ml-0" />
             </Button>
+            {canEdit ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="outline" size="icon" aria-label="Plus d’actions" />}
+                >
+                  <MoreHorizontal aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onClick={() => openPanel('projet')}>
+                      Modifier le projet
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openPanel('phases')}>
+                      Modifier les phases
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </div>
         </header>
 
-        <Timeline phases={project.phases} />
+        <Timeline
+          phases={project.phases}
+          onEdit={canEdit ? () => openPanel('phases') : undefined}
+        />
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-5">
@@ -140,7 +186,73 @@ function ProjectPage() {
           </aside>
         </div>
       </div>
+      {canEdit ? (
+        <>
+          <ProjectDetailsSheet
+            project={project}
+            open={panel === 'projet'}
+            onOpenChange={(open) => openPanel(open ? 'projet' : undefined)}
+          />
+          <PhasesSheet
+            project={project}
+            open={panel === 'phases'}
+            onOpenChange={(open) => openPanel(open ? 'phases' : undefined)}
+          />
+        </>
+      ) : null}
     </article>
+  )
+}
+
+/** "Modifier la couverture" (Projet mockup): one of the pastel covers. */
+function CoverPicker({ project }: { project: Project }) {
+  const change = useProjectChange(project.id)
+  const choose = (cover: number) =>
+    change.mutate({
+      apply: (current) => ({ ...current, cover }),
+      request: () => api(`/projects/${project.id}`, { method: 'PATCH', body: { cover } }),
+    })
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Modifier la couverture"
+            className="absolute top-3 right-3 border-transparent bg-background/60 backdrop-blur-sm hover:bg-background/80"
+          />
+        }
+      >
+        <ImageIcon aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-auto">
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Couverture</legend>
+          <div className="flex gap-2">
+            {Array.from({ length: PROJECT_COVER_COUNT }, (_, cover) => (
+              <label
+                key={cover}
+                className={cn(
+                  'h-10 w-16 cursor-pointer rounded-lg ring-offset-2 ring-offset-popover has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50',
+                  project.cover === cover && 'ring-2 ring-info',
+                )}
+                style={{ background: projectCover(cover) }}
+              >
+                <input
+                  type="radio"
+                  name="cover"
+                  checked={project.cover === cover}
+                  onChange={() => choose(cover)}
+                  className="sr-only"
+                />
+                <span className="sr-only">Couverture {cover + 1}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -152,7 +264,7 @@ const PHASE_STATUS_TEXT: Record<PhaseStatus, string> = {
 }
 
 /** The phases side by side (DESIGN.md "Frise d'étapes"): done, current, to come. */
-function Timeline({ phases }: { phases: Phase[] }) {
+function Timeline({ phases, onEdit }: { phases: Phase[]; onEdit?: () => void }) {
   if (phases.length === 0) {
     return (
       <section aria-label="Étapes du projet" className="rounded-xl border bg-card">
@@ -160,10 +272,17 @@ function Timeline({ phases }: { phases: Phase[] }) {
           <EmptyHeader>
             <EmptyTitle>Pas encore de phase</EmptyTitle>
             <EmptyDescription>
-              Les phases découpent le projet en étapes, chacune fermée par une validation. Leur
-              modification depuis cette page arrive bientôt.
+              Les phases découpent le projet en étapes, chacune fermée par une validation.
             </EmptyDescription>
           </EmptyHeader>
+          {onEdit ? (
+            <EmptyContent>
+              <Button variant="outline" onClick={onEdit}>
+                <Plus aria-hidden />
+                Ajouter des phases
+              </Button>
+            </EmptyContent>
+          ) : null}
         </Empty>
       </section>
     )
