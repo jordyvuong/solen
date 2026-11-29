@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   canBeApprover,
   canDecide,
+  canRequestGate,
+  canValidateDirectly,
   canStart,
   canReorderPhases,
   decisionError,
@@ -18,6 +20,7 @@ const base: DecisionContext = {
   projectRole: 'contributor',
   userId: 'u1',
   approverIds: [],
+  requestedBy: 'u9',
 }
 
 describe('who decides', () => {
@@ -34,15 +37,51 @@ describe('who decides', () => {
     expect(canDecide({ ...context, userId: 'u2', projectRole: 'approver' })).toBe(true)
     // Not designated: even the manager does not decide.
     expect(canDecide({ ...context, projectRole: 'project_manager' })).toBe(false)
-    expect(isSelfValidation(context)).toBe(false)
+    expect(isSelfValidation({ ...context, userId: 'u9' })).toBe(false)
   })
 
-  it('lets the manager validate alone when there is no approver, as a self-validation', () => {
-    expect(canDecide({ ...base, projectRole: 'project_manager' })).toBe(true)
-    expect(canDecide({ ...base, orgRole: 'admin', projectRole: null })).toBe(true)
-    expect(canDecide(base)).toBe(false)
-    expect(isSelfValidation(base)).toBe(true)
-    expect(isSelfValidation({ ...base, kind: 'launch' })).toBe(false)
+  it('never lets the requester decide on their own request', () => {
+    // The manager asked, and is also an approver of the phase: the other one decides.
+    const context = { ...base, approverIds: ['u1', 'u2'], requestedBy: 'u1' }
+    expect(canDecide({ ...context, projectRole: 'project_manager' })).toBe(false)
+    expect(canDecide({ ...context, userId: 'u2', projectRole: 'approver' })).toBe(true)
+  })
+
+  it('leaves a request to the manager when there is no other approver', () => {
+    // A contributor asked, without approvers: the manager decides, not a self-validation.
+    const fromTeam = { ...base, requestedBy: 'u2' }
+    expect(canDecide({ ...fromTeam, projectRole: 'project_manager' })).toBe(true)
+    expect(canDecide({ ...fromTeam, orgRole: 'admin', projectRole: null })).toBe(true)
+    expect(canDecide(fromTeam)).toBe(false)
+    expect(isSelfValidation({ ...fromTeam, projectRole: 'project_manager' })).toBe(false)
+    // Their own request, for want of anyone else: a self-validation.
+    const own = { ...base, projectRole: 'project_manager' as const, requestedBy: 'u1' }
+    expect(isSelfValidation(own)).toBe(true)
+    expect(isSelfValidation({ ...own, kind: 'launch' })).toBe(false)
+  })
+
+  it('lets the manager validate directly when no one else decides', () => {
+    const manager = { ...base, projectRole: 'project_manager' as const }
+    expect(canValidateDirectly(manager)).toBe(true)
+    // Designated approver of their own phase, and alone: still direct.
+    expect(canValidateDirectly({ ...manager, approverIds: ['u1'] })).toBe(true)
+    // Someone else validates: a request it is.
+    expect(canValidateDirectly({ ...manager, approverIds: ['u2'] })).toBe(false)
+    expect(canValidateDirectly(base)).toBe(false)
+    expect(canValidateDirectly({ ...manager, kind: 'launch' })).toBe(false)
+  })
+
+  it('lets the team ask for a phase, the manager for the launch', () => {
+    const contributor = { orgRole: 'member' as const, projectRole: 'contributor' as const }
+    expect(canRequestGate('phase', contributor)).toBe(true)
+    expect(canRequestGate('acceptance', contributor)).toBe(true)
+    expect(canRequestGate('launch', contributor)).toBe(false)
+    expect(canRequestGate('launch', { orgRole: 'member', projectRole: 'project_manager' })).toBe(
+      true,
+    )
+    expect(canRequestGate('phase', { orgRole: 'member', projectRole: 'guest' })).toBe(false)
+    expect(canRequestGate('phase', { orgRole: 'executive', projectRole: null })).toBe(false)
+    expect(canRequestGate('launch', { orgRole: 'admin', projectRole: null })).toBe(true)
   })
 
   it('takes approvers among approvers and project managers', () => {

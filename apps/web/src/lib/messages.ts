@@ -67,6 +67,7 @@ const AUTH_MESSAGES: Record<string, string> = {
   not_accepted: 'La recette doit être validée avant de clôturer le projet.',
   already_accepted: 'La recette de ce projet est déjà validée.',
   no_gate_to_request: 'Il n’y a rien à faire valider à cette étape du projet.',
+  validate_directly: 'Personne d’autre ne valide cette phase : validez-la directement.',
   no_current_phase: 'Aucune phase n’est en cours.',
   too_many_criteria: 'Une phase compte au plus 20 critères.',
   code_taken: 'Un autre projet de l’organisation a déjà ce code. Choisissez-en un autre.',

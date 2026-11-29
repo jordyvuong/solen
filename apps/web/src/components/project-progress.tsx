@@ -1,3 +1,4 @@
+import { decidingApprovers } from '@repo/core'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,10 +29,14 @@ import { Link } from '@tanstack/react-router'
 import { Check, Hourglass, Link2, ListChecks, Plus } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { UserAvatar } from '#components/user-avatar'
+import { WaivePopover } from '#components/waive-popover'
 import { useGateActions } from '#lib/gate-actions'
 import {
   canDecideOn,
   canDrive,
+  canRequest,
+  canWithdraw,
+  validatesDirectly,
   currentPhase,
   gateApproverIds,
   gateTitle,
@@ -62,6 +67,10 @@ export function ProjectProgress({
   const actions = useGateActions(project, viewer.userId)
   const drive = canDrive(viewer, project)
   const pending = pendingGate(project)
+  // Who moves the project on (ADR 0004): the team asks, someone else decides; with
+  // no one else to decide, the manager validates directly.
+  const asks = canRequest(viewer, project)
+  const direct = validatesDirectly(viewer, project)
 
   if (project.status === 'closed') return <ClosedCard project={project} />
 
@@ -83,7 +92,6 @@ export function ProjectProgress({
             project={project}
             gate={pending}
             viewer={viewer}
-            drive={drive}
             onCancel={() => actions.cancel(pending)}
           />
         ) : (
@@ -143,7 +151,6 @@ export function ProjectProgress({
             project={project}
             gate={pending}
             viewer={viewer}
-            drive={drive}
             onCancel={() => actions.cancel(pending)}
           />
         ) : (
@@ -151,17 +158,28 @@ export function ProjectProgress({
             {!accepted && lastAcceptance?.status === 'rejected' ? (
               <Refusal project={project} gate={lastAcceptance} />
             ) : null}
-            {drive ? (
-              <Footer>
-                {accepted ? (
+            {accepted ? (
+              drive ? (
+                <Footer>
                   <CloseButton project={project} onClose={actions.close} />
-                ) : (
-                  <RequestButton
-                    label="Demander la recette"
-                    title="Demander la recette"
-                    onRequest={actions.request}
-                  />
-                )}
+                </Footer>
+              ) : null
+            ) : direct ? (
+              <Footer>
+                <ValidateButton
+                  label="Valider la recette"
+                  title="Valider la recette"
+                  onValidate={actions.validate}
+                />
+              </Footer>
+            ) : asks ? (
+              <Footer>
+                <RequestButton
+                  label="Demander la recette"
+                  title="Demander la recette"
+                  description={requestNote(approvers)}
+                  onRequest={actions.request}
+                />
               </Footer>
             ) : null}
           </>
@@ -181,7 +199,7 @@ export function ProjectProgress({
   return (
     <Card
       title={`Pour sortir de ${phase.name}`}
-      description="Les critères de sortie, cochés avec leur preuve, ou levés par un valideur."
+      description="Les critères de sortie, cochés avec leur preuve, ou levés par qui valide."
       aside={
         phase.criteria.length > 0 ? (
           <span
@@ -216,6 +234,10 @@ export function ProjectProgress({
               editable={canCheck && !deciding}
               onCheck={(evidenceUrl) => actions.check(phase, criterion, evidenceUrl)}
               onUncheck={() => actions.uncheck(phase, criterion)}
+              // Validating directly, the manager lifts what will not be checked.
+              onWaive={
+                direct && !pending ? (reason) => actions.waive(phase, criterion, reason) : undefined
+              }
             />
           ))}
         </ul>
@@ -226,7 +248,6 @@ export function ProjectProgress({
           project={project}
           gate={pending}
           viewer={viewer}
-          drive={drive}
           onCancel={() => actions.cancel(pending)}
         />
       ) : (
@@ -235,11 +256,32 @@ export function ProjectProgress({
             <Refusal project={project} gate={lastForPhase} />
           ) : null}
           <Footer>
-            <Approvers project={project} ids={phase.approverIds} viewer={viewer} />
-            {drive ? (
+            <Approvers
+              project={project}
+              ids={phase.approverIds}
+              viewer={viewer}
+              direct={direct}
+              onAdd={onEditPhases}
+            />
+            {direct ? (
+              <>
+                {phase.criteria.length > 0 && done < phase.criteria.length ? (
+                  <span className="text-[13px] text-muted-foreground">
+                    Cochez ou levez chaque critère pour valider.
+                  </span>
+                ) : null}
+                <ValidateButton
+                  label="Valider la phase"
+                  title={`Valider ${phase.name}`}
+                  disabled={phase.criteria.length === 0 || done < phase.criteria.length}
+                  onValidate={actions.validate}
+                />
+              </>
+            ) : asks ? (
               <RequestButton
                 label="Demander la validation"
                 title={`Demander la validation de ${phase.name}`}
+                description={requestNote(phase.approverIds.filter((id) => id !== viewer.userId))}
                 disabled={phase.criteria.length === 0}
                 onRequest={actions.request}
               />
@@ -287,8 +329,34 @@ function Footer({ children }: { children: ReactNode }) {
   )
 }
 
-/** Who validates: avatars, or the manager alone (a self-validation, traced). */
-function Approvers({ project, ids, viewer }: { project: Project; ids: string[]; viewer: Viewer }) {
+/** Who validates: avatars, the manager, or the viewer alone (who then validates directly). */
+function Approvers({
+  project,
+  ids,
+  viewer,
+  direct,
+  onAdd,
+}: {
+  project: Project
+  ids: string[]
+  viewer: Viewer
+  /** The viewer validates directly: no one else decides. */
+  direct?: boolean
+  /** Opens the phases panel, where approvers are chosen. */
+  onAdd?: () => void
+}) {
+  if (direct) {
+    return (
+      <span className="mr-auto flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+        Personne d’autre ne valide : vous validez directement.
+        {onAdd ? (
+          <Button variant="link" size="sm" className="h-auto px-0 text-[13px]" onClick={onAdd}>
+            Ajouter un valideur
+          </Button>
+        ) : null}
+      </span>
+    )
+  }
   if (ids.length === 0) {
     return (
       <span className="mr-auto text-[13px] text-muted-foreground">
@@ -321,6 +389,7 @@ function CriterionRow({
   editable,
   onCheck,
   onUncheck,
+  onWaive,
 }: {
   project: Project
   criterion: Criterion
@@ -328,6 +397,8 @@ function CriterionRow({
   editable: boolean
   onCheck: (evidenceUrl?: string | null) => void
   onUncheck: () => void
+  /** Lifts it with a reason (the manager validating directly). */
+  onWaive?: (reason: string) => void
 }) {
   const resolved = criterion.status !== 'unchecked'
   // The tasks that prove it: it checks itself once they are all done (ADR 0005).
@@ -388,6 +459,9 @@ function CriterionRow({
         </a>
       ) : editable && criterion.status !== 'waived' ? (
         <EvidencePopover onSave={(url) => onCheck(url)} />
+      ) : null}
+      {onWaive && criterion.status === 'unchecked' ? (
+        <WaivePopover label={criterion.label} onWaive={onWaive} />
       ) : null}
     </li>
   )
@@ -453,17 +527,20 @@ function PendingBanner({
   project,
   gate,
   viewer,
-  drive,
   onCancel,
 }: {
   project: Project
   gate: Gate
   viewer: Viewer
-  drive: boolean
   onCancel: () => void
 }) {
   const deciding = canDecideOn(viewer, project, gate)
-  const ids = gateApproverIds(project, gate)
+  const withdraw = canWithdraw(viewer, project, gate)
+  // Those who decide: the designated approvers, its requester aside.
+  const ids = decidingApprovers({
+    approverIds: gateApproverIds(project, gate),
+    requestedBy: gate.requestedBy,
+  })
   const answered = gate.validations.length
   const waiting =
     gate.kind === 'launch'
@@ -489,7 +566,7 @@ function PendingBanner({
           {deciding ? 'En attente de votre décision.' : waiting}
         </span>
       </span>
-      {drive && !deciding ? (
+      {withdraw && !deciding ? (
         <Button variant="ghost" size="sm" onClick={onCancel}>
           Retirer la demande
         </Button>
@@ -572,14 +649,23 @@ function Reservations({
 }
 
 /** Asks for a validation, with a word for the approvers (optional). */
+/** Who is told of a request: its deciders by name, or the project manager. */
+function requestNote(deciders: string[]) {
+  return deciders.length > 0
+    ? 'Les valideurs sont prévenus par e-mail et décident depuis Ariane.'
+    : 'Le chef de projet est prévenu par e-mail et décide depuis Ariane.'
+}
+
 function RequestButton({
   label,
   title,
+  description = 'Les valideurs sont prévenus par e-mail et décident depuis Ariane.',
   disabled,
   onRequest,
 }: {
   label: string
   title: string
+  description?: string
   disabled?: boolean
   onRequest: (message: string) => void
 }) {
@@ -604,9 +690,7 @@ function RequestButton({
           >
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>
-                Les valideurs sont prévenus par e-mail et décident depuis Ariane.
-              </DialogDescription>
+              <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
             <Field>
               <FieldLabel htmlFor={id}>
@@ -624,6 +708,92 @@ function RequestButton({
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline" />}>Annuler</DialogClose>
               <Button type="submit">Envoyer la demande</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+/**
+ * "Valider la phase" when no one else decides: one step, with an optional
+ * comment and reservations (one per line), traced as a self-validation.
+ */
+function ValidateButton({
+  label,
+  title,
+  disabled,
+  onValidate,
+}: {
+  label: string
+  title: string
+  disabled?: boolean
+  onValidate: (body: { comment: string; reservations: string[] }, onDone?: () => void) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [comment, setComment] = useState('')
+  const [reservations, setReservations] = useState('')
+  const commentId = useId()
+  const reservationsId = useId()
+  const list = reservations
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return (
+    <>
+      <Button disabled={disabled} onClick={() => setOpen(true)}>
+        {label}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              onValidate({ comment, reservations: list })
+              setOpen(false)
+              setComment('')
+              setReservations('')
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+              <DialogDescription>
+                Personne d’autre ne valide : vous validez directement. C’est noté dans le journal.
+              </DialogDescription>
+            </DialogHeader>
+            <Field>
+              <FieldLabel htmlFor={commentId}>
+                Commentaire <span className="font-normal text-muted-foreground">· facultatif</span>
+              </FieldLabel>
+              <Textarea
+                id={commentId}
+                rows={3}
+                maxLength={2000}
+                placeholder="Où en est-on, ce qui reste à surveiller…"
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={reservationsId}>
+                Réserves <span className="font-normal text-muted-foreground">· facultatif</span>
+              </FieldLabel>
+              <Textarea
+                id={reservationsId}
+                rows={3}
+                maxLength={2000}
+                placeholder="Une par ligne : elles deviennent des tâches de la phase suivante."
+                value={reservations}
+                onChange={(event) => setReservations(event.target.value)}
+              />
+            </Field>
+            <DialogFooter>
+              <DialogClose render={<Button type="button" variant="outline" />}>Annuler</DialogClose>
+              <Button type="submit" disabled={list.length > 10}>
+                {list.length > 0 ? 'Valider avec réserves' : 'Valider'}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

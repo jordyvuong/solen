@@ -8,6 +8,7 @@ afterAll(() => t.close())
 const LEA = { name: 'Léa Martin', email: 'lea@dupont.example', password: 'lea long secret' }
 const TOM = { name: 'Thomas Roux', email: 'tom@dupont.example', password: 'tom long secret' }
 const EVE = { name: 'Ève Bernard', email: 'eve@dupont.example', password: 'eve long secret' }
+const GIL = { name: 'Gil Martin', email: 'gil@dupont.example', password: 'gil long secret' }
 
 let ids: { lea: string; tom: string; eve: string }
 let lea: Agent
@@ -304,23 +305,89 @@ describe('a phase gate', () => {
     expect(await actions()).toContain('validation.rejected')
   })
 
-  it('is validated by the manager alone without approvers, traced as such', async () => {
+  it('is validated directly by the manager when no one else decides, traced as such', async () => {
     const project = await startedProject()
     const phase = project.phases[0]!
-    const criterion = await addCriterion(project.id, phase.id, 'Maquettes validées')
+    const mockups = await addCriterion(project.id, phase.id, 'Maquettes validées')
+    const specs = await addCriterion(project.id, phase.id, 'Cahier des charges signé')
     await tom
-      .post(`/api/projects/${project.id}/phases/${phase.id}/criteria/${criterion.id}/check`)
+      .post(`/api/projects/${project.id}/phases/${phase.id}/criteria/${mockups.id}/check`)
       .send({})
       .expect(200)
-    const gate = (await lea.post(`/api/projects/${project.id}/gates`).send({}).expect(201)).body
-    await lea
-      .post(`/api/projects/${project.id}/gates/${gate.id}/decisions`)
+    // No one else to decide: no asking oneself for permission.
+    await lea.post(`/api/projects/${project.id}/gates`).send({}).expect(409, {
+      error: 'validate_directly',
+    })
+    // Only the one who would decide alone validates directly.
+    await tom.post(`/api/projects/${project.id}/gates`).send({ decision: 'approve' }).expect(403)
+    // Still on proof: the manager lifts what will not be checked, then validates.
+    const blocked = await lea
+      .post(`/api/projects/${project.id}/gates`)
       .send({ decision: 'approve' })
-      .expect(200, { status: 'approved' })
+      .expect(409)
+    expect(blocked.body).toMatchObject({ error: 'gate_blocked' })
+    await lea
+      .post(`/api/projects/${project.id}/phases/${phase.id}/criteria/${specs.id}/waive`)
+      .send({ reason: 'Signé à l’oral' })
+      .expect(200)
+    t.emails.length = 0
+    const gate = (
+      await lea
+        .post(`/api/projects/${project.id}/gates`)
+        .send({ decision: 'approve', message: 'Tout est prêt' })
+        .expect(201)
+    ).body
+    expect(gate).toMatchObject({ kind: 'phase', status: 'approved' })
+    expect((await detail(lea, project.id)).phases.map((p) => p.status)).toEqual([
+      'done',
+      'in_progress',
+      'upcoming',
+    ])
+    expect(t.emails).toEqual([])
     const entry = (await t.auditLog()).find(
       (e) => e.action === 'validation.approved' && e.metadata.kind === 'phase',
     )
-    expect(entry?.metadata).toMatchObject({ selfValidation: true })
+    expect(entry?.metadata).toMatchObject({ selfValidation: true, comment: 'Tout est prêt' })
+  })
+
+  it('is asked by the team, decided by someone else than its requester', async () => {
+    const gil = await addMember(t, GIL)
+    const agentGil = await signIn(t, GIL.email, GIL.password)
+    const project = await startedProject()
+    const phase = project.phases[0]!
+    await lea
+      .post(`/api/projects/${project.id}/members`)
+      .send({ userId: gil, role: 'contributor' })
+      .expect(201)
+    await addCriterion(project.id, phase.id, 'Maquettes validées')
+
+    // A contributor asks; without approvers, the manager decides (not a self-validation).
+    t.emails.length = 0
+    const asked = (await agentGil.post(`/api/projects/${project.id}/gates`).send({}).expect(201))
+      .body
+    expect(t.emails).toMatchObject([{ template: 'gate-requested', to: LEA.email }])
+    // Its requester withdraws it.
+    await agentGil.post(`/api/projects/${project.id}/gates/${asked.id}/cancel`).expect(204)
+
+    // The manager asks while approving the phase with Thomas: Thomas alone decides.
+    await lea
+      .put(`/api/projects/${project.id}/phases/${phase.id}/approvers`)
+      .send({ userIds: [ids.lea, ids.tom] })
+      .expect(200)
+    const gate = (await lea.post(`/api/projects/${project.id}/gates`).send({}).expect(201)).body
+    const check = (await lea.get(`/api/projects/${project.id}`)).body.phases[0].criteria[0]
+    await tom
+      .post(`/api/projects/${project.id}/phases/${phase.id}/criteria/${check.id}/waive`)
+      .send({ reason: 'Validées par téléphone' })
+      .expect(200)
+    await lea
+      .post(`/api/projects/${project.id}/gates/${gate.id}/decisions`)
+      .send({ decision: 'approve' })
+      .expect(403)
+    await tom
+      .post(`/api/projects/${project.id}/gates/${gate.id}/decisions`)
+      .send({ decision: 'approve' })
+      .expect(200, { status: 'approved' })
   })
 })
 
@@ -333,11 +400,8 @@ describe('the end of a project', () => {
         .post(`/api/projects/${project.id}/phases/${phase.id}/criteria/${criterion.id}/check`)
         .send({})
         .expect(200)
-      const gate = (await lea.post(`/api/projects/${project.id}/gates`).send({}).expect(201)).body
-      await lea
-        .post(`/api/projects/${project.id}/gates/${gate.id}/decisions`)
-        .send({ decision: 'approve' })
-        .expect(200)
+      // No approver on the phases: the manager validates each directly.
+      await lea.post(`/api/projects/${project.id}/gates`).send({ decision: 'approve' }).expect(201)
     }
     expect((await detail(lea, project.id)).status).toBe('acceptance')
     await lea.post(`/api/projects/${project.id}/close`).expect(409, { error: 'not_accepted' })

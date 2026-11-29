@@ -261,11 +261,11 @@ describe('reservations', () => {
       )
       .send({})
       .expect(200)
-    const gate = (await lea.post(`/api/projects/${project.id}/gates`).send({}).expect(201)).body
+    // No approver: the manager validates directly, with a reservation.
     await lea
-      .post(`/api/projects/${project.id}/gates/${gate.id}/decisions`)
+      .post(`/api/projects/${project.id}/gates`)
       .send({ decision: 'approve_with_reservations', reservations: ['Signer le devis'] })
-      .expect(200)
+      .expect(201)
     const [task] = await tasksOf(lea, project.id)
     expect(task).toMatchObject({
       key: 'RSW-1',

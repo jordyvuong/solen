@@ -19,6 +19,14 @@ Le différenciateur d'Ariane : « une phase ne se ferme que sur preuve ». Le ca
 8. **Le chef de projet clôture** après une recette validée : le projet passe en lecture seule (`closed_at`). Le bilan (dates prévues et réelles) s'affiche à ce moment.
 9. **Journal et notifications** : demande, retrait, chaque décision, décision finale, levée d'un critère, changement de valideurs, démarrage et clôture sont journalisés dans la même transaction. Les valideurs reçoivent un e-mail à la demande (la direction pour un lancement), le demandeur un e-mail à la décision ; une panne de la file n'annule jamais une décision déjà écrite.
 
+## Révision du 29 novembre 2026 : qui demande, qui décide
+
+À l'usage, le chef de projet demandait la validation puis la décidait lui-même dès que la phase n'avait pas d'autre valideur : il se demandait l'autorisation à lui-même. Trois règles remplacent les points 3 et 4 sur ces questions (règles dans `packages/core/src/gates.ts`) :
+
+1. **On ne décide jamais sur sa propre demande** (`decidingApprovers`) : les valideurs désignés décident, sauf le demandeur. S'il en reste, eux seuls décident, et tous doivent approuver ; un chef de projet valideur de sa phase ne valide donc pas sa propre demande.
+2. **Sans personne d'autre pour décider, pas de demande** (`canValidateDirectly`) : le chef de projet (ou un administrateur) valide directement la phase ou la recette, en une étape (« Valider la phase »), toujours sur preuve ; il peut lever lui-même un critère, avec une raison. La demande et sa décision s'écrivent ensemble (`POST /gates` avec `decision`), tracées comme auto-validation (`selfValidation`). Une demande simple dans ce cas est refusée (409 `validate_directly`), et une validation directe par quelqu'un d'autre aussi (403).
+3. **Toute l'équipe demande** (`canRequestGate`) : pour une phase ou la recette, chef de projet, valideurs et contributeurs (pas les invités) ; ceux qui ont fait le travail savent quand il est fini. Sans valideur, le chef de projet est prévenu et décide. Le lancement reste demandé par le chef de projet. Le demandeur ou le chef de projet retire une demande.
+
 ## Conséquences
 
 - Les règles pures sont dans `packages/core/src/gates.ts` et `phase-gate.ts`, les routes dans `apps/api/src/routes/project-gates.ts`, le schéma dans `packages/db/src/schema/gates.ts`.

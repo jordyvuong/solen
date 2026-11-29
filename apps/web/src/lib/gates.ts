@@ -1,6 +1,8 @@
 import {
   canDecide,
   canEditProject,
+  canRequestGate,
+  canValidateDirectly,
   type Decision,
   type GateKind,
   type GateStatus,
@@ -51,10 +53,49 @@ export function canDecideOn(viewer: Viewer, project: Project, gate: Gate) {
     projectRole: project.myRole,
     userId: viewer.userId,
     approverIds: gateApproverIds(project, gate),
+    requestedBy: gate.requestedBy,
   })
 }
 
-/** The project manager, or an admin: requests, withdraws, starts and closes. */
+/** The gate the project would ask for now, if any. */
+function nextGate(project: Project): Pick<Gate, 'kind' | 'phaseId'> | null {
+  if (project.status === 'draft') return { kind: 'launch', phaseId: null }
+  if (project.status === 'acceptance') return { kind: 'acceptance', phaseId: null }
+  if (project.status === 'in_progress')
+    return { kind: 'phase', phaseId: currentPhase(project)?.id ?? null }
+  return null
+}
+
+/** May this person ask for the next gate? The team for a phase or the acceptance (ADR 0004). */
+export function canRequest(viewer: Viewer, project: Project) {
+  const gate = nextGate(project)
+  return gate
+    ? canRequestGate(gate.kind, { orgRole: viewer.orgRole, projectRole: project.myRole })
+    : false
+}
+
+/**
+ * Does this person validate the next gate directly? No one else would decide on
+ * it: no asking oneself for permission, one step, traced as a self-validation.
+ */
+export function validatesDirectly(viewer: Viewer, project: Project) {
+  const gate = nextGate(project)
+  if (!gate || gate.kind === 'launch') return false
+  return canValidateDirectly({
+    kind: gate.kind,
+    orgRole: viewer.orgRole,
+    projectRole: project.myRole,
+    userId: viewer.userId,
+    approverIds: gateApproverIds(project, gate),
+  })
+}
+
+/** Its requester, or the manager, withdraws a pending request. */
+export function canWithdraw(viewer: Viewer, project: Project, gate: Gate) {
+  return gate.requestedBy === viewer.userId || canDrive(viewer, project)
+}
+
+/** The project manager, or an admin: starts and closes, sets criteria and approvers. */
 export function canDrive(viewer: Viewer, project: Project) {
   return (
     canEditProject({ orgRole: viewer.orgRole, projectRole: project.myRole }) &&

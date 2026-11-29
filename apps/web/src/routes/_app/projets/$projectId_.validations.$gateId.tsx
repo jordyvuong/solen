@@ -3,7 +3,6 @@ import { Badge } from '@repo/ui/components/badge'
 import { Button } from '@repo/ui/components/button'
 import { Field, FieldLabel } from '@repo/ui/components/field'
 import { Input } from '@repo/ui/components/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
 import { useIsMutating, useQuery } from '@tanstack/react-query'
@@ -12,6 +11,7 @@ import { ArrowLeft, ArrowRight, Check, Link2, Minus, Plus, X } from 'lucide-reac
 import { useEffect, useId, useRef, useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
 import { UserAvatar } from '#components/user-avatar'
+import { WaivePopover } from '#components/waive-popover'
 import { ApiError } from '#lib/api'
 import { useGateActions } from '#lib/gate-actions'
 import { projectChangeKey } from '#lib/project-change'
@@ -267,49 +267,6 @@ function CriterionMark({ criterion }: { criterion: Criterion }) {
     <span className="size-[18px] flex-none rounded-full border-[1.5px] border-dashed border-warning">
       <span className="sr-only">Pas rempli :</span>
     </span>
-  )
-}
-
-/** "Lever ce critère": the approver waives it, with a reason (journalised). */
-function WaivePopover({ label, onWaive }: { label: string; onWaive: (reason: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const [reason, setReason] = useState('')
-  const id = useId()
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={<Button variant="outline" size="sm" aria-label={`Lever le critère ${label}`} />}
-      >
-        Lever
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
-        <form
-          className="grid gap-2.5"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!reason.trim()) return
-            onWaive(reason.trim())
-            setOpen(false)
-          }}
-        >
-          <Field>
-            <FieldLabel htmlFor={id}>Pourquoi le lever ?</FieldLabel>
-            <Input
-              id={id}
-              autoFocus
-              required
-              maxLength={2000}
-              placeholder="Validé en réunion, sans objet…"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </Field>
-          <Button type="submit" size="sm" disabled={!reason.trim()} className="justify-self-end">
-            Lever le critère
-          </Button>
-        </form>
-      </PopoverContent>
-    </Popover>
   )
 }
 

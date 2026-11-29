@@ -332,15 +332,28 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   const exit = page.getByRole('region', { name: 'Pour sortir de Préparation' })
   await expect(exit).toContainText('0 sur 2')
 
-  // A criterion checked, then the validation asked for.
+  // A criterion checked. No one but the manager decides: she would validate directly,
+  // once each criterion is checked or lifted; she does not ask herself.
   await exit.getByRole('checkbox', { name: 'Lieu réservé' }).click()
   await expect(exit).toContainText('1 sur 2')
-  await exit.getByRole('button', { name: 'Demander la validation' }).click()
-  const ask = page.getByRole('dialog', { name: 'Demander la validation de Préparation' })
+  await expect(exit.getByRole('button', { name: 'Demander la validation' })).toBeHidden()
+  await expect(exit.getByRole('button', { name: 'Valider la phase' })).toBeDisabled()
+  await expect(exit).toContainText('Personne d’autre ne valide : vous validez directement.')
+
+  // The team asks: Marc, who contributes, requests the validation; the manager decides.
+  const marcContext = await browser.newContext()
+  const marc = await marcContext.newPage()
+  await marc.goto('/connexion')
+  await signIn(marc, guest.email, guest.password)
+  await expectHome(marc, 'Marc')
+  await marc.goto(projectUrl)
+  const marcExit = marc.getByRole('region', { name: 'Pour sortir de Préparation' })
+  await marcExit.getByRole('button', { name: 'Demander la validation' }).click()
+  const ask = marc.getByRole('dialog', { name: 'Demander la validation de Préparation' })
+  await expect(ask).toContainText('Le chef de projet est prévenu')
   await ask.getByLabel('Message').fill('Le lieu est réservé, les prestataires suivent.')
   await ask.getByRole('button', { name: 'Envoyer la demande' }).click()
 
-  // Without an approver left (Marc now contributes), the manager decides, on proof.
   // A refusal first, with its reason…
   await exit.getByRole('link', { name: 'Examiner' }).click()
   await page.getByRole('button', { name: /Refuser/ }).click()
@@ -351,10 +364,13 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
   await expect(exit).toContainText('Il manque la confirmation du traiteur.')
 
-  // …then a new request: the discussion keeps the whole thread.
-  await exit.getByRole('button', { name: 'Demander la validation' }).click()
+  // …then Marc asks again: the discussion keeps the whole thread.
+  await expect(marcExit).toContainText('Il manque la confirmation du traiteur.')
+  await marcExit.getByRole('button', { name: 'Demander la validation' }).click()
   await ask.getByLabel('Message').fill('Le traiteur a confirmé.')
   await ask.getByRole('button', { name: 'Envoyer la demande' }).click()
+  await expect(marcExit.getByRole('link', { name: 'Voir la demande' })).toBeVisible()
+  await marcContext.close()
   await expect(exit.getByRole('link', { name: 'Examiner' })).toBeVisible()
 
   // "Ce qui m'attend" lists what awaits a decision.

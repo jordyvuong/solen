@@ -71,6 +71,41 @@ export function useGateActions(project: Project, viewerId: string) {
           api(`${base}/gates`, { method: 'POST', body: { message: message.trim() || null } }),
       }),
 
+    /**
+     * Validates the phase or the acceptance directly, when no one else decides:
+     * the phase closes and the next one opens at once; the refetch brings the rest.
+     */
+    validate: (body: { comment: string; reservations: string[] }, onDone?: () => void) =>
+      change.mutate(
+        {
+          apply: (p) => {
+            const phase = p.status === 'in_progress' ? currentPhase(p) : undefined
+            if (!phase) return p
+            const index = p.phases.findIndex((ph) => ph.id === phase.id)
+            return {
+              ...p,
+              phases: p.phases.map((ph, i) =>
+                i === index
+                  ? { ...ph, status: 'done' as const, completedAt: now() }
+                  : i === index + 1
+                    ? { ...ph, status: 'in_progress' as const, startedAt: now() }
+                    : ph,
+              ),
+            }
+          },
+          request: () =>
+            api(`${base}/gates`, {
+              method: 'POST',
+              body: {
+                decision: body.reservations.length > 0 ? 'approve_with_reservations' : 'approve',
+                message: body.comment.trim() || null,
+                reservations: body.reservations,
+              },
+            }),
+        },
+        { onSuccess: onDone },
+      ),
+
     cancel: (gate: Gate) =>
       change.mutate({
         apply: (p) => {

@@ -1,11 +1,15 @@
 import {
   canBeApprover,
   canDecide,
+  canEditProject,
+  canRequestGate,
+  canValidateDirectly,
   canViewProject,
   canStart,
   COMMENT_MAX,
   CRITERION_LABEL_MAX,
   DECISIONS,
+  decidingApprovers,
   decisionError,
   evaluatePhaseGate,
   gateOutcome,
@@ -249,8 +253,15 @@ export function registerGateRoutes(
           ),
         )
     }
-    const ids = await approverIdsOf(found)
-    return (await team(project.id)).filter((member) => ids.includes(member.userId))
+    // The approvers who decide (the requester aside), or the managers without any.
+    const ids = decidingApprovers({
+      approverIds: await approverIdsOf(found),
+      requestedBy: found.requestedBy,
+    })
+    const members = await team(project.id)
+    return ids.length > 0
+      ? members.filter((member) => ids.includes(member.userId))
+      : members.filter((member) => member.role === 'project_manager')
   }
 
   /** Emails are a courtesy: a queue outage never undoes a decision already written. */
@@ -414,14 +425,21 @@ export function registerGateRoutes(
       .from(schema.gate)
       .where(and(eq(schema.gate.phaseId, phase.id), eq(schema.gate.status, 'pending')))
       .limit(1)
-    if (!pending) throw new HttpError(409, 'gate_not_pending')
-    const allowed = canDecide({
-      kind: 'phase',
+    const who = {
+      kind: 'phase' as const,
       orgRole: s.orgRole,
       projectRole: access.projectRole,
       userId: s.userId,
-      approverIds: await approverIdsOf(pending),
-    })
+      approverIds: await approverIdsOf({ kind: 'phase', phaseId: phase.id, projectId: project.id }),
+    }
+    // During a review, those who decide on it; otherwise the manager who validates
+    // the phase alone (no one else to decide), before validating it directly.
+    const allowed = pending
+      ? canDecide({ ...who, requestedBy: pending.requestedBy })
+      : phase.status === 'in_progress' && canValidateDirectly(who)
+    if (!pending && !allowed && phase.status === 'in_progress') {
+      throw new HttpError(409, 'gate_not_pending')
+    }
     if (!allowed) throw new HttpError(403, 'forbidden')
     const criterion = await loadCriterion(phase.id, req.params.criterionId)
     const updated = await audited(req, res, s, async (tx) => {
@@ -498,12 +516,32 @@ export function registerGateRoutes(
   // Life cycle
 
   /** Asks for the gate of the project's status: its launch, its current phase, its acceptance. */
+  /**
+   * Asks for the gate of the project's current status. When no one else would
+   * decide on it, the manager does not ask themselves: they validate directly
+   * (`decision` given), the request and its decision written together.
+   */
   router.post('/:projectId/gates', async (req, res) => {
-    const body = parseBody(z.object({ message: optionalText(COMMENT_MAX) }), req.body ?? {})
+    const body = parseBody(
+      z.object({
+        message: optionalText(COMMENT_MAX),
+        // A direct validation: no refusal of one's own phase.
+        decision: z.enum(['approve', 'approve_with_reservations']).optional(),
+        reservations: z
+          .array(z.string().trim().min(1).max(RESERVATION_MAX))
+          .max(MAX_RESERVATIONS)
+          .default([]),
+      }),
+      req.body ?? {},
+    )
     const s = await scope(res)
-    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    const { project, access } = await loadProject(db, s, req.params.projectId)
     const kind = requestableGate(project.status, await validationSettings(db, s.organizationId))
     if (!kind) throw new HttpError(409, 'no_gate_to_request')
+    const projectRole = isProjectRole(access.projectRole) ? access.projectRole : null
+    if (!canRequestGate(kind, { orgRole: s.orgRole, projectRole })) {
+      throw new HttpError(403, 'forbidden')
+    }
 
     let phase: Phase | null = null
     if (kind === 'phase') {
@@ -542,6 +580,32 @@ export function registerGateRoutes(
       if (accepted) throw new HttpError(409, 'already_accepted')
     }
 
+    const approverIds = await approverIdsOf({
+      kind,
+      phaseId: phase?.id ?? null,
+      projectId: project.id,
+    })
+    const who = { kind, orgRole: s.orgRole, projectRole, userId: s.userId, approverIds }
+    const direct = canValidateDirectly(who)
+    if (body.decision && !direct) throw new HttpError(403, 'forbidden')
+    if (!body.decision && direct) throw new HttpError(409, 'validate_directly')
+    const reservations = body.decision === 'approve_with_reservations' ? body.reservations : []
+    if (body.decision) {
+      const invalid = decisionError(body.decision, body.message, reservations)
+      if (invalid) throw new HttpError(400, invalid)
+    }
+    if (body.decision && phase) {
+      const criteria = await db
+        .select({ id: schema.phaseCriterion.id, status: schema.phaseCriterion.status })
+        .from(schema.phaseCriterion)
+        .where(eq(schema.phaseCriterion.phaseId, phase.id))
+      const result = evaluatePhaseGate({ criteria })
+      if (!result.canValidate) {
+        res.status(409).json({ error: 'gate_blocked', blockers: result.blockers })
+        return
+      }
+    }
+
     const created = await audited(req, res, s, async (tx) => {
       const [row] = await tx
         .insert(schema.gate)
@@ -555,20 +619,69 @@ export function registerGateRoutes(
         })
         .returning()
       if (!row) throw new Error('gate insert returned nothing')
-      if (phase) {
-        await tx
-          .update(schema.projectPhase)
-          .set({ status: 'in_review' })
-          .where(eq(schema.projectPhase.id, phase.id))
-      }
-      return {
-        result: row,
-        entry: {
-          action: 'gate.requested',
-          targetType: 'project',
-          targetId: project.id,
-          metadata: { gateId: row.id, kind, phaseId: phase?.id ?? null },
+      const requested: Entry = {
+        action: 'gate.requested',
+        targetType: 'project',
+        targetId: project.id,
+        metadata: {
+          gateId: row.id,
+          kind,
+          phaseId: phase?.id ?? null,
+          direct: Boolean(body.decision),
         },
+      }
+      if (!body.decision) {
+        if (phase) {
+          await tx
+            .update(schema.projectPhase)
+            .set({ status: 'in_review' })
+            .where(eq(schema.projectPhase.id, phase.id))
+        }
+        return { result: row, entry: requested }
+      }
+
+      // Validated directly: the decision, then its effect (next phase, reservations).
+      const [decision] = await tx
+        .insert(schema.validation)
+        .values({
+          organizationId: s.organizationId,
+          projectId: project.id,
+          subjectType: 'gate',
+          subjectId: row.id,
+          approverId: s.userId,
+          decision: body.decision,
+          comment: body.message ?? null,
+          reservations,
+        })
+        .returning()
+      if (!decision) throw new Error('validation insert returned nothing')
+      const status: Exclude<GateStatus, 'pending' | 'cancelled'> =
+        body.decision === 'approve_with_reservations' ? 'approved_with_reservations' : 'approved'
+      await decide(tx, project, row, phase, status, [decision], s)
+      return {
+        result: { ...row, status },
+        entry: [
+          requested,
+          {
+            action: `validation.${validationAction(body.decision)}`,
+            targetType: 'project',
+            targetId: project.id,
+            metadata: {
+              gateId: row.id,
+              kind,
+              phaseId: phase?.id ?? null,
+              comment: body.message ?? null,
+              reservations,
+              selfValidation: true,
+            },
+          },
+          {
+            action: 'gate.decided',
+            targetType: 'project',
+            targetId: project.id,
+            metadata: { gateId: row.id, kind, phaseId: phase?.id ?? null, status },
+          },
+        ],
       }
     }).catch((error: unknown) => {
       // Two requests at once: the unique index keeps a single pending gate.
@@ -577,6 +690,10 @@ export function registerGateRoutes(
       throw error
     })
     notify(s, project.id)
+    if (body.decision) {
+      res.status(201).json(created)
+      return
+    }
 
     const requester = sessionOf(res).user
     const subject = gateSubject(kind, phase)
@@ -602,8 +719,13 @@ export function registerGateRoutes(
   /** The requester withdraws a request still pending: the phase goes back in progress. */
   router.post('/:projectId/gates/:gateId/cancel', async (req, res) => {
     const s = await scope(res)
-    const { project } = await loadEditableProject(db, s, req.params.projectId)
+    const { project, access } = await loadProject(db, s, req.params.projectId)
     const found = await loadGate(project.id, req.params.gateId)
+    // Its requester, or the manager.
+    const projectRole = isProjectRole(access.projectRole) ? access.projectRole : null
+    if (found.requestedBy !== s.userId && !canEditProject({ orgRole: s.orgRole, projectRole })) {
+      throw new HttpError(403, 'forbidden')
+    }
     if (found.status !== 'pending') throw new HttpError(409, 'gate_not_pending')
     await audited(req, res, s, async (tx) => {
       await tx
@@ -660,6 +782,7 @@ export function registerGateRoutes(
       projectRole: isProjectRole(access.projectRole) ? access.projectRole : null,
       userId: s.userId,
       approverIds,
+      requestedBy: found.requestedBy,
     }
     if (!canDecide(context)) throw new HttpError(403, 'forbidden')
     const invalid = decisionError(body.decision, body.comment, body.reservations)
@@ -707,10 +830,11 @@ export function registerGateRoutes(
         .where(
           and(eq(schema.validation.subjectType, 'gate'), eq(schema.validation.subjectId, found.id)),
         )
+      const deciders = decidingApprovers(context)
       const status = gateOutcome(
-        approverIds,
+        deciders,
         decisions.map((d) => ({ approverId: d.approverId ?? '', decision: d.decision })),
-        { anyOne: found.kind === 'launch' || approverIds.length === 0 },
+        { anyOne: found.kind === 'launch' || deciders.length === 0 },
       )
 
       const entries: Entry[] = [
@@ -963,6 +1087,7 @@ export async function awaitingGates(db: Database, s: Scope) {
       message: schema.gate.message,
       createdAt: schema.gate.createdAt,
       requesterName: schema.user.name,
+      requestedBy: schema.gate.requestedBy,
       projectId: schema.project.id,
       projectName: schema.project.name,
       projectIcon: schema.project.icon,
@@ -1043,9 +1168,10 @@ export async function awaitingGates(db: Database, s: Scope) {
         projectRole: role,
         userId: s.userId,
         approverIds,
+        requestedBy: g.requestedBy,
       })
     })
-    .map((g) => {
+    .map(({ requestedBy: _, ...g }) => {
       const projectPhases = phases.filter((p) => p.projectId === g.projectId)
       const index = projectPhases.findIndex((p) => p.id === g.phaseId)
       const phaseCriteria = criteria.filter((c) => c.phaseId === g.phaseId)

@@ -38,6 +38,20 @@ export function canBeApprover(role: ProjectRole | null): boolean {
   return role === 'approver' || role === 'project_manager'
 }
 
+/**
+ * Who may ask for a gate. The launch is the project manager's (or an admin's):
+ * the project itself is at stake. A phase or the acceptance can be asked for by
+ * the whole team, guests aside: those who did the work know when it is done.
+ */
+export function canRequestGate(
+  kind: GateKind,
+  access: { orgRole: OrgRole; projectRole: ProjectRole | null },
+): boolean {
+  if (access.orgRole === 'admin') return true
+  if (kind === 'launch') return access.projectRole === 'project_manager'
+  return access.projectRole !== null && access.projectRole !== 'guest'
+}
+
 /** Who may decide on a gate, and whether that decision is a self-validation. */
 export interface DecisionContext {
   kind: GateKind
@@ -46,24 +60,47 @@ export interface DecisionContext {
   userId: string
   /** Designated approvers: of the phase (phase gate) or the project's approvers (acceptance). */
   approverIds: readonly string[]
+  /** Who asked for it: no one decides on their own request. */
+  requestedBy: string | null
+}
+
+/** The designated approvers who decide on a request: all of them but its requester. */
+export function decidingApprovers(context: Pick<DecisionContext, 'approverIds' | 'requestedBy'>) {
+  return context.approverIds.filter((id) => id !== context.requestedBy)
 }
 
 /**
  * - Launch: one member of the direction (executive) or an admin.
- * - Phase and acceptance: one of the designated approvers; without any, the
- *   project manager (or an admin) decides alone, which is traced as a self-validation.
+ * - Phase and acceptance: the designated approvers, except the requester (no
+ *   one decides on their own request). Without any other, the project manager
+ *   (or an admin) decides; on their own request, that is a self-validation.
  */
 export function canDecide(context: DecisionContext): boolean {
   if (context.kind === 'launch') {
     return context.orgRole === 'executive' || context.orgRole === 'admin'
   }
-  if (context.approverIds.length > 0) return context.approverIds.includes(context.userId)
+  const approvers = decidingApprovers(context)
+  if (approvers.length > 0) return approvers.includes(context.userId)
   return context.projectRole === 'project_manager' || context.orgRole === 'admin'
 }
 
-/** Without designated approvers, the manager validates their own phase: traced as such. */
+/** Deciding on one's own request, for want of anyone else: traced as such. */
 export function isSelfValidation(context: DecisionContext): boolean {
-  return context.kind !== 'launch' && context.approverIds.length === 0
+  return (
+    context.kind !== 'launch' &&
+    decidingApprovers(context).length === 0 &&
+    context.userId === context.requestedBy
+  )
+}
+
+/**
+ * No one else to decide (no other designated approver), and this person may
+ * decide: they validate the phase or the acceptance directly, in one step,
+ * without asking themselves for permission. Traced as a self-validation.
+ */
+export function canValidateDirectly(context: Omit<DecisionContext, 'requestedBy'>): boolean {
+  const own = { ...context, requestedBy: context.userId }
+  return context.kind !== 'launch' && decidingApprovers(own).length === 0 && canDecide(own)
 }
 
 /** What is wrong with a decision as given, if anything. */
@@ -82,8 +119,8 @@ export function decisionError(
 
 /**
  * Where a gate stands after its decisions. One refusal closes it; otherwise it
- * waits for every designated approver (one decision suffices for a launch or
- * without approvers). Any reservation makes it "approved with reservations".
+ * waits for every deciding approver (`decidingApprovers`; one decision suffices
+ * for a launch or without any). Any reservation makes it "approved with reservations".
  */
 export function gateOutcome(
   approverIds: readonly string[],
