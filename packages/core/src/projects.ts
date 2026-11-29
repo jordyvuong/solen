@@ -82,3 +82,91 @@ export function isReorder(current: readonly string[], next: readonly string[]): 
   }
   return remaining.size === 0
 }
+
+/** Shapes a project can take as its icon (Création mockup), in the order they are offered. */
+export const PROJECT_ICONS = ['triangle', 'hexagon', 'square', 'circle', 'diamond', 'star'] as const
+export type ProjectIcon = (typeof PROJECT_ICONS)[number]
+
+/** Number of pastel covers (DESIGN.md, "Motifs graphiques"); a project stores the index of its own. */
+export const PROJECT_COVER_COUNT = 4
+
+/**
+ * Short code of a project, the prefix of its task numbers (LYO-1, LYO-2…): 2 to
+ * 6 capital letters or digits, starting with a letter. Unique in the organization.
+ */
+export const PROJECT_CODE_MAX = 6
+export const PROJECT_CODE_PATTERN = /^[A-Z][A-Z0-9]{1,5}$/
+
+export function isProjectCode(value: string): boolean {
+  return PROJECT_CODE_PATTERN.test(value)
+}
+
+/** Small words left out of a code: "Visite de la cave" → VCA, not VDL. */
+const MINOR_WORDS = new Set([
+  'a',
+  'au',
+  'aux',
+  'd',
+  'de',
+  'des',
+  'du',
+  'en',
+  'et',
+  'l',
+  'la',
+  'le',
+  'les',
+  'pour',
+  'sur',
+  'un',
+  'une',
+  'the',
+  'of',
+  'and',
+  'for',
+])
+
+/**
+ * Code proposed from a project name: the initials of its first three words, or
+ * the start of a single word ("Borne salon Lyon" → BSL, "Vincennes" → VIN), with
+ * a number added when it is already taken (BSL2).
+ */
+export function suggestProjectCode(name: string, taken: Iterable<string> = []): string {
+  const words = name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean)
+  const significant = words.filter((word) => !MINOR_WORDS.has(word.toLowerCase()))
+  const source = significant.length > 0 ? significant : words
+  const initials = source
+    .slice(0, 3)
+    .map((word) => word[0])
+    .join('')
+  let base = initials.length >= 3 ? initials : (source[0] ?? '').slice(0, 3)
+  if (!/^[A-Z]/.test(base)) base = `P${base}`
+  if (base.length < 2) base = 'PRJ'
+  base = base.slice(0, PROJECT_CODE_MAX)
+
+  const used = new Set(taken)
+  if (!used.has(base)) return base
+  for (let n = 2; n < 1000; n++) {
+    const candidate = `${base.slice(0, PROJECT_CODE_MAX - String(n).length)}${n}`
+    if (!used.has(candidate)) return candidate
+  }
+  return base
+}
+
+/** A creation can be undone (the toast after "Créer le projet") for this long, by its author only. */
+export const UNDO_CREATION_MS = 10 * 60 * 1000
+
+export function canUndoCreation(
+  project: { createdBy: string | null; createdAt: Date },
+  userId: string,
+  now: Date = new Date(),
+): boolean {
+  return (
+    project.createdBy === userId && now.getTime() - project.createdAt.getTime() <= UNDO_CREATION_MS
+  )
+}

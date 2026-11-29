@@ -1,0 +1,54 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { PROJECTS_KEY } from './projects'
+
+/**
+ * Keeps the open tab in sync (apps/api/src/realtime.ts): the server says what
+ * changed, never the content, and the tab refetches through the API, which
+ * applies the rights. Reconnects with a growing delay (1 s to 30 s).
+ */
+export function useRealtime() {
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    let socket: WebSocket | null = null
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let delay = 1000
+    let stopped = false
+
+    function connect() {
+      const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+      socket = new WebSocket(`${protocol}://${window.location.host}/ws`)
+      socket.onopen = () => {
+        delay = 1000
+      }
+      socket.onmessage = (event) => {
+        const message = parse(event.data)
+        if (message?.type === 'project.changed') {
+          void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
+        }
+      }
+      socket.onclose = () => {
+        if (stopped) return
+        retry = setTimeout(connect, delay)
+        delay = Math.min(delay * 2, 30_000)
+      }
+    }
+
+    connect()
+    return () => {
+      stopped = true
+      clearTimeout(retry)
+      socket?.close()
+    }
+  }, [queryClient])
+}
+
+function parse(data: unknown): { type?: unknown } | null {
+  try {
+    const value: unknown = JSON.parse(String(data))
+    return value && typeof value === 'object' ? value : null
+  } catch {
+    return null
+  }
+}

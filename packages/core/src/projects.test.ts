@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   canEditProject,
+  canUndoCreation,
+  isProjectCode,
+  suggestProjectCode,
   canViewProject,
   hasProjectManager,
   isDateRange,
@@ -61,5 +64,46 @@ describe('phase order', () => {
     expect(isReorder(['a', 'b', 'c'], ['a', 'b'])).toBe(false)
     expect(isReorder(['a', 'b'], ['a', 'a'])).toBe(false)
     expect(isReorder(['a', 'b'], ['a', 'x'])).toBe(false)
+  })
+})
+
+describe('project code', () => {
+  it('accepts 2 to 6 capitals or digits, starting with a letter', () => {
+    expect(isProjectCode('LYO')).toBe(true)
+    expect(isProjectCode('A1')).toBe(true)
+    expect(isProjectCode('ABCDEF')).toBe(true)
+    expect(isProjectCode('A')).toBe(false)
+    expect(isProjectCode('ABCDEFG')).toBe(false)
+    expect(isProjectCode('1AB')).toBe(false)
+    expect(isProjectCode('lyo')).toBe(false)
+  })
+
+  it('proposes initials, or the start of a single word', () => {
+    expect(suggestProjectCode('Borne salon Lyon')).toBe('BSL')
+    expect(suggestProjectCode('Visite de la cave à vins')).toBe('VCV')
+    expect(suggestProjectCode('Vincennes')).toBe('VIN')
+    expect(suggestProjectCode('Éclairage')).toBe('ECL')
+    expect(suggestProjectCode('2027 expo')).toBe('P202')
+    expect(suggestProjectCode('')).toBe('PRJ')
+    for (const name of ['Borne salon Lyon', 'a', '42', 'Été 2027 !']) {
+      expect(isProjectCode(suggestProjectCode(name))).toBe(true)
+    }
+  })
+
+  it('adds a number when the code is taken', () => {
+    expect(suggestProjectCode('Vincennes', ['VIN'])).toBe('VIN2')
+    expect(suggestProjectCode('Vincennes', ['VIN', 'VIN2'])).toBe('VIN3')
+    expect(suggestProjectCode('Borne salon Lyon Est', ['BSL'])).toBe('BSL2')
+  })
+})
+
+describe('undoing a creation', () => {
+  const createdAt = new Date('2027-01-06T10:00:00Z')
+  it('is open to the author for ten minutes', () => {
+    const project = { createdBy: 'u1', createdAt }
+    expect(canUndoCreation(project, 'u1', new Date('2027-01-06T10:09:00Z'))).toBe(true)
+    expect(canUndoCreation(project, 'u1', new Date('2027-01-06T10:11:00Z'))).toBe(false)
+    expect(canUndoCreation(project, 'u2', new Date('2027-01-06T10:01:00Z'))).toBe(false)
+    expect(canUndoCreation({ createdBy: null, createdAt }, 'u1', createdAt)).toBe(false)
   })
 })

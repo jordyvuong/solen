@@ -11,6 +11,8 @@ interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id'> {
   error?: string
   /** Placed on the label row, right-aligned (e.g. "Mot de passe oublié ?"). */
   aside?: ReactNode
+  /** Classes of the input itself (className goes to the field). */
+  inputClassName?: string
 }
 
 /**
@@ -23,6 +25,7 @@ export function TextField({
   error,
   aside,
   className,
+  inputClassName,
   type,
   ...props
 }: TextFieldProps) {
@@ -44,7 +47,11 @@ export function TextField({
       </div>
       {type === 'password' ? (
         <InputGroup>
-          <InputGroupInput type={revealed ? 'text' : 'password'} {...inputProps} />
+          <InputGroupInput
+            type={revealed ? 'text' : 'password'}
+            className={inputClassName}
+            {...inputProps}
+          />
           <InputGroupAddon align="inline-end">
             <InputGroupButton
               size="icon-xs"
@@ -56,7 +63,7 @@ export function TextField({
           </InputGroupAddon>
         </InputGroup>
       ) : (
-        <Input type={type} {...inputProps} />
+        <Input type={type} className={inputClassName} {...inputProps} />
       )}
       {error ? (
         <FieldError id={`${id}-error`}>{error}</FieldError>

@@ -1,5 +1,6 @@
 import {
   canCreateProject,
+  canUndoCreation,
   canSeeAllProjects,
   hasProjectManager,
   isDateRange,
@@ -7,11 +8,15 @@ import {
   isReorder,
   MAX_PHASES,
   PHASE_NAME_MAX,
+  PROJECT_CODE_PATTERN,
+  PROJECT_COVER_COUNT,
+  PROJECT_ICONS,
   PROJECT_MODULES,
   PROJECT_NAME_MAX,
   PROJECT_ROLES,
   type ProjectAccess,
   type ProjectRole,
+  suggestProjectCode,
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
@@ -43,6 +48,13 @@ const text = (max: number) =>
 
 const projectFields = z.object({
   name: z.string().trim().min(1).max(PROJECT_NAME_MAX),
+  code: z.string().trim().toUpperCase().regex(PROJECT_CODE_PATTERN),
+  icon: z.enum(PROJECT_ICONS),
+  cover: z
+    .number()
+    .int()
+    .min(0)
+    .max(PROJECT_COVER_COUNT - 1),
   client: text(PROJECT_NAME_MAX),
   objective: text(2000),
   startDate: date,
@@ -59,7 +71,11 @@ const phaseFields = z.object({
 
 const memberFields = z.object({ userId: z.string().min(1), role: z.enum(PROJECT_ROLES) })
 
-const createBody = projectFields.partial({ client: true, objective: true }).extend({
+const createBody = projectFields.partial({ client: true, objective: true, code: true }).extend({
+  icon: projectFields.shape.icon.default('square'),
+  cover: projectFields.shape.cover.default(0),
+  /** The built-in template the creation screen started from; kept for "Pour bien démarrer". */
+  template: z.string().trim().max(40).nullable().optional(),
   startDate: date.optional(),
   endDate: date.optional(),
   modules: projectFields.shape.modules.default([]),
@@ -72,6 +88,13 @@ const createBody = projectFields.partial({ client: true, objective: true }).exte
 
 /** Project roles in the order a team is listed. */
 const ROLE_ORDER = sql`array_position(array['project_manager','approver','contributor','guest'], ${schema.projectMember.role})`
+
+/** Postgres unique violation: here, a code another project of the organization already has. */
+function isCodeTaken(error: unknown) {
+  const cause = (error as { cause?: { code?: string; constraint_name?: string } }).cause ?? error
+  const pg = cause as { code?: string; constraint_name?: string }
+  return pg.code === '23505' && pg.constraint_name === 'project_organization_id_code_idx'
+}
 
 function checkDates(start: string | null | undefined, end: string | null | undefined) {
   if (!isDateRange(start, end)) throw new HttpError(400, 'invalid_dates')
@@ -163,6 +186,10 @@ export function projectsRouter({
     return {
       id: project.id,
       name: project.name,
+      code: project.code,
+      icon: project.icon,
+      cover: project.cover,
+      template: project.template,
       client: project.client,
       objective: project.objective,
       status: project.status,
@@ -170,6 +197,7 @@ export function projectsRouter({
       endDate: project.endDate,
       modules: project.modules,
       createdAt: project.createdAt,
+      createdBy: project.createdBy,
       updatedAt: project.updatedAt,
       myRole: access.projectRole,
       phases,
@@ -214,6 +242,9 @@ export function projectsRouter({
       .select({
         id: schema.project.id,
         name: schema.project.name,
+        code: schema.project.code,
+        icon: schema.project.icon,
+        cover: schema.project.cover,
         client: schema.project.client,
         status: schema.project.status,
         startDate: schema.project.startDate,
@@ -258,12 +289,29 @@ export function projectsRouter({
       throw new HttpError(400, 'owner_not_in_project')
     }
 
+    // Without a code, one is proposed from the name, free in the organization.
+    const code =
+      body.code ??
+      suggestProjectCode(
+        body.name,
+        (
+          await db
+            .select({ code: schema.project.code })
+            .from(schema.project)
+            .where(eq(schema.project.organizationId, s.organizationId))
+        ).map((row) => row.code),
+      )
+
     const project = await audited(req, res, s, async (tx) => {
       const [created] = await tx
         .insert(schema.project)
         .values({
           organizationId: s.organizationId,
           name: body.name,
+          code,
+          icon: body.icon,
+          cover: body.cover,
+          template: body.template ?? null,
           client: body.client ?? null,
           objective: body.objective ?? null,
           startDate: body.startDate ?? null,
@@ -304,6 +352,9 @@ export function projectsRouter({
           metadata: { name: created.name, phases: body.phases.length, members: team.size },
         },
       }
+    }).catch((error: unknown) => {
+      if (isCodeTaken(error)) throw new HttpError(409, 'code_taken')
+      throw error
     })
     notify(s, project.id)
     const { access } = await loadProject(db, s, project.id)
@@ -351,9 +402,33 @@ export function projectsRouter({
           metadata: { before, after: changes },
         },
       }
+    }).catch((error: unknown) => {
+      if (isCodeTaken(error)) throw new HttpError(409, 'code_taken')
+      throw error
     })
     notify(s, project.id)
     res.json(await detail(updated, access))
+  })
+
+  // "Annuler" in the toast after a creation: only its author, only for a few minutes.
+  router.delete('/:projectId', async (req, res) => {
+    const s = await scope(res)
+    const { project } = await loadProject(db, s, req.params.projectId)
+    if (!canUndoCreation(project, s.userId)) throw new HttpError(409, 'undo_expired')
+    await audited(req, res, s, async (tx) => {
+      await tx.delete(schema.project).where(eq(schema.project.id, project.id))
+      return {
+        result: undefined,
+        entry: {
+          action: 'project.creation_undone',
+          targetType: 'project',
+          targetId: project.id,
+          metadata: { name: project.name, code: project.code },
+        },
+      }
+    })
+    notify(s, project.id)
+    res.status(204).end()
   })
 
   // Phases

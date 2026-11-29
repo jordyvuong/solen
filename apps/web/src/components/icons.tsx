@@ -189,3 +189,25 @@ export const PhoneIcon = (props: IconProps) => (
     <path d="M11 18h2" />
   </Icon>
 )
+
+// Colored illustrations of empty states (CreationFin mockup), 22 px.
+
+export const TasksDoneIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path
+      fill="var(--success)"
+      fillRule="evenodd"
+      d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm-1.2-6.2 6-6-1.4-1.4-4.6 4.6-2.2-2.2-1.4 1.4z"
+    />
+  </Icon>
+)
+
+export const FilesFolderIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path
+      fill="#38BDF8"
+      d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"
+    />
+    <path fill="#7DD3FC" d="M2 9h20v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" />
+  </Icon>
+)

@@ -27,6 +27,11 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     /** Page name in the top bar's breadcrumb ("Atelier Nord / Accueil"). */
     title?: string
+    /**
+     * Full-width screen without the side menu, closed with Esc or the close button
+     * (project creation, from the Création mockup).
+     */
+    focus?: boolean
   }
 }
 

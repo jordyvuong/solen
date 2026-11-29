@@ -201,6 +201,139 @@ test('app shell: Ctrl K palette and collapsible menu', async ({ page }) => {
   await signOut(page)
 })
 
+/** A radio card: its input is visually hidden, the user clicks the card (its label). */
+function choose(page: Page, name: string | RegExp) {
+  return page
+    .locator('label')
+    .filter({ has: page.getByRole('radio', { name }) })
+    .click()
+}
+
+test('projects: created in three steps, then the team changes live', async ({ page, browser }) => {
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await expectHome(page, 'Claire')
+
+  // No project yet: the menu offers to create the first one, from a template by default.
+  await page.getByRole('button', { name: 'Créer un projet' }).click()
+  const start = page.getByRole('dialog', { name: 'Nouveau projet' })
+  await expect(start.getByRole('radio', { name: /Partir d’un modèle/ })).toBeChecked()
+  await expect(start.getByRole('radio', { name: /Importer/ })).toBeDisabled()
+  await start.getByRole('button', { name: 'Continuer' }).click()
+  await expect(start).toBeHidden()
+  await expect(page).toHaveURL(/\/projets\/nouveau$/)
+
+  // 1. The essentials: only the name is required; the code follows it.
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await expect(page.getByLabel('Nom du projet')).toHaveAttribute('aria-invalid', 'true')
+  await page.getByLabel('Nom du projet').fill('Visite immersive Vincennes')
+  await expect(page.getByText('Les tâches s’appelleront VIV-1')).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Aperçu' })).toContainText(
+    'Visite immersive Vincennes',
+  )
+  await page.getByLabel('Client').fill('Atelier Patrimoine')
+  // The 15th of the month shown: never a day of the next or previous month.
+  await page.getByRole('button', { name: 'Début' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: / 15 / }).click()
+  await choose(page, 'Étoile')
+  await expect(page.getByRole('radio', { name: 'Étoile' })).toBeChecked()
+  await page.getByRole('button', { name: 'Continuer' }).click()
+
+  // 2. The phases come from a template, dated from the start, and can be changed.
+  await expect(page.getByRole('heading', { name: 'Les phases du projet' })).toBeVisible()
+  await expect(page.getByLabel('Nom de la phase 1')).toHaveValue('Cadrage')
+  await expect(page.getByLabel('Aperçu du calendrier')).toContainText('11 semaines')
+  await page.getByRole('radio', { name: /^Événement/ }).check()
+  await expect(page.getByLabel('Nom de la phase 1')).toHaveValue('Préparation')
+  await page.getByRole('button', { name: 'Supprimer Logistique' }).click()
+  await page.getByRole('button', { name: 'Ajouter une phase' }).click()
+  await page.getByLabel('Nom de la phase 3').fill('Bilan')
+  await page.getByRole('button', { name: 'Continuer' }).click()
+
+  // 3. The people: the creator manages the project; others are added by name or e-mail.
+  await expect(page.getByRole('heading', { name: 'Les personnes' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: `Rôle de ${admin.name}` })).toContainText(
+    'Chef de projet',
+  )
+  await page.getByRole('combobox', { name: 'Ajouter un membre par nom ou e-mail' }).fill('marc')
+  await page.getByRole('option', { name: new RegExp(guest.name) }).click()
+  await page.getByRole('combobox', { name: `Rôle de ${guest.name}` }).click()
+  await page.getByRole('option', { name: 'Valideur' }).click()
+  await page.getByRole('button', { name: 'Créer le projet' }).click()
+  await expect(page.getByText('Projet créé')).toBeVisible()
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Visite immersive Vincennes' }),
+  ).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText(
+    `${admin.organization} / Projets / Visite immersive Vincennes`,
+  )
+  await expect(
+    page.getByRole('region', { name: 'Étapes du projet' }).getByRole('listitem'),
+  ).toHaveText([/^Préparation/, /^Jour J/, /^Bilan/])
+  await expect(
+    page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', {
+      name: 'Visite immersive Vincennes',
+    }),
+  ).toHaveAttribute('aria-current', 'page')
+  const projectUrl = page.url()
+
+  // Marc (direction) has the page open: he sees changes without reloading.
+  const context = await browser.newContext()
+  const marcPage = await context.newPage()
+  await marcPage.goto('/connexion')
+  await signIn(marcPage, guest.email, guest.password)
+  await expectHome(marcPage, 'Marc')
+  await marcPage.goto(projectUrl)
+  const marcTeam = marcPage.getByRole('region', { name: 'Équipe' })
+  await expect(marcTeam).toContainText('Valideur')
+  // Not the project manager: no team controls.
+  await expect(marcTeam.getByRole('button', { name: 'Ajouter' })).toBeHidden()
+
+  const team = page.getByRole('region', { name: 'Équipe' })
+  await team.getByRole('button', { name: `Modifier le rôle de ${guest.name}` }).click()
+  await page.getByRole('menuitemradio', { name: 'Contributeur' }).click()
+  await expect(team).toContainText('Contributeur')
+  await expect(marcTeam).toContainText('Contributeur')
+  await context.close()
+
+  // The last project manager stays: the change is undone and explained.
+  await team.getByRole('button', { name: `Modifier le rôle de ${admin.name}` }).click()
+  await page.getByRole('menuitem', { name: 'Retirer du projet' }).click()
+  await expect(team.getByRole('alert')).toContainText('au moins un chef de projet')
+  await expect(team).toContainText(admin.name)
+
+  // Ctrl K reaches the project from anywhere.
+  await page.goto('/')
+  await expectHome(page, 'Claire')
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('Vincennes')
+  await expect(page.getByRole('option', { name: /Visite immersive Vincennes/ })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(projectUrl)
+
+  // A creation is undone from its toast, with Ctrl Z.
+  await page.getByRole('button', { name: 'Nouveau projet' }).click()
+  await choose(page, /Page vierge/)
+  await page.getByRole('dialog').getByRole('button', { name: 'Continuer' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByLabel('Nom du projet').fill('Essai à jeter')
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await expect(page.getByLabel('Nom de la phase 1')).toBeHidden()
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByRole('button', { name: 'Créer le projet' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Essai à jeter' })).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(page.getByText('« Essai à jeter » n’a pas été créé.')).toBeVisible()
+  await expectHome(page, 'Claire')
+  await expect(
+    page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', {
+      name: 'Essai à jeter',
+    }),
+  ).toBeHidden()
+  await signOut(page)
+})
+
 test('sign-in link: the emailed link opens a session, once', async ({ page }) => {
   await page.goto('/connexion')
   const sendLink = page.getByRole('button', { name: 'Recevoir un lien de connexion par e-mail' })

@@ -1,6 +1,7 @@
 import { Button } from '@repo/ui/components/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui/components/tooltip'
 import { cn } from '@repo/ui/lib/utils'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import type { ReactElement, ReactNode } from 'react'
@@ -17,6 +18,9 @@ import {
   SlackIcon,
 } from '#components/icons'
 import { Logo } from '#components/logo'
+import { useNewProject } from '#lib/new-project'
+import { ProjectIcon } from '#components/project-icon'
+import { projectsQuery } from '#lib/projects'
 import type { Me } from '#lib/session'
 import { SoonTag, type IconComponent } from './soon'
 import { UserMenu } from './user-menu'
@@ -43,6 +47,11 @@ export function Sidebar({
   onNavigate?: () => void
   onSignOut: () => void
 }) {
+  const openNewProject = useNewProject()
+  const newProject = () => {
+    onNavigate?.()
+    openNewProject()
+  }
   const toggle = onToggle ? (
     <Hint label={collapsed ? 'Afficher le menu · Ctrl B' : 'Replier le menu · Ctrl B'}>
       <Button
@@ -87,22 +96,20 @@ export function Sidebar({
       )}
 
       {collapsed ? (
-        <Hint label="Nouveau projet · bientôt">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-disabled="true"
-            className="mb-3.5 cursor-default opacity-50"
-          >
+        <Hint label="Nouveau projet">
+          <Button variant="outline" size="icon" className="mb-3.5" onClick={newProject}>
             <Plus aria-hidden />
-            <span className="sr-only">Nouveau projet (bientôt)</span>
+            <span className="sr-only">Nouveau projet</span>
           </Button>
         </Hint>
       ) : (
-        <Button variant="outline" disabled className="mb-3.5 h-10 justify-start gap-2 text-sm">
+        <Button
+          variant="outline"
+          className="mb-3.5 h-10 justify-start gap-2 text-sm"
+          onClick={newProject}
+        >
           <Plus aria-hidden />
           Nouveau projet
-          <SoonTag />
         </Button>
       )}
 
@@ -122,16 +129,7 @@ export function Sidebar({
       {collapsed ? null : (
         <>
           <Label>Projets</Label>
-          {/* No project yet: the menu offers to create the first one. */}
-          <button
-            type="button"
-            disabled
-            className="flex h-[38px] items-center gap-3 rounded-lg border border-dashed px-2.5 text-sm text-muted-foreground disabled:cursor-default"
-          >
-            <Plus aria-hidden className="size-4" />
-            Créer un projet
-            <SoonTag />
-          </button>
+          <ProjectList onNavigate={onNavigate} onCreate={newProject} />
         </>
       )}
 
@@ -201,6 +199,44 @@ function IconSoon({ icon: Icon, label }: { icon: IconComponent; label: string })
         <Icon />
       </button>
     </Hint>
+  )
+}
+
+/** The projects the user sees, most recently changed first; the first one is created from here. */
+function ProjectList({ onNavigate, onCreate }: { onNavigate?: () => void; onCreate: () => void }) {
+  const { data: projects } = useQuery(projectsQuery)
+  if (!projects) return null
+  if (projects.length === 0) {
+    return (
+      <button
+        type="button"
+        onClick={onCreate}
+        className="flex h-[38px] w-full items-center gap-3 rounded-lg border border-dashed px-2.5 text-sm text-muted-foreground outline-none hover:border-input hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/18"
+      >
+        <Plus aria-hidden className="size-4" />
+        Créer un projet
+      </button>
+    )
+  }
+  return (
+    <div className="grid gap-px">
+      {projects.map((project) => (
+        <Link
+          key={project.id}
+          to="/projets/$projectId"
+          params={{ projectId: project.id }}
+          onClick={onNavigate}
+          className={cn(
+            itemBase,
+            itemWide,
+            'text-foreground-2 hover:bg-foreground/5 aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground',
+          )}
+        >
+          <ProjectIcon icon={project.icon} />
+          <span className="truncate">{project.name}</span>
+        </Link>
+      ))}
+    </div>
   )
 }
 

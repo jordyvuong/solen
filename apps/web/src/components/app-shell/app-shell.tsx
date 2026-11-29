@@ -1,10 +1,12 @@
 import { Button } from '@repo/ui/components/button'
 import { Kbd } from '@repo/ui/components/kbd'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@repo/ui/components/sheet'
+import { Toaster } from '@repo/ui/components/sonner'
 import { TooltipProvider } from '@repo/ui/components/tooltip'
-import { useMatches } from '@tanstack/react-router'
-import { Menu, Search } from 'lucide-react'
+import { useCanGoBack, useMatches, useRouter } from '@tanstack/react-router'
+import { Menu, Search, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { NewProjectProvider } from '#components/new-project-dialog'
 import type { Me } from '#lib/session'
 import { CommandPalette } from './command-palette'
 import { Sidebar } from './sidebar'
@@ -19,10 +21,26 @@ function readSidebarPreference() {
   }
 }
 
-/** Page name from the deepest route that declares one (`staticData.title`). */
-function usePageTitle() {
+/**
+ * Breadcrumb of the deepest route that declares a page name (`staticData.title`),
+ * followed by the item it shows when its loader returns one (`{ crumb }`, a project).
+ */
+function usePageCrumbs() {
   const matches = useMatches()
-  return matches.findLast((match) => match.staticData.title)?.staticData.title ?? 'Accueil'
+  const match = matches.findLast((m) => m.staticData.title)
+  const crumb = (match?.loaderData as { crumb?: string } | undefined)?.crumb
+  return {
+    title: match?.staticData.title ?? 'Accueil',
+    crumb,
+    focus: match?.staticData.focus ?? false,
+  }
+}
+
+/** Closes a focus screen: back where the user came from, or home. */
+function useClose() {
+  const router = useRouter()
+  const canGoBack = useCanGoBack()
+  return () => (canGoBack ? router.history.back() : void router.navigate({ to: '/' }))
 }
 
 /**
@@ -39,7 +57,8 @@ export function AppShell({
   onSignOut: () => void
   children: ReactNode
 }) {
-  const title = usePageTitle()
+  const { title, crumb, focus } = usePageCrumbs()
+  const close = useClose()
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarPreference)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -71,81 +90,131 @@ export function AppShell({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  // Esc closes a focus screen, unless a field, menu or dialog is using it.
+  useEffect(() => {
+    if (!focus) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || paletteOpen) return
+      const target = event.target as HTMLElement | null
+      if (
+        target?.closest('input, textarea, select, [role="listbox"], [role="menu"], [role="dialog"]')
+      ) {
+        return
+      }
+      close()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [focus, paletteOpen, close])
+
   return (
     <TooltipProvider delay={300}>
-      <div className="flex h-dvh bg-background lg:gap-1 lg:py-2.5 lg:pr-2.5">
+      <NewProjectProvider>
         <div
-          className={`hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[264px]' : 'w-14'}`}
+          className={`flex h-dvh bg-background lg:gap-1 lg:py-2.5 lg:pr-2.5 ${focus ? 'lg:pl-2.5' : ''}`}
         >
-          <Sidebar
-            me={me}
-            collapsed={!sidebarOpen}
-            onToggle={toggleSidebar}
-            onSignOut={onSignOut}
-          />
+          {focus ? null : (
+            <div
+              className={`hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[264px]' : 'w-14'}`}
+            >
+              <Sidebar
+                me={me}
+                collapsed={!sidebarOpen}
+                onToggle={toggleSidebar}
+                onSignOut={onSignOut}
+              />
+            </div>
+          )}
+
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-panel lg:rounded-2xl lg:border">
+            {/* From md: three columns, the outer two of equal width, so the search stays centered. */}
+            <header className="flex h-16 flex-none items-center gap-3 border-b px-3 sm:px-5 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,520px)_minmax(0,1fr)] lg:gap-5">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                {focus ? null : (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="lg:hidden"
+                    aria-label="Ouvrir le menu"
+                    onClick={() => setSheetOpen(true)}
+                  >
+                    <Menu aria-hidden />
+                  </Button>
+                )}
+                <p className="min-w-0 truncate text-[15px]">
+                  {/* Beside a project name, the organization (also atop the menu) waits for wide screens. */}
+                  <span
+                    className={`hidden text-muted-foreground ${crumb ? '2xl:inline' : 'sm:inline'}`}
+                  >
+                    {me.organization?.name ?? 'Ariane'} /{' '}
+                  </span>
+                  {crumb ? (
+                    <>
+                      <span className="hidden text-muted-foreground sm:inline">{title} / </span>
+                      <span className="font-medium">{crumb}</span>
+                    </>
+                  ) : (
+                    <span className="font-medium">{title}</span>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-keyshortcuts="Control+K"
+                className="hidden h-10 w-full items-center gap-2.5 rounded-[10px] border bg-card pr-2 pl-3.5 text-sm text-muted-foreground outline-none hover:border-input focus-visible:ring-[3px] focus-visible:ring-ring/18 md:flex"
+              >
+                <Search aria-hidden className="size-4" />
+                <span className="flex-1 truncate text-left">
+                  Rechercher une tâche, un document, une personne
+                </span>
+                <Kbd aria-hidden>Ctrl K</Kbd>
+              </button>
+              <div className="flex flex-none items-center justify-end gap-2.5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="md:hidden"
+                  aria-label="Rechercher"
+                  onClick={() => setPaletteOpen(true)}
+                >
+                  <Search aria-hidden />
+                </Button>
+                {focus ? (
+                  <span className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
+                    <span className="hidden whitespace-nowrap lg:inline">Échap pour fermer</span>
+                    <Button variant="outline" size="icon" aria-label="Fermer" onClick={close}>
+                      <X aria-hidden />
+                    </Button>
+                  </span>
+                ) : null}
+                {/* "Nouvelle tâche" (T) joins the bar with tasks. */}
+              </div>
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+          </div>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-panel lg:rounded-2xl lg:border">
-          <header className="flex h-16 flex-none items-center gap-3 border-b px-3 sm:px-5 lg:gap-5">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              aria-label="Ouvrir le menu"
-              onClick={() => setSheetOpen(true)}
-            >
-              <Menu aria-hidden />
-            </Button>
-            <p className="min-w-0 truncate text-[15px] lg:w-[228px] lg:flex-none">
-              <span className="hidden text-muted-foreground sm:inline">
-                {me.organization?.name ?? 'Ariane'} /{' '}
-              </span>
-              <span className="font-medium">{title}</span>
-            </p>
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              aria-keyshortcuts="Control+K"
-              className="mx-auto hidden h-10 max-w-[560px] flex-auto items-center gap-2.5 rounded-[10px] border bg-card pr-2 pl-3.5 text-sm text-muted-foreground outline-none hover:border-input focus-visible:ring-[3px] focus-visible:ring-ring/18 md:flex"
-            >
-              <Search aria-hidden className="size-4" />
-              <span className="flex-1 truncate text-left">
-                Rechercher une tâche, un document, une personne
-              </span>
-              <Kbd aria-hidden>Ctrl K</Kbd>
-            </button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto md:hidden"
-              aria-label="Rechercher"
-              onClick={() => setPaletteOpen(true)}
-            >
-              <Search aria-hidden />
-            </Button>
-            {/* "Nouvelle tâche" (T) joins the bar once a project exists to hold tasks. */}
-          </header>
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent side="left" className="w-[284px] gap-0 overflow-y-auto p-0">
+            <SheetTitle className="sr-only">Menu</SheetTitle>
+            <SheetDescription className="sr-only">Navigation principale et compte</SheetDescription>
+            <Sidebar me={me} onNavigate={() => setSheetOpen(false)} onSignOut={onSignOut} />
+          </SheetContent>
+        </Sheet>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-        </div>
-      </div>
-
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="left" className="w-[284px] gap-0 overflow-y-auto p-0">
-          <SheetTitle className="sr-only">Menu</SheetTitle>
-          <SheetDescription className="sr-only">Navigation principale et compte</SheetDescription>
-          <Sidebar me={me} onNavigate={() => setSheetOpen(false)} onSignOut={onSignOut} />
-        </SheetContent>
-      </Sheet>
-
-      <CommandPalette
-        me={me}
-        open={paletteOpen}
-        onOpenChange={setPaletteOpen}
-        sidebarOpen={sidebarOpen}
-        onToggleSidebar={toggleSidebar}
-        onSignOut={onSignOut}
-      />
+        <CommandPalette
+          me={me}
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={toggleSidebar}
+          onSignOut={onSignOut}
+        />
+        {/* Ariane is always dark (index.html): no next-themes provider to read the theme from. */}
+        <Toaster theme="dark" position="bottom-center" />
+      </NewProjectProvider>
     </TooltipProvider>
   )
 }

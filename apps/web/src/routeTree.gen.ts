@@ -22,6 +22,8 @@ import { Route as AuthVerificationRouteImport } from './routes/_auth/verificatio
 import { Route as InvitationIdRouteImport } from './routes/invitation.$id'
 import { Route as AppCompteIndexRouteImport } from './routes/_app/compte/index'
 import { Route as AppCompteSecuriteRouteImport } from './routes/_app/compte/securite'
+import { Route as AppProjetsProjectIdRouteImport } from './routes/_app/projets/$projectId'
+import { Route as AppProjetsNouveauRouteImport } from './routes/_app/projets/nouveau'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -86,6 +88,16 @@ const AppCompteSecuriteRoute = AppCompteSecuriteRouteImport.update({
   path: '/securite',
   getParentRoute: () => AppCompteRoute,
 } as any)
+const AppProjetsProjectIdRoute = AppProjetsProjectIdRouteImport.update({
+  id: '/projets/$projectId',
+  path: '/projets/$projectId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProjetsNouveauRoute = AppProjetsNouveauRouteImport.update({
+  id: '/projets/nouveau',
+  path: '/projets/nouveau',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -98,6 +110,8 @@ export interface FileRoutesByFullPath {
   '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
   '/compte/securite': typeof AppCompteSecuriteRoute
+  '/projets/$projectId': typeof AppProjetsProjectIdRoute
+  '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte/': typeof AppCompteIndexRoute
 }
 export interface FileRoutesByTo {
@@ -110,6 +124,8 @@ export interface FileRoutesByTo {
   '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
   '/compte/securite': typeof AppCompteSecuriteRoute
+  '/projets/$projectId': typeof AppProjetsProjectIdRoute
+  '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte': typeof AppCompteIndexRoute
 }
 export interface FileRoutesById {
@@ -126,6 +142,8 @@ export interface FileRoutesById {
   '/invitation/$id': typeof InvitationIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/compte/securite': typeof AppCompteSecuriteRoute
+  '/_app/projets/$projectId': typeof AppProjetsProjectIdRoute
+  '/_app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/_app/compte/': typeof AppCompteIndexRoute
 }
 export interface FileRouteTypes {
@@ -141,6 +159,8 @@ export interface FileRouteTypes {
     | '/verification'
     | '/invitation/$id'
     | '/compte/securite'
+    | '/projets/$projectId'
+    | '/projets/nouveau'
     | '/compte/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -153,6 +173,8 @@ export interface FileRouteTypes {
     | '/verification'
     | '/invitation/$id'
     | '/compte/securite'
+    | '/projets/$projectId'
+    | '/projets/nouveau'
     | '/compte'
   id:
     | '__root__'
@@ -168,6 +190,8 @@ export interface FileRouteTypes {
     | '/invitation/$id'
     | '/_app/'
     | '/_app/compte/securite'
+    | '/_app/projets/$projectId'
+    | '/_app/projets/nouveau'
     | '/_app/compte/'
   fileRoutesById: FileRoutesById
 }
@@ -270,6 +294,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCompteSecuriteRouteImport
       parentRoute: typeof AppCompteRoute
     }
+    '/_app/projets/$projectId': {
+      id: '/_app/projets/$projectId'
+      path: '/projets/$projectId'
+      fullPath: '/projets/$projectId'
+      preLoaderRoute: typeof AppProjetsProjectIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projets/nouveau': {
+      id: '/_app/projets/nouveau'
+      path: '/projets/nouveau'
+      fullPath: '/projets/nouveau'
+      preLoaderRoute: typeof AppProjetsNouveauRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -291,12 +329,16 @@ interface AppRouteChildren {
   AppCompteRoute: typeof AppCompteRouteWithChildren
   AppParametresRoute: typeof AppParametresRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppProjetsProjectIdRoute: typeof AppProjetsProjectIdRoute
+  AppProjetsNouveauRoute: typeof AppProjetsNouveauRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppCompteRoute: AppCompteRouteWithChildren,
   AppParametresRoute: AppParametresRoute,
   AppIndexRoute: AppIndexRoute,
+  AppProjetsProjectIdRoute: AppProjetsProjectIdRoute,
+  AppProjetsNouveauRoute: AppProjetsNouveauRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

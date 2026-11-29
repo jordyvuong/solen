@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { schema } from '@repo/db'
+import { eq } from 'drizzle-orm'
 import request, { type Agent } from 'supertest'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app'
@@ -131,6 +132,65 @@ describe('creating a project', () => {
   })
 })
 
+describe('project codes', () => {
+  it('proposes a free code from the name, and keeps the one given', async () => {
+    const first = await createProject()
+    const second = await createProject()
+    const named = await createProject({
+      name: 'Borne salon Lyon',
+      code: 'lyo',
+      icon: 'star',
+      cover: 2,
+    })
+    expect([first, second, named].map((p) => (p as unknown as { code: string }).code)).toEqual([
+      'VIV',
+      'VIV2',
+      'LYO',
+    ])
+    expect(named).toMatchObject({ icon: 'star', cover: 2 })
+  })
+
+  it('refuses a code taken in the organization, or malformed', async () => {
+    await createProject({ code: 'LYO' })
+    await lea
+      .post('/api/projects')
+      .send({ name: 'Autre', code: 'LYO' })
+      .expect(409, { error: 'code_taken' })
+    const other = await createProject({ code: 'NOR' })
+    await lea
+      .patch(`/api/projects/${other.id}`)
+      .send({ code: 'LYO' })
+      .expect(409, { error: 'code_taken' })
+    for (const code of ['L', '1AB', 'TOOLONGX', 'LY-O']) {
+      await lea.post('/api/projects').send({ name: 'Autre', code }).expect(400)
+    }
+  })
+})
+
+describe('undoing a creation', () => {
+  it('deletes the project for its author, right after, and logs it', async () => {
+    const project = await createProject()
+    // Thomas is on the team but did not create it.
+    await tom.delete(`/api/projects/${project.id}`).expect(409, { error: 'undo_expired' })
+    await lea.delete(`/api/projects/${project.id}`).expect(204)
+    await lea.get(`/api/projects/${project.id}`).expect(404)
+    expect(await actions()).toContain('project.creation_undone')
+    expect(t.published).toContainEqual({
+      organizationId: expect.any(String),
+      message: { type: 'project.changed', projectId: project.id },
+    })
+  })
+
+  it('is closed after ten minutes', async () => {
+    const project = await createProject()
+    await t.db
+      .update(schema.project)
+      .set({ createdAt: new Date(Date.now() - 11 * 60 * 1000) })
+      .where(eq(schema.project.id, project.id))
+    await lea.delete(`/api/projects/${project.id}`).expect(409, { error: 'undo_expired' })
+  })
+})
+
 describe('the audit log', () => {
   it('rolls the change back when its entry cannot be written', async () => {
     const broken = createApp({
@@ -178,7 +238,7 @@ describe('who sees a project', () => {
     })
     const [foreign] = await t.db
       .insert(schema.project)
-      .values({ organizationId: otherOrganization, name: 'Secret' })
+      .values({ organizationId: otherOrganization, name: 'Secret', code: 'SEC' })
       .returning()
     if (!foreign) throw new Error('insert failed')
 

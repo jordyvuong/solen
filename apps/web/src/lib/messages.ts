@@ -46,7 +46,16 @@ const AUTH_MESSAGES: Record<string, string> = {
   invalid_domain: 'Un des domaines n’est pas valide (exemple : atelier-nord.fr).',
   public_domain:
     'Les messageries publiques (Gmail, Outlook, Orange…) ne peuvent pas être autorisées : tous leurs utilisateurs pourraient entrer.',
-  forbidden: 'Réservé aux administrateurs.',
+  forbidden: 'Vous n’avez pas les droits pour cette action.',
+  project_manager_required: 'Un projet garde toujours au moins un chef de projet.',
+  already_member: 'Cette personne fait déjà partie du projet.',
+  not_organization_member: 'Seuls les membres de l’organisation peuvent rejoindre un projet.',
+  owner_not_in_project: 'Le responsable d’une phase doit faire partie du projet.',
+  invalid_dates: 'La fin doit venir après le début.',
+  project_closed: 'Ce projet est clôturé : il ne se modifie plus.',
+  code_taken: 'Un autre projet de l’organisation a déjà ce code. Choisissez-en un autre.',
+  undo_expired: 'Ce projet ne peut plus être annulé : il a été créé il y a plus de dix minutes.',
+  too_many_phases: 'Un projet compte au plus 30 phases.',
 }
 
 /**

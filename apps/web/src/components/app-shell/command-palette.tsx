@@ -9,9 +9,13 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from '@repo/ui/components/command'
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { LogOut } from 'lucide-react'
+import { LogOut, Plus } from 'lucide-react'
+import { useNewProject } from '#lib/new-project'
+import { ProjectIcon } from '#components/project-icon'
 import { GearIcon, HomeIcon, PersonIcon, ShieldIcon, SidebarIcon } from '#components/icons'
+import { projectsQuery } from '#lib/projects'
 import type { Me } from '#lib/session'
 
 /**
@@ -34,6 +38,8 @@ export function CommandPalette({
   onSignOut: () => void
 }) {
   const navigate = useNavigate()
+  const openNewProject = useNewProject()
+  const { data: projects = [] } = useQuery({ ...projectsQuery, enabled: open })
   const run = (action: () => void) => () => {
     onOpenChange(false)
     action()
@@ -52,8 +58,7 @@ export function CommandPalette({
         <CommandInput placeholder="Rechercher une page ou une action…" />
         <CommandList>
           <CommandEmpty>
-            Aucun résultat. La recherche dans les tâches, documents et personnes arrivera avec les
-            projets.
+            Aucun résultat. La recherche dans les tâches, documents et personnes arrivera avec eux.
           </CommandEmpty>
           <CommandGroup heading="Aller à">
             <CommandItem onSelect={run(() => navigate({ to: '/' }))}>
@@ -81,8 +86,35 @@ export function CommandPalette({
               </CommandItem>
             ) : null}
           </CommandGroup>
+          {projects.length > 0 ? (
+            <>
+              <CommandSeparator />
+              <CommandGroup heading="Projets">
+                {projects.map((project) => (
+                  <CommandItem
+                    key={project.id}
+                    value={`projet ${project.id}`}
+                    keywords={[project.name, project.code, project.client ?? '']}
+                    onSelect={run(() =>
+                      navigate({ to: '/projets/$projectId', params: { projectId: project.id } }),
+                    )}
+                  >
+                    <ProjectIcon icon={project.icon} />
+                    {project.name}
+                    {project.client ? (
+                      <span className="text-muted-foreground">{project.client}</span>
+                    ) : null}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </>
+          ) : null}
           <CommandSeparator />
           <CommandGroup heading="Actions">
+            <CommandItem keywords={['créer', 'projet']} onSelect={run(openNewProject)}>
+              <Plus />
+              Nouveau projet
+            </CommandItem>
             <CommandItem onSelect={run(onToggleSidebar)}>
               <SidebarIcon />
               {sidebarOpen ? 'Replier le menu' : 'Afficher le menu'}

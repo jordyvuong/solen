@@ -1,4 +1,10 @@
-import type { PhaseStatus, ProjectModule, ProjectRole, ProjectStatus } from '@repo/core'
+import type {
+  PhaseStatus,
+  ProjectIcon,
+  ProjectModule,
+  ProjectRole,
+  ProjectStatus,
+} from '@repo/core'
 import { sql } from 'drizzle-orm'
 import {
   check,
@@ -7,8 +13,10 @@ import {
   integer,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 import { organization, user } from './auth'
@@ -33,6 +41,14 @@ export const project = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    /** Prefix of the project's task numbers (LYO-1), unique in the organization (@repo/core isProjectCode). */
+    code: text('code').notNull(),
+    /** One of PROJECT_ICONS (@repo/core). */
+    icon: text('icon').$type<ProjectIcon>().notNull().default('square'),
+    /** Index of the pastel cover, below PROJECT_COVER_COUNT (@repo/core). */
+    cover: smallint('cover').notNull().default(0),
+    /** The built-in template it started from (apps/web/src/lib/project-templates.ts), if any. */
+    template: text('template'),
     /** The client the project is for (free text: the client is not an organization, ADR 0001). */
     client: text('client'),
     objective: text('objective'),
@@ -51,6 +67,8 @@ export const project = pgTable(
   },
   (table) => [
     index('project_organization_id_idx').on(table.organizationId),
+    uniqueIndex('project_organization_id_code_idx').on(table.organizationId, table.code),
+    check('project_code_check', sql`${table.code} ~ '^[A-Z][A-Z0-9]{1,5}$'`),
     check(
       'project_dates_check',
       sql`${table.startDate} is null or ${table.endDate} is null or ${table.startDate} <= ${table.endDate}`,

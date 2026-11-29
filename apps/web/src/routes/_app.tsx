@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Outlet, redirect, useNavigate } from '@tanstack/react-router'
 import { AppShell } from '#components/app-shell/app-shell'
 import { authClient } from '#lib/auth-client'
+import { useRealtime } from '#lib/realtime'
 import { meQuery, setupQuery } from '#lib/session'
 
 /** Everything inside the app requires a session; the user is in the route context. */
@@ -31,6 +32,7 @@ function AppLayout() {
   const { data: me = initial } = useQuery(meQuery)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  useRealtime()
 
   const signOut = useMutation({
     mutationFn: () => authClient.signOut(),

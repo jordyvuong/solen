@@ -16,10 +16,13 @@ La v0.1 doit mener un projet de la création à la clôture. Il faut d'abord le 
 6. **Le responsable d'une phase fait partie de l'équipe.** Quand il quitte le projet, ses phases n'ont plus de responsable.
 7. **Journal d'audit dans la même transaction** que la modification, pour la création et la modification d'un projet, les changements d'équipe et la suppression d'une phase : si l'entrée ne peut pas s'écrire, la modification est annulée. Les autres changements de phase (nom, dates, ordre) ne sont pas journalisés.
 8. **Un projet clôturé est en lecture seule** : toute modification répond 409 `project_closed`.
-9. **Temps réel** : chaque modification publie `{ type: "project.changed", projectId }` à l'organisation, sans contenu. Les onglets ouverts relisent le projet par l'API, qui applique les droits.
+9. **Identité d'un projet** : un **code court** (2 à 6 majuscules ou chiffres, commençant par une lettre), préfixe des numéros de tâche (LYO-1), unique dans l'organisation (409 `code_taken`). Sans code fourni, l'API en propose un à partir du nom (`suggestProjectCode`). Le projet garde aussi une **icône** parmi six formes, l'indice de sa **couverture** pastel, choisie à la création pour que l'aperçu corresponde au résultat, et le **modèle** d'origine, s'il y en a un.
+10. **Annuler une création** : son auteur peut supprimer le projet dans les dix minutes (`DELETE /api/projects/:id`, sinon 409 `undo_expired`), pour le bouton « Annuler » qui suit « Créer le projet ». L'action est journalisée (`project.creation_undone`). Ce n'est pas la suppression d'un projet en cours, qui passera par la corbeille.
+11. **Temps réel** : chaque modification publie `{ type: "project.changed", projectId }` à l'organisation, sans contenu. Les onglets ouverts relisent le projet par l'API, qui applique les droits.
 
 ## Conséquences
 
 - Une personne retirée de l'organisation garde ses lignes `project_member` mais perd l'accès (la session n'a plus d'organisation active). Le nettoyage viendra avec l'écran de gestion des membres.
-- Pas de suppression de projet pour l'instant : elle passera par la corbeille, puis l'archivage à la clôture.
+- Hors annulation d'une création, pas de suppression de projet pour l'instant : elle passera par la corbeille, puis l'archivage à la clôture.
+- Les projets créés avant les codes ont reçu PRJ1, PRJ2… dans leur organisation (migration 0005).
 - Les dates sont des dates calendaires (`YYYY-MM-DD`), sans fuseau horaire.
