@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCompteRouteImport } from './routes/_app/compte'
+import { Route as AppMesTachesRouteImport } from './routes/_app/mes-taches'
 import { Route as AppParametresRouteImport } from './routes/_app/parametres'
 import { Route as AuthConnexionRouteImport } from './routes/_auth/connexion'
 import { Route as AuthInstallationRouteImport } from './routes/_auth/installation'
@@ -45,6 +46,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppCompteRoute = AppCompteRouteImport.update({
   id: '/compte',
   path: '/compte',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMesTachesRoute = AppMesTachesRouteImport.update({
+  id: '/mes-taches',
+  path: '/mes-taches',
   getParentRoute: () => AppRoute,
 } as any)
 const AppParametresRoute = AppParametresRouteImport.update({
@@ -129,6 +135,7 @@ const AppProjetsProjectIdValidationsGateIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/compte': typeof AppCompteRouteWithChildren
+  '/mes-taches': typeof AppMesTachesRoute
   '/parametres': typeof AppParametresRoute
   '/connexion': typeof AuthConnexionRoute
   '/installation': typeof AuthInstallationRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
+  '/mes-taches': typeof AppMesTachesRoute
   '/parametres': typeof AppParametresRoute
   '/connexion': typeof AuthConnexionRoute
   '/installation': typeof AuthInstallationRoute
@@ -168,6 +176,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/_auth': typeof AuthRouteWithChildren
   '/_app/compte': typeof AppCompteRouteWithChildren
+  '/_app/mes-taches': typeof AppMesTachesRoute
   '/_app/parametres': typeof AppParametresRoute
   '/_auth/connexion': typeof AuthConnexionRoute
   '/_auth/installation': typeof AuthInstallationRoute
@@ -190,6 +199,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/compte'
+    | '/mes-taches'
     | '/parametres'
     | '/connexion'
     | '/installation'
@@ -208,6 +218,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/mes-taches'
     | '/parametres'
     | '/connexion'
     | '/installation'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/_auth'
     | '/_app/compte'
+    | '/_app/mes-taches'
     | '/_app/parametres'
     | '/_auth/connexion'
     | '/_auth/installation'
@@ -280,6 +292,13 @@ declare module '@tanstack/react-router' {
       path: '/compte'
       fullPath: '/compte'
       preLoaderRoute: typeof AppCompteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/mes-taches': {
+      id: '/_app/mes-taches'
+      path: '/mes-taches'
+      fullPath: '/mes-taches'
+      preLoaderRoute: typeof AppMesTachesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/parametres': {
@@ -406,6 +425,7 @@ const AppCompteRouteWithChildren = AppCompteRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppCompteRoute: typeof AppCompteRouteWithChildren
+  AppMesTachesRoute: typeof AppMesTachesRoute
   AppParametresRoute: typeof AppParametresRoute
   AppIndexRoute: typeof AppIndexRoute
   AppParametresValidationsRoute: typeof AppParametresValidationsRoute
@@ -418,6 +438,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppCompteRoute: AppCompteRouteWithChildren,
+  AppMesTachesRoute: AppMesTachesRoute,
   AppParametresRoute: AppParametresRoute,
   AppIndexRoute: AppIndexRoute,
   AppParametresValidationsRoute: AppParametresValidationsRoute,

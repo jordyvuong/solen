@@ -499,10 +499,49 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     await page.evaluate<number>('document.documentElement.scrollHeight - window.innerHeight'),
   ).toBeLessThanOrEqual(0)
   await parts.getByRole('link', { name: 'Vue d’ensemble' }).click()
-  await expect(page.getByText('2 tâches à terminer')).toBeVisible()
+  // The project page lists the open tasks of the phase.
+  const phaseTasks = page.getByRole('region', { name: 'Tâches de l’étape' })
+  await expect(phaseTasks).toContainText('2 ouvertes · 0 terminée')
+  await expect(phaseTasks.getByRole('listitem')).toHaveText([
+    /Rédiger le bilan.*En cours/,
+    /Envoyer le questionnaire.*En revue/,
+  ])
   expect(
     await page.evaluate<number>('document.documentElement.scrollHeight - window.innerHeight'),
   ).toBeLessThanOrEqual(0)
+
+  // Mine, across projects: from the menu, and finished in one click (undone with Ctrl Z).
+  const mainMenu = page.getByRole('navigation', { name: 'Navigation principale' })
+  await mainMenu.getByRole('link', { name: 'Mes tâches, 1' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Mes tâches' })).toBeVisible()
+  const mineList = page.getByRole('list', { name: 'Sans échéance' })
+  await expect(mineList.getByRole('listitem')).toHaveText([
+    /Rédiger le bilan.*Refonte du site web · RSW-1/,
+  ])
+  await mineList.getByRole('button', { name: 'Terminer Rédiger le bilan' }).click()
+  await expect(page.getByText('Aucune tâche ouverte à votre nom')).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(mineList.getByRole('listitem')).toHaveCount(1)
+
+  // The home page counts them.
+  await mainMenu.getByRole('link', { name: 'Ce qui m’attend' }).click()
+  const myColumns = page.getByRole('region', { name: 'Mes tâches' })
+  await expect(myColumns).toContainText('1 ouverte')
+  await expect(myColumns).toContainText(/En cours\s*1/)
+  // A column leads to the list.
+  await myColumns.getByRole('link', { name: /En cours/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Mes tâches' })).toBeVisible()
+
+  // Ctrl K finds one of my tasks from anywhere, and every task of the project on screen.
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('bilan')
+  await page.getByRole('option', { name: /RSW-1.*Rédiger le bilan/ }).click()
+  await expect(page).toHaveURL(/taches\?tache=RSW-1/)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('questionnaire')
+  await page.getByRole('option', { name: /RSW-2.*Envoyer le questionnaire/ }).click()
+  await expect(page.getByRole('complementary', { name: 'Envoyer le questionnaire' })).toBeVisible()
 
   // A right click on the project in the menu offers the same actions.
   await page
@@ -532,7 +571,7 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expectHome(page, 'Claire')
   await page.keyboard.press('Control+k')
   await page.getByPlaceholder('Rechercher une page ou une action…').fill('Refonte du site')
-  await expect(page.getByRole('option', { name: /Refonte du site web/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /^Refonte du site web/ })).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(projectUrl)
 

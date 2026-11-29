@@ -33,7 +33,7 @@ import type { AuditLogger } from '../audit'
 import { createAudited } from '../http/audited'
 import { validationSettings } from '../http/settings'
 import { awaitingGates, gateDetails, registerGateRoutes } from './project-gates'
-import { assignedTasks, registerTaskRoutes } from './tasks'
+import { assignedTasks, doneThisWeek, registerTaskRoutes } from './tasks'
 import { HttpError, parseBody } from '../http/errors'
 import {
   loadEditableProject,
@@ -323,7 +323,8 @@ export function projectsRouter({
   /** The caller's open tasks, across projects ("Mes tâches"). */
   router.get('/assigned-tasks', async (_req, res) => {
     const s = await scope(res)
-    res.json({ tasks: await assignedTasks(db, s) })
+    const [tasks, done] = await Promise.all([assignedTasks(db, s), doneThisWeek(db, s)])
+    res.json({ tasks, doneThisWeek: done })
   })
 
   /** Requests awaiting the caller's decision, across projects ("Ce qui m'attend"). */

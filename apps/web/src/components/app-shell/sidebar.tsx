@@ -39,7 +39,7 @@ import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
 import { useTrashProject } from '#components/trash-project'
 import { projectQuery, projectsQuery, type ProjectSummary } from '#lib/projects'
-import { tasksQuery } from '#lib/tasks'
+import { assignedTasksQuery, tasksQuery } from '#lib/tasks'
 import type { Me } from '#lib/session'
 import type { IconComponent } from './soon'
 import { UserMenu } from './user-menu'
@@ -67,6 +67,8 @@ export function Sidebar({
   onSignOut: () => void
 }) {
   const openNewProject = useNewProject()
+  const { data: mine } = useQuery(assignedTasksQuery)
+  const myOpenTasks = mine?.tasks.length
   const newProject = () => {
     onNavigate?.()
     openNewProject()
@@ -140,7 +142,14 @@ export function Sidebar({
           to="/"
           onNavigate={onNavigate}
         />
-        <Item collapsed={collapsed} icon={PersonIcon} label="Mes tâches" />
+        <Item
+          collapsed={collapsed}
+          icon={PersonIcon}
+          label="Mes tâches"
+          to="/mes-taches"
+          count={myOpenTasks}
+          onNavigate={onNavigate}
+        />
         <Item collapsed={collapsed} icon={ApprovalIcon} label="Validations" />
         <Item collapsed={collapsed} icon={CalendarIcon} label="Réunions" />
       </Group>
@@ -466,12 +475,15 @@ function Item({
   icon: Icon,
   label,
   to,
+  count,
   onNavigate,
 }: {
   collapsed: boolean
   icon: IconComponent
   label: string
-  to?: '/' | '/projets/corbeille'
+  to?: '/' | '/mes-taches' | '/projets/corbeille'
+  /** Shown on the right ("Mes tâches" 5), and read with the label. */
+  count?: number
   onNavigate?: () => void
 }) {
   const layout = collapsed ? itemIcon : itemWide
@@ -501,6 +513,7 @@ function Item({
       to={to}
       onClick={onNavigate}
       activeOptions={{ exact: true }}
+      aria-label={count ? `${label}, ${count}` : undefined}
       className={cn(
         itemBase,
         layout,
@@ -509,6 +522,11 @@ function Item({
     >
       <Icon />
       {collapsed ? <span className="sr-only">{label}</span> : label}
+      {count && !collapsed ? (
+        <span aria-hidden className="num ml-auto text-xs text-muted-foreground">
+          {count}
+        </span>
+      ) : null}
     </Link>
   )
   return collapsed ? <Hint label={label}>{link}</Hint> : link

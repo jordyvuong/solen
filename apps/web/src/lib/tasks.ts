@@ -1,7 +1,8 @@
-import { RESERVATION_LABEL, type TaskPriority, type TaskStatus } from '@repo/core'
+import { RESERVATION_LABEL, type ProjectIcon, type TaskPriority, type TaskStatus } from '@repo/core'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from './api'
+import { showUndoToast } from '#components/undo-toast'
 import { errorMessage } from './messages'
 import { PROJECTS_KEY } from './projects'
 
@@ -237,4 +238,81 @@ export function useTaskChange(projectId: string) {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, projectId] }),
   })
+}
+
+/** One of the caller's open tasks, across projects (/api/projects/assigned-tasks). */
+export interface AssignedTask {
+  id: string
+  key: string
+  number: number
+  title: string
+  status: TaskStatus
+  priority: TaskPriority
+  dueDate: string | null
+  phaseId: string | null
+  projectId: string
+  projectName: string
+  projectCode: string
+  projectIcon: ProjectIcon
+}
+
+/** The caller's open tasks, the soonest due first, and how many they finished this week. */
+export const assignedTasksQuery = queryOptions({
+  queryKey: [...PROJECTS_KEY, 'assigned-tasks'],
+  queryFn: () => api<{ tasks: AssignedTask[]; doneThisWeek: number }>('/projects/assigned-tasks'),
+})
+
+/**
+ * Finishes a task from a list (project page, "Mes tâches"): at once on screen,
+ * with a toast to undo. Its board and the lists refetch after.
+ */
+export function useCompleteTask() {
+  const queryClient = useQueryClient()
+  return (task: {
+    id: string
+    key: string
+    title: string
+    status: TaskStatus
+    projectId: string
+  }) => {
+    const board = tasksQuery(task.projectId).queryKey
+    const mine = assignedTasksQuery.queryKey
+    const setStatus = (status: TaskStatus) => {
+      queryClient.setQueryData(board, (list) =>
+        list?.map((t) => (t.id === task.id ? { ...t, status } : t)),
+      )
+      queryClient.setQueryData(mine, (data) =>
+        data
+          ? {
+              doneThisWeek: data.doneThisWeek + (status === 'done' ? 1 : -1),
+              // Done, it leaves the list; undone, the refetch brings it back in its place.
+              tasks: status === 'done' ? data.tasks.filter((t) => t.id !== task.id) : data.tasks,
+            }
+          : data,
+      )
+    }
+    const send = async (status: TaskStatus) => {
+      try {
+        await api(`/projects/${task.projectId}/tasks/${task.id}`, {
+          method: 'PATCH',
+          body: { status },
+        })
+      } catch (error) {
+        toast.error(errorMessage(error))
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY] })
+      }
+    }
+    const previous = task.status
+    setStatus('done')
+    void send('done')
+    showUndoToast({
+      title: 'Tâche terminée',
+      description: `${task.key} · ${task.title}`,
+      onUndo: () => {
+        setStatus(previous)
+        return send(previous)
+      },
+    })
+  }
 }

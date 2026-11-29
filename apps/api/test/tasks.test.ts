@@ -286,10 +286,12 @@ describe('my tasks', () => {
       .expect(201)
     await lea.post(base).send({ title: 'Faite', assigneeId: ids.tom, status: 'done' }).expect(201)
     await lea.post(base).send({ title: 'À Léa', assigneeId: ids.lea }).expect(201)
-    const mine = (await tom.get('/api/projects/assigned-tasks').expect(200)).body.tasks
-    expect(mine).toMatchObject([
+    const mine = (await tom.get('/api/projects/assigned-tasks').expect(200)).body
+    expect(mine.tasks).toMatchObject([
       { key: 'RSW-1', title: 'À moi', projectName: 'Refonte du site web', dueDate: '2027-01-10' },
     ])
+    // The one finished just now counts for this week.
+    expect(mine.doneThisWeek).toBe(1)
   })
 })
 

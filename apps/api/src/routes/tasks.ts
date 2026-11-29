@@ -689,6 +689,25 @@ async function detail(db: Database, project: Project, task: Task) {
   }
 }
 
+/** How many of the caller's tasks were finished since Monday ("Tâches terminées", home). */
+export async function doneThisWeek(db: Database, s: Scope) {
+  const [row] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(schema.task)
+    .innerJoin(schema.project, eq(schema.project.id, schema.task.projectId))
+    .where(
+      and(
+        eq(schema.task.organizationId, s.organizationId),
+        eq(schema.task.assigneeId, s.userId),
+        isNull(schema.task.deletedAt),
+        isNull(schema.project.deletedAt),
+        eq(schema.task.status, 'done'),
+        sql`${schema.task.completedAt} >= date_trunc('week', now())`,
+      ),
+    )
+  return row?.total ?? 0
+}
+
 /**
  * The caller's open tasks across the projects they see ("Mes tâches", "Ce qui
  * m'attend"), the soonest due first.

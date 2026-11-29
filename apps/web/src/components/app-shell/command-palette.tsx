@@ -10,7 +10,8 @@ import {
   CommandShortcut,
 } from '@repo/ui/components/command'
 import { useQuery } from '@tanstack/react-query'
-import { useMatch, useNavigate } from '@tanstack/react-router'
+import { canEditTasks, isReadOnly } from '@repo/core'
+import { useMatch, useNavigate, useParams } from '@tanstack/react-router'
 import { CalendarRange, LogOut, Pencil, Plus } from 'lucide-react'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
@@ -23,11 +24,13 @@ import {
   TrashIcon,
 } from '#components/icons'
 import { projectsQuery } from '#lib/projects'
+import { assignedTasksQuery, tasksQuery } from '#lib/tasks'
+import { StatusMark } from '#components/task-board'
 import type { Me } from '#lib/session'
 
 /**
- * Ctrl K palette. For now it reaches the existing pages and actions; tasks,
- * documents and people will be searchable once they exist.
+ * Ctrl K palette: the pages, the projects, the tasks (the user's own, and those
+ * of the project on screen) and the actions. Documents and people come later.
  */
 export function CommandPalette({
   me,
@@ -49,6 +52,26 @@ export function CommandPalette({
   const { data: projects = [] } = useQuery({ ...projectsQuery, enabled: open })
   // On a project page: its edit panels (the page only opens them for those who may edit).
   const current = useMatch({ from: '/_app/projets/$projectId', shouldThrow: false })
+  // Tasks: the user's own across projects, and every task of the project on screen.
+  const { projectId: shownProjectId } = useParams({ strict: false })
+  const { data: mine } = useQuery({ ...assignedTasksQuery, enabled: open })
+  const { data: shownTasks = [] } = useQuery({
+    ...tasksQuery(shownProjectId ?? ''),
+    enabled: open && Boolean(shownProjectId),
+  })
+  const shownProject = projects.find((project) => project.id === shownProjectId)
+  const taskItems = [
+    ...(shownProject
+      ? shownTasks
+          .filter((task) => !task.id.startsWith('pending-'))
+          .map((task) => ({ ...task, projectId: shownProject.id, projectName: shownProject.name }))
+      : []),
+    ...(mine?.tasks ?? []).filter((task) => task.projectId !== shownProjectId),
+  ]
+  const canCreateTask =
+    shownProject &&
+    canEditTasks({ orgRole: me.role ?? 'member', projectRole: shownProject.myRole }) &&
+    !isReadOnly(shownProject.status)
   const currentProject = current
     ? projects.find((project) => project.id === current.params.projectId)
     : undefined
@@ -71,12 +94,19 @@ export function CommandPalette({
         <CommandInput placeholder="Rechercher une page ou une action…" />
         <CommandList>
           <CommandEmpty>
-            Aucun résultat. La recherche dans les tâches, documents et personnes arrivera avec eux.
+            Aucun résultat. La recherche dans les documents et les personnes arrivera avec eux.
           </CommandEmpty>
           <CommandGroup heading="Aller à">
             <CommandItem onSelect={run(() => navigate({ to: '/' }))}>
               <HomeIcon />
               Ce qui m’attend
+            </CommandItem>
+            <CommandItem
+              keywords={['assignées', 'à moi']}
+              onSelect={run(() => navigate({ to: '/mes-taches' }))}
+            >
+              <PersonIcon />
+              Mes tâches
             </CommandItem>
             <CommandItem onSelect={run(() => navigate({ to: '/compte' }))}>
               <PersonIcon />
@@ -129,6 +159,34 @@ export function CommandPalette({
               </CommandGroup>
             </>
           ) : null}
+          {taskItems.length > 0 ? (
+            <>
+              <CommandSeparator />
+              <CommandGroup heading="Tâches">
+                {taskItems.map((task) => (
+                  <CommandItem
+                    key={task.id}
+                    value={`tâche ${task.id}`}
+                    keywords={[task.key, task.title, task.projectName]}
+                    onSelect={run(() =>
+                      navigate({
+                        to: '/projets/$projectId/taches',
+                        params: { projectId: task.projectId },
+                        search: { tache: task.key },
+                      }),
+                    )}
+                  >
+                    <StatusMark status={task.status} />
+                    <span className="num text-muted-foreground">{task.key}</span>
+                    <span className="truncate">{task.title}</span>
+                    {task.projectId !== shownProjectId ? (
+                      <span className="truncate text-muted-foreground">{task.projectName}</span>
+                    ) : null}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </>
+          ) : null}
           {currentProject && canEditCurrent ? (
             <>
               <CommandSeparator />
@@ -164,6 +222,22 @@ export function CommandPalette({
           ) : null}
           <CommandSeparator />
           <CommandGroup heading="Actions">
+            {canCreateTask ? (
+              <CommandItem
+                keywords={['créer', 'tâche']}
+                onSelect={run(() =>
+                  navigate({
+                    to: '/projets/$projectId/taches',
+                    params: { projectId: shownProject.id },
+                    search: { nouvelle: true },
+                  }),
+                )}
+              >
+                <Plus />
+                Nouvelle tâche
+                <CommandShortcut>T</CommandShortcut>
+              </CommandItem>
+            ) : null}
             <CommandItem keywords={['créer', 'projet']} onSelect={run(openNewProject)}>
               <Plus />
               Nouveau projet

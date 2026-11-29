@@ -23,8 +23,9 @@ import { Input } from '@repo/ui/components/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Check, Hourglass, Link2, Plus } from 'lucide-react'
+import { Check, Hourglass, Link2, ListChecks, Plus } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { UserAvatar } from '#components/user-avatar'
 import { useGateActions } from '#lib/gate-actions'
@@ -39,6 +40,7 @@ import {
   type Viewer,
 } from '#lib/gates'
 import { daysBetween, formatDay, type Criterion, type Gate, type Project } from '#lib/projects'
+import { tasksQuery } from '#lib/tasks'
 
 const day = (iso: string) => formatDay(iso.slice(0, 10))
 
@@ -328,6 +330,10 @@ function CriterionRow({
   onUncheck: () => void
 }) {
   const resolved = criterion.status !== 'unchecked'
+  // The tasks that prove it: it checks itself once they are all done (ADR 0005).
+  const { data: tasks } = useQuery(tasksQuery(project.id))
+  const linked = tasks?.filter((task) => task.criterionId === criterion.id) ?? []
+  const linkedDone = linked.filter((task) => task.status === 'done').length
   return (
     <li className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t px-[18px] py-3">
       <button
@@ -356,6 +362,20 @@ function CriterionRow({
           </div>
         ) : null}
       </div>
+      {linked.length > 0 ? (
+        <Link
+          to="/projets/$projectId/taches"
+          params={{ projectId: project.id }}
+          aria-label={`${linked.length} tâche${linked.length > 1 ? 's' : ''} liée${linked.length > 1 ? 's' : ''}, ${linkedDone} terminée${linkedDone > 1 ? 's' : ''}`}
+          className={cn(
+            'num flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs hover:border-input',
+            linkedDone === linked.length ? 'text-success-soft' : 'text-foreground-2',
+          )}
+        >
+          <ListChecks aria-hidden className="size-3.5 flex-none" />
+          {linkedDone}/{linked.length} tâche{linked.length > 1 ? 's' : ''}
+        </Link>
+      ) : null}
       {criterion.evidenceUrl ? (
         <a
           href={criterion.evidenceUrl}

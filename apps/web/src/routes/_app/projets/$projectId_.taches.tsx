@@ -46,6 +46,8 @@ interface TasksSearch {
   moi?: true
   /** The open task in the large window rather than the panel. */
   agrandie?: true
+  /** Opens with a new task being typed (Ctrl K, "Nouvelle tâche"). */
+  nouvelle?: true
 }
 
 const ALL = 'toutes'
@@ -122,7 +124,7 @@ function TasksPage() {
   const { data: tasks = [] } = useQuery(tasksQuery(projectId))
   const change = useTaskChange(projectId)
   const wide = useMediaQuery('(min-width: 1024px)')
-  const [creating, setCreating] = useState<TaskStatus | null>(null)
+  const [newIn, setNewIn] = useState<TaskStatus | null>(null)
   const [stageMenuOpen, setStageMenuOpen] = useState(false)
   const topRanks = useRef<Partial<Record<TaskStatus, number>>>({})
 
@@ -131,6 +133,13 @@ function TasksPage() {
       !isReadOnly(project.status)
     : false
   const canComment = project ? !isReadOnly(project.status) : false
+  // "Nouvelle tâche" from Ctrl K opens the board with a new task being typed.
+  const creating = newIn ?? (search.nouvelle && canEdit ? 'todo' : null)
+  function setCreating(status: TaskStatus | null) {
+    setNewIn(status)
+    if (search.nouvelle)
+      void navigate({ search: (previous) => ({ ...previous, nouvelle: undefined }), replace: true })
+  }
 
   // Shortcuts of the mockups: C (or T) creates, F filters by phase, Space enlarges the
   // open task (a focused button keeps Space), Esc closes it.

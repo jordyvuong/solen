@@ -1,6 +1,12 @@
-import { canEditProject, isReadOnly, PROJECT_COVER_COUNT, type PhaseStatus } from '@repo/core'
+import {
+  canEditProject,
+  canEditTasks,
+  isReadOnly,
+  PROJECT_COVER_COUNT,
+  type PhaseStatus,
+} from '@repo/core'
 import { Badge } from '@repo/ui/components/badge'
-import { Button, buttonVariants } from '@repo/ui/components/button'
+import { Button } from '@repo/ui/components/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,10 +31,11 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-ro
 import { Check, Flag, ImageIcon, MoreHorizontal, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
-import { FilesFolderIcon, FolderIcon, TasksDoneIcon } from '#components/icons'
+import { FilesFolderIcon, FolderIcon } from '#components/icons'
 import { PhasesSheet } from '#components/phases-sheet'
 import { ProjectDetailsSheet } from '#components/project-details-sheet'
 import { ProjectIcon } from '#components/project-icon'
+import { PhaseTasks } from '#components/phase-tasks'
 import { ProjectProgress } from '#components/project-progress'
 import { ProjectTeam } from '#components/project-team'
 import { useTrashProject } from '#components/trash-project'
@@ -44,7 +51,6 @@ import {
   type Phase,
   type Project,
 } from '#lib/projects'
-import { tasksQuery } from '#lib/tasks'
 
 /** The edit panel open on the page, in the URL: the palette opens it, Back closes it. */
 type Panel = 'projet' | 'phases'
@@ -173,16 +179,20 @@ function ProjectPage() {
               viewer={{ userId: me.user.id, orgRole: me.role ?? 'member' }}
               onEditPhases={canEdit ? () => openPanel('phases') : undefined}
             />
+            <PhaseTasks
+              project={project}
+              canComplete={
+                canEditTasks({ orgRole: me.role ?? 'member', projectRole: project.myRole }) &&
+                !isReadOnly(project.status)
+              }
+            />
             <GettingStarted project={project} />
-            <div className="grid gap-5 sm:grid-cols-2">
-              <TasksCard project={project} />
-              <SoonCard
-                icon={<FilesFolderIcon />}
-                title="Aucun fichier"
-                description="Ils resteront sur vos serveurs."
-                action="Déposer des fichiers"
-              />
-            </div>
+            <SoonCard
+              icon={<FilesFolderIcon />}
+              title="Aucun fichier"
+              description="Ils resteront sur vos serveurs."
+              action="Déposer des fichiers"
+            />
           </div>
           <aside aria-label="Équipe et échéances" className="flex flex-col gap-5">
             <ProjectTeam
@@ -489,43 +499,6 @@ function SoonCard({
             {action}
             <SoonTag className="ml-0" />
           </Button>
-        </EmptyContent>
-      </Empty>
-    </section>
-  )
-}
-
-/** The way to the board, with what is left to do. */
-function TasksCard({ project }: { project: Project }) {
-  const { data: tasks } = useQuery(tasksQuery(project.id))
-  const open = tasks?.filter((task) => task.status !== 'done').length ?? 0
-  const done = (tasks?.length ?? 0) - open
-  return (
-    <section className="flex rounded-xl border bg-card">
-      <Empty className="justify-start">
-        <EmptyHeader>
-          <EmptyMedia className="[&_svg]:size-[22px]">
-            <TasksDoneIcon />
-          </EmptyMedia>
-          <EmptyTitle>
-            {open === 0
-              ? 'Aucune tâche en cours'
-              : `${open} tâche${open > 1 ? 's' : ''} à terminer`}
-          </EmptyTitle>
-          <EmptyDescription>
-            {done > 0
-              ? `${done} terminée${done > 1 ? 's' : ''}. Le tableau de l’équipe, étape par étape.`
-              : 'Le tableau de l’équipe, étape par étape.'}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent className="mt-auto">
-          <Link
-            to="/projets/$projectId/taches"
-            params={{ projectId: project.id }}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            Ouvrir les tâches
-          </Link>
         </EmptyContent>
       </Empty>
     </section>
