@@ -113,6 +113,17 @@ export const taskQuery = (projectId: string, taskId: string) =>
     queryFn: () => api<TaskDetail>(`/projects/${projectId}/tasks/${taskId}`),
   })
 
+/** Copies the link to a task (its board, the task open), and says so. */
+export async function copyTaskLink(projectId: string, key: string) {
+  const url = `${window.location.origin}/projets/${projectId}/taches?tache=${key}`
+  try {
+    await navigator.clipboard.writeText(url)
+    toast.success('Lien copié')
+  } catch {
+    toast.error('Le lien n’a pas pu être copié.')
+  }
+}
+
 /** A task shown before the API answers: no link, no detail until it has its real id. */
 export const isPendingTask = (task: { id: string }) => task.id.startsWith('pending-')
 

@@ -25,7 +25,7 @@ import {
 } from '#components/icons'
 import { projectsQuery } from '#lib/projects'
 import { assignedTasksQuery, tasksQuery } from '#lib/tasks'
-import { StatusMark } from '#components/task-board'
+import { StatusMark } from '#components/status-mark'
 import type { Me } from '#lib/session'
 
 /**

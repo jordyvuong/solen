@@ -20,6 +20,7 @@ import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { TasksDoneIcon } from '#components/icons'
 import { TaskBoard, type TaskMove } from '#components/task-board'
 import { TaskList } from '#components/task-list'
+import type { TaskMenuActions } from '#components/task-menu'
 import { TaskDetail, TaskWindow } from '#components/task-detail'
 import { showUndoToast } from '#components/undo-toast'
 import { api, ApiError } from '#lib/api'
@@ -28,6 +29,7 @@ import { errorMessage } from '#lib/messages'
 import { phaseColor, PROJECTS_KEY, projectQuery } from '#lib/projects'
 import {
   isPendingTask,
+  copyTaskLink,
   tasksQuery,
   useTaskChange,
   type TaskDetail as Detail,
@@ -282,7 +284,7 @@ function TasksPage() {
   }
 
   /** Deleted at once, with a toast to undo (DESIGN.md: an action that can be undone asks nothing). */
-  function remove(task: Detail) {
+  function remove(task: Pick<Detail, 'id' | 'key' | 'title'>) {
     close()
     change.mutate(
       {
@@ -305,6 +307,42 @@ function TasksPage() {
           }),
       },
     )
+  }
+
+  /** Each card's and row's right-click menu. */
+  const menu: TaskMenuActions = {
+    canEdit,
+    meId: me.user.id,
+    open,
+    expand: (task) => setSearch({ tache: task.key, agrandie: true }, !search.tache),
+    copyLink: (task) => void copyTaskLink(projectId, task.key),
+    setStatus: (task, status) =>
+      change.mutate({
+        board: (list) =>
+          list.map((t) =>
+            t.id === task.id
+              ? {
+                  ...t,
+                  status,
+                  completedAt: status === 'done' ? new Date().toISOString() : null,
+                }
+              : t,
+          ),
+        detail: { taskId: task.id, apply: (t) => ({ ...t, status }) },
+        request: () =>
+          api(`/projects/${projectId}/tasks/${task.id}`, { method: 'PATCH', body: { status } }),
+      }),
+    assign: (task, assigneeId) =>
+      change.mutate({
+        board: (list) => list.map((t) => (t.id === task.id ? { ...t, assigneeId } : t)),
+        detail: { taskId: task.id, apply: (t) => ({ ...t, assigneeId }) },
+        request: () =>
+          api(`/projects/${projectId}/tasks/${task.id}`, {
+            method: 'PATCH',
+            body: { assigneeId },
+          }),
+      }),
+    remove: (task) => remove(task),
   }
 
   const shown = selected && !isPendingTask(selected) ? selected : undefined
@@ -503,6 +541,7 @@ function TasksPage() {
             onCreatingChange={setCreating}
             onCreate={create}
             onOpen={open}
+            menu={menu}
           />
         ) : (
           <TaskBoard
@@ -515,6 +554,7 @@ function TasksPage() {
             onCreate={create}
             onOpen={open}
             onMove={move}
+            menu={menu}
           />
         )}
       </main>

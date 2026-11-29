@@ -509,9 +509,18 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     .getByRole('button', { name: 'Tableau' })
     .click()
 
-  // Deleted at once, back with Ctrl Z.
-  await review.getByRole('button', { name: /Envoyer le questionnaire/ }).click()
-  await page.getByRole('complementary').getByRole('button', { name: 'Plus d’actions' }).click()
+  // A right click on a card: open it in the large window, give it to someone…
+  const questionnaire = review.getByRole('button', { name: /Envoyer le questionnaire/ })
+  await questionnaire.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Ouvrir en grand' }).click()
+  await expect(page.getByRole('dialog', { name: 'Envoyer le questionnaire' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await questionnaire.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Responsable' }).click()
+  await page.getByRole('menuitemradio', { name: guest.name }).click()
+  await expect(questionnaire).toContainText('ML')
+  // …or delete it at once, back with Ctrl Z.
+  await questionnaire.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Supprimer la tâche' }).click()
   await expect(review).not.toContainText('Envoyer le questionnaire')
   await expect(page.getByText('Tâche supprimée')).toBeVisible()

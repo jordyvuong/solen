@@ -21,7 +21,9 @@ import {
   TASK_STATUS_LABELS,
   type TaskSummary,
 } from '#lib/tasks'
-import { NewTaskCard, StatusMark } from './task-board'
+import { StatusMark } from './status-mark'
+import { NewTaskCard } from './task-board'
+import { TaskContextMenu, type TaskMenuActions } from './task-menu'
 
 /**
  * The list view of the tasks (cahier des charges, v0.1 "liste + kanban"): one
@@ -38,6 +40,7 @@ export function TaskList({
   onCreatingChange,
   onCreate,
   onOpen,
+  menu,
 }: {
   project: Project
   /** The visible tasks (filters applied), in their order. */
@@ -50,6 +53,8 @@ export function TaskList({
   onCreatingChange: (status: TaskStatus | null) => void
   onCreate: (status: TaskStatus, title: string) => void
   onOpen: (task: TaskSummary) => void
+  /** Each row's right-click menu. */
+  menu: TaskMenuActions
 }) {
   // Done tasks fold away: what is left stays in front.
   const [folded, setFolded] = useState<Set<TaskStatus>>(() => new Set(['done']))
@@ -133,6 +138,7 @@ export function TaskList({
                         selected={task.id === selectedId}
                         onOpen={() => onOpen(task)}
                         first={index === 0}
+                        menu={menu}
                       />
                     ))}
                   </ul>
@@ -154,6 +160,7 @@ function Row({
   selected,
   first,
   onOpen,
+  menu,
 }: {
   task: TaskSummary
   project: Project
@@ -161,6 +168,7 @@ function Row({
   selected: boolean
   first: boolean
   onOpen: () => void
+  menu: TaskMenuActions
 }) {
   const assignee = project.members.find((member) => member.userId === task.assigneeId)
   const phase = project.phases.find((p) => p.id === task.phaseId)
@@ -170,107 +178,109 @@ function Row({
   const done = task.status === 'done'
   return (
     <li className={cn(!first && 'border-t')}>
-      <button
-        type="button"
-        onClick={() => !pending && onOpen()}
-        aria-current={selected ? 'true' : undefined}
-        aria-disabled={pending || undefined}
-        aria-label={`${task.key ? `${task.key}, ` : ''}${task.title}`}
-        data-task={task.key}
-        className={cn(
-          'relative flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left text-sm outline-none hover:bg-foreground/[0.03] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset',
-          selected && 'bg-secondary hover:bg-secondary',
-          pending && 'cursor-default opacity-70',
-        )}
-      >
-        <span className="num w-14 flex-none text-xs text-subtle">{task.key || '…'}</span>
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className={cn('truncate', done && 'text-muted-foreground line-through')}>
-            {task.title}
-          </span>
-          {task.labels.map((label) => (
-            <span
-              key={label}
-              className={cn(
-                'hidden h-5 flex-none items-center rounded-md px-[7px] text-[11px] font-medium @xl:inline-flex',
-                labelTint(label),
-              )}
-            >
-              {label}
-            </span>
-          ))}
-          {task.blocked ? (
-            <span className="inline-flex flex-none items-center gap-1 rounded-md bg-warning/12 px-1.5 text-[11px] leading-5 font-medium text-warning-soft">
-              <Ban aria-hidden className="size-3" />
-              Bloquée
-            </span>
-          ) : null}
-        </span>
-        <span className="hidden flex-none items-center gap-3 text-xs text-muted-foreground @2xl:flex">
-          {task.comments > 0 ? (
-            <span className="num inline-flex items-center gap-1.5">
-              <MessageSquare aria-hidden className="size-3.5" />
-              <span className="sr-only">Commentaires :</span>
-              {task.comments}
-            </span>
-          ) : null}
-          {task.checklist.total > 0 ? (
-            <span
-              className={cn(
-                'num inline-flex items-center gap-1.5',
-                task.checklist.done === task.checklist.total && 'text-success-soft',
-              )}
-            >
-              <ListChecks aria-hidden className="size-3.5" />
-              <span className="sr-only">Sous-tâches :</span>
-              {task.checklist.done}/{task.checklist.total}
-            </span>
-          ) : null}
-        </span>
-        {showPhase ? (
-          <span className="hidden w-36 flex-none items-center gap-1.5 truncate text-xs text-muted-foreground @3xl:flex">
-            {phase ? (
-              <>
-                <span
-                  aria-hidden
-                  className="size-2 flex-none rounded-full"
-                  style={{ background: phaseColor(phase.position) }}
-                />
-                <span className="truncate">{phase.name}</span>
-              </>
-            ) : (
-              'Hors étape'
-            )}
-          </span>
-        ) : null}
-        <span className="flex w-5 flex-none justify-center">
-          {flag ? (
-            <span className={cn('inline-flex', flag)}>
-              <Flag aria-hidden className="size-3.5" fill="currentColor" fillOpacity={0.25} />
-              <span className="sr-only">
-                Priorité {TASK_PRIORITY_LABELS[task.priority].toLowerCase()}
-              </span>
-            </span>
-          ) : null}
-        </span>
-        <span
+      <TaskContextMenu task={task} project={project} actions={menu}>
+        <button
+          type="button"
+          onClick={() => !pending && onOpen()}
+          aria-current={selected ? 'true' : undefined}
+          aria-disabled={pending || undefined}
+          aria-label={`${task.key ? `${task.key}, ` : ''}${task.title}`}
+          data-task={task.key}
           className={cn(
-            'num flex w-[92px] flex-none items-center justify-end gap-1.5 text-xs',
-            due?.late ? 'text-destructive-soft' : 'text-muted-foreground',
+            'relative flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left text-sm outline-none hover:bg-foreground/[0.03] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset data-popup-open:bg-foreground/[0.03]',
+            selected && 'bg-secondary hover:bg-secondary',
+            pending && 'cursor-default opacity-70',
           )}
         >
-          {due ? (
-            <>
-              <CalendarDays aria-hidden className="size-3.5" />
-              {due.late ? <span className="sr-only">En retard :</span> : null}
-              {due.text}
-            </>
+          <span className="num w-14 flex-none text-xs text-subtle">{task.key || '…'}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className={cn('truncate', done && 'text-muted-foreground line-through')}>
+              {task.title}
+            </span>
+            {task.labels.map((label) => (
+              <span
+                key={label}
+                className={cn(
+                  'hidden h-5 flex-none items-center rounded-md px-[7px] text-[11px] font-medium @xl:inline-flex',
+                  labelTint(label),
+                )}
+              >
+                {label}
+              </span>
+            ))}
+            {task.blocked ? (
+              <span className="inline-flex flex-none items-center gap-1 rounded-md bg-warning/12 px-1.5 text-[11px] leading-5 font-medium text-warning-soft">
+                <Ban aria-hidden className="size-3" />
+                Bloquée
+              </span>
+            ) : null}
+          </span>
+          <span className="hidden flex-none items-center gap-3 text-xs text-muted-foreground @2xl:flex">
+            {task.comments > 0 ? (
+              <span className="num inline-flex items-center gap-1.5">
+                <MessageSquare aria-hidden className="size-3.5" />
+                <span className="sr-only">Commentaires :</span>
+                {task.comments}
+              </span>
+            ) : null}
+            {task.checklist.total > 0 ? (
+              <span
+                className={cn(
+                  'num inline-flex items-center gap-1.5',
+                  task.checklist.done === task.checklist.total && 'text-success-soft',
+                )}
+              >
+                <ListChecks aria-hidden className="size-3.5" />
+                <span className="sr-only">Sous-tâches :</span>
+                {task.checklist.done}/{task.checklist.total}
+              </span>
+            ) : null}
+          </span>
+          {showPhase ? (
+            <span className="hidden w-36 flex-none items-center gap-1.5 truncate text-xs text-muted-foreground @3xl:flex">
+              {phase ? (
+                <>
+                  <span
+                    aria-hidden
+                    className="size-2 flex-none rounded-full"
+                    style={{ background: phaseColor(phase.position) }}
+                  />
+                  <span className="truncate">{phase.name}</span>
+                </>
+              ) : (
+                'Hors étape'
+              )}
+            </span>
           ) : null}
-        </span>
-        <span className="flex w-6 flex-none justify-end">
-          {assignee ? <UserAvatar name={assignee.name} image={assignee.image} size="sm" /> : null}
-        </span>
-      </button>
+          <span className="flex w-5 flex-none justify-center">
+            {flag ? (
+              <span className={cn('inline-flex', flag)}>
+                <Flag aria-hidden className="size-3.5" fill="currentColor" fillOpacity={0.25} />
+                <span className="sr-only">
+                  Priorité {TASK_PRIORITY_LABELS[task.priority].toLowerCase()}
+                </span>
+              </span>
+            ) : null}
+          </span>
+          <span
+            className={cn(
+              'num flex w-[92px] flex-none items-center justify-end gap-1.5 text-xs',
+              due?.late ? 'text-destructive-soft' : 'text-muted-foreground',
+            )}
+          >
+            {due ? (
+              <>
+                <CalendarDays aria-hidden className="size-3.5" />
+                {due.late ? <span className="sr-only">En retard :</span> : null}
+                {due.text}
+              </>
+            ) : null}
+          </span>
+          <span className="flex w-6 flex-none justify-end">
+            {assignee ? <UserAvatar name={assignee.name} image={assignee.image} size="sm" /> : null}
+          </span>
+        </button>
+      </TaskContextMenu>
     </li>
   )
 }

@@ -44,7 +44,6 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { SoonTag } from '#components/app-shell/soon'
 import { FilesFolderIcon } from '#components/icons'
 import { UserAvatar } from '#components/user-avatar'
@@ -55,6 +54,7 @@ import {
   labelTint,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
+  copyTaskLink,
   taskQuery,
   useTaskChange,
   whenLabel,
@@ -63,7 +63,7 @@ import {
   type TaskEvent,
   type TaskSummary,
 } from '#lib/tasks'
-import { StatusMark } from './task-board'
+import { StatusMark } from './status-mark'
 
 const NONE = '__none'
 
@@ -93,16 +93,6 @@ function useTaskEditor(projectId: string, taskId: string) {
     })
   }
   return { task, base, patch }
-}
-
-async function copyLink(projectId: string, key: string) {
-  const url = `${window.location.origin}/projets/${projectId}/taches?tache=${key}`
-  try {
-    await navigator.clipboard.writeText(url)
-    toast.success('Lien copié')
-  } catch {
-    toast.error('Le lien n’a pas pu être copié.')
-  }
 }
 
 function MoreActions({ task, onDelete }: { task: Detail; onDelete: (task: Detail) => void }) {
@@ -176,7 +166,7 @@ export function TaskDetail({
             variant="ghost"
             size="icon"
             aria-label="Copier le lien"
-            onClick={() => void copyLink(project.id, task.key)}
+            onClick={() => void copyTaskLink(project.id, task.key)}
           >
             <Link2 aria-hidden />
           </Button>
@@ -363,7 +353,7 @@ export function TaskWindow({
               variant="ghost"
               size="icon"
               aria-label="Copier le lien"
-              onClick={() => void copyLink(project.id, task.key)}
+              onClick={() => void copyTaskLink(project.id, task.key)}
             >
               <Link2 aria-hidden />
             </Button>

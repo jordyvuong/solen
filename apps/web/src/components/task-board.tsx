@@ -24,6 +24,8 @@ import { CSS } from '@dnd-kit/utilities'
 import { cn } from '@repo/ui/lib/utils'
 import { Ban, CalendarDays, Flag, ListChecks, MessageSquare, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { StatusMark } from '#components/status-mark'
+import { TaskContextMenu, type TaskMenuActions } from '#components/task-menu'
 import { UserAvatar } from '#components/user-avatar'
 import type { Project } from '#lib/projects'
 import {
@@ -73,6 +75,7 @@ export function TaskBoard({
   onCreate,
   onOpen,
   onMove,
+  menu,
 }: {
   project: Project
   /** The visible cards (filters applied), in their order. */
@@ -85,6 +88,8 @@ export function TaskBoard({
   onCreate: (status: TaskStatus, title: string) => void
   onOpen: (task: TaskSummary) => void
   onMove: (move: TaskMove) => void
+  /** Each card's right-click menu. */
+  menu: TaskMenuActions
 }) {
   // While dragging, the columns as the pointer reshapes them; else those of the tasks.
   const [dragging, setDragging] = useState<{ id: string; columns: Columns } | null>(null)
@@ -211,6 +216,7 @@ export function TaskBoard({
                       selected={task.id === selectedId}
                       draggable={canEdit && !isPendingTask(task)}
                       onOpen={() => onOpen(task)}
+                      menu={menu}
                     />
                   ) : null
                 })}
@@ -235,41 +241,6 @@ export function TaskBoard({
         {draggedTask ? <CardBody task={draggedTask} project={project} lifted /> : null}
       </DragOverlay>
     </DndContext>
-  )
-}
-
-/** Each column's mark (Tâches mockup): dotted, a quarter, three quarters, done. */
-export function StatusMark({ status, className }: { status: TaskStatus; className?: string }) {
-  const ring = { cx: 12, cy: 12, r: 9, fill: 'none', strokeWidth: 2.5 }
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden className={cn('size-3.5 flex-none', className)}>
-      {status === 'todo' ? (
-        <circle {...ring} className="stroke-subtle" strokeDasharray="3.5 3" />
-      ) : status === 'done' ? (
-        <>
-          <circle cx="12" cy="12" r="10.5" className="fill-success" />
-          <path
-            d="m7.5 12.2 3 3 6-6"
-            fill="none"
-            className="stroke-background"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </>
-      ) : (
-        <>
-          <circle {...ring} className="stroke-foreground/12" />
-          <path
-            d={status === 'in_progress' ? 'M12 3a9 9 0 0 1 9 9' : 'M12 3a9 9 0 1 1-9 9'}
-            fill="none"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            className={status === 'in_progress' ? 'stroke-info' : 'stroke-warning'}
-          />
-        </>
-      )}
-    </svg>
   )
 }
 
@@ -347,12 +318,14 @@ function SortableCard({
   selected,
   draggable,
   onOpen,
+  menu,
 }: {
   task: TaskSummary
   project: Project
   selected: boolean
   draggable: boolean
   onOpen: () => void
+  menu: TaskMenuActions
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -360,27 +333,29 @@ function SortableCard({
   })
   const pending = isPendingTask(task)
   return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      {...attributes}
-      {...listeners}
-      // Space opens the card (the keyboard sensor picks it up with M).
-      onClick={() => !pending && onOpen()}
-      aria-current={selected ? 'true' : undefined}
-      aria-disabled={pending || undefined}
-      aria-roledescription={draggable ? 'tâche déplaçable' : undefined}
-      aria-label={`${task.key ? `${task.key}, ` : ''}${task.title}`}
-      data-task={task.key}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn(
-        'group/card relative block w-full flex-none rounded-xl text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        isDragging && 'opacity-30',
-        pending && 'cursor-default opacity-70',
-      )}
-    >
-      <CardBody task={task} project={project} selected={selected} />
-    </button>
+    <TaskContextMenu task={task} project={project} actions={menu}>
+      <button
+        ref={setNodeRef}
+        type="button"
+        {...attributes}
+        {...listeners}
+        // Space opens the card (the keyboard sensor picks it up with M).
+        onClick={() => !pending && onOpen()}
+        aria-current={selected ? 'true' : undefined}
+        aria-disabled={pending || undefined}
+        aria-roledescription={draggable ? 'tâche déplaçable' : undefined}
+        aria-label={`${task.key ? `${task.key}, ` : ''}${task.title}`}
+        data-task={task.key}
+        style={{ transform: CSS.Translate.toString(transform), transition }}
+        className={cn(
+          'group/card relative block w-full flex-none rounded-xl text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+          isDragging && 'opacity-30',
+          pending && 'cursor-default opacity-70',
+        )}
+      >
+        <CardBody task={task} project={project} selected={selected} />
+      </button>
+    </TaskContextMenu>
   )
 }
 
@@ -406,7 +381,8 @@ function CardBody({
   return (
     <span
       className={cn(
-        'flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 transition-colors group-hover/card:border-input',
+        // Its menu open (right click): outlined, as a hovered card.
+        'flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 transition-colors group-hover/card:border-input group-data-popup-open/card:border-input',
         selected && 'border-foreground/20 bg-secondary',
         lifted && 'rotate-[1.5deg] border-input shadow-xl',
       )}
