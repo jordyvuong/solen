@@ -1,10 +1,12 @@
+import { createDb, purgeTrashedProjects } from '@repo/db'
 import { QUEUES, redisConnection } from '@repo/queue'
-import { Worker } from 'bullmq'
+import { Queue, Worker } from 'bullmq'
 import { createEmailProcessor } from './email/transport'
 import { loadEnv } from './env'
 
 const env = loadEnv()
 const connection = redisConnection(env.REDIS_URL)
+const { db, client: sql } = createDb(env.DATABASE_URL)
 
 const workers = [
   // Maintenance jobs.
@@ -12,6 +14,7 @@ const workers = [
     QUEUES.system,
     async (job) => {
       if (job.name === 'ping') return { pong: Date.now() }
+      if (job.name === 'purge-trash') return { purged: await purgeTrashedProjects(db) }
       throw new Error(`Unknown job: ${job.name}`)
     },
     { connection },
@@ -32,8 +35,19 @@ for (const worker of workers) {
   )
 }
 
+// After the listeners above, so no 'ready' event is missed.
+// Every night at 3:00: projects left in the trash past their retention period.
+// Idempotent: restarting the worker updates the schedule instead of adding one.
+const system = new Queue(QUEUES.system, { connection })
+await system.upsertJobScheduler(
+  'purge-trash',
+  { pattern: '0 3 * * *' },
+  { name: 'purge-trash', opts: { removeOnComplete: 30, removeOnFail: 100 } },
+)
+
 async function shutdown() {
-  await Promise.all(workers.map((w) => w.close()))
+  await Promise.all([...workers.map((w) => w.close()), system.close()])
+  await sql.end()
   process.exit(0)
 }
 process.on('SIGINT', shutdown)

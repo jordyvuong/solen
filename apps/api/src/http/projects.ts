@@ -8,7 +8,7 @@ import {
   type ProjectRole,
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import { HttpError } from './errors'
 import { activeRole, type Session } from './session'
 
@@ -29,9 +29,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /**
  * Loads a project of the scope's organization with the caller's access to it.
  * Unknown, other organization's and invisible projects all answer 404, so an id
- * never reveals that a project exists.
+ * never reveals that a project exists. A project in the trash is unknown too,
+ * unless `trashed` asks for one (to restore it).
  */
-export async function loadProject(db: Database, scope: Scope, projectId: string) {
+export async function loadProject(
+  db: Database,
+  scope: Scope,
+  projectId: string,
+  { trashed = false }: { trashed?: boolean } = {},
+) {
   if (!UUID.test(projectId)) throw new HttpError(404, 'not_found')
   const [row] = await db
     .select({ project: schema.project, projectRole: schema.projectMember.role })
@@ -47,6 +53,7 @@ export async function loadProject(db: Database, scope: Scope, projectId: string)
       and(
         eq(schema.project.id, projectId),
         eq(schema.project.organizationId, scope.organizationId),
+        trashed ? isNotNull(schema.project.deletedAt) : isNull(schema.project.deletedAt),
       ),
     )
     .limit(1)

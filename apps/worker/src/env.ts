@@ -7,6 +7,7 @@ try {
 }
 
 const envSchema = z.object({
+  DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
   /** SMTP relay, e.g. smtp://user:pass@smtp.example.com:587 (Mailpit in dev). */
   SMTP_URL: z.url(),

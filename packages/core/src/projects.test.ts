@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   canEditProject,
   canUndoCreation,
+  isPurgeDue,
+  trashPurgeDate,
   isProjectCode,
   suggestProjectCode,
   canViewProject,
@@ -105,5 +107,14 @@ describe('undoing a creation', () => {
     expect(canUndoCreation(project, 'u1', new Date('2027-01-06T10:11:00Z'))).toBe(false)
     expect(canUndoCreation(project, 'u2', new Date('2027-01-06T10:01:00Z'))).toBe(false)
     expect(canUndoCreation({ createdBy: null, createdAt }, 'u1', createdAt)).toBe(false)
+  })
+})
+
+describe('trash', () => {
+  it('keeps a project thirty days before deleting it for good', () => {
+    const deletedAt = new Date('2027-01-06T10:00:00Z')
+    expect(trashPurgeDate(deletedAt).toISOString()).toBe('2027-02-05T10:00:00.000Z')
+    expect(isPurgeDue(deletedAt, new Date('2027-02-05T09:59:00Z'))).toBe(false)
+    expect(isPurgeDue(deletedAt, new Date('2027-02-05T10:00:00Z'))).toBe(true)
   })
 })

@@ -63,6 +63,9 @@ export const project = pgTable(
       .notNull()
       .default(sql`'{}'`),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /** Put in the trash: hidden everywhere, restorable, deleted for good after TRASH_RETENTION_DAYS. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
     ...timestamps,
   },
   (table) => [

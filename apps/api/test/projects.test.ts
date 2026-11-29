@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { schema } from '@repo/db'
+import { purgeTrashedProjects, schema } from '@repo/db'
 import { eq } from 'drizzle-orm'
 import request, { type Agent } from 'supertest'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
@@ -188,6 +188,70 @@ describe('undoing a creation', () => {
       .set({ createdAt: new Date(Date.now() - 11 * 60 * 1000) })
       .where(eq(schema.project.id, project.id))
     await lea.delete(`/api/projects/${project.id}`).expect(409, { error: 'undo_expired' })
+  })
+})
+
+describe('the trash', () => {
+  it('hides a project at once, for its manager or an admin only', async () => {
+    const project = await createProject()
+    await tom.post(`/api/projects/${project.id}/trash`).expect(403)
+    await eve.post(`/api/projects/${project.id}/trash`).expect(403)
+    await lea.post(`/api/projects/${project.id}/trash`).expect(204)
+
+    // Gone everywhere: list, page, changes.
+    expect((await admin.get('/api/projects')).body.projects).toEqual([])
+    await lea.get(`/api/projects/${project.id}`).expect(404)
+    await lea.patch(`/api/projects/${project.id}`).send({ name: 'Encore' }).expect(404)
+    await lea.post(`/api/projects/${project.id}/trash`).expect(404)
+    expect(await actions()).toContain('project.trashed')
+    expect(t.published.map((p) => p.message)).toContainEqual({
+      type: 'project.changed',
+      projectId: project.id,
+    })
+  })
+
+  it('lists what each one may restore, and restores it', async () => {
+    const project = await createProject()
+    await lea.post(`/api/projects/${project.id}/trash`).expect(204)
+
+    const listed = (await lea.get('/api/projects/trash')).body.projects
+    expect(listed).toMatchObject([
+      { id: project.id, name: 'Refonte du site web', code: 'RSW', deletedByName: LEA.name },
+    ])
+    expect(new Date(listed[0].purgeAt).getTime() - new Date(listed[0].deletedAt).getTime()).toBe(
+      30 * 86_400_000,
+    )
+    expect((await admin.get('/api/projects/trash')).body.projects).toHaveLength(1)
+    // Thomas only contributes: nothing to restore.
+    expect((await tom.get('/api/projects/trash')).body.projects).toEqual([])
+    await tom.post(`/api/projects/${project.id}/restore`).expect(403)
+
+    await lea.post(`/api/projects/${project.id}/restore`).expect(204)
+    await lea.get(`/api/projects/${project.id}`).expect(200)
+    expect((await lea.get('/api/projects/trash')).body.projects).toEqual([])
+    // Only a project in the trash can be restored.
+    await lea.post(`/api/projects/${project.id}/restore`).expect(404)
+    expect(await actions()).toContain('project.restored')
+  })
+
+  it('deletes for good after thirty days, with a trace', async () => {
+    const kept = await createProject()
+    const old = await createProject()
+    await lea.post(`/api/projects/${kept.id}/trash`).expect(204)
+    await lea.post(`/api/projects/${old.id}/trash`).expect(204)
+    await t.db
+      .update(schema.project)
+      .set({ deletedAt: new Date(Date.now() - 31 * 86_400_000) })
+      .where(eq(schema.project.id, old.id))
+
+    expect(await purgeTrashedProjects(t.db)).toBe(1)
+    const left = await t.db.select({ id: schema.project.id }).from(schema.project)
+    expect(left.map((row) => row.id)).toEqual([kept.id])
+    const purged = (await t.auditLog()).filter((entry) => entry.action === 'project.purged')
+    expect(purged).toMatchObject([
+      { actor_email: null, metadata: { name: 'Refonte du site web', code: 'RSW2' } },
+    ])
+    expect(await purgeTrashedProjects(t.db)).toBe(0)
   })
 })
 

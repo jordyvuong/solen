@@ -24,7 +24,7 @@ Le différenciateur est l'UX : une fonctionnalité qui viole un principe UX de `
 ```
 apps/web       interface React
 apps/api       API Express + WebSocket
-apps/worker    tâches BullMQ (notifications, synchronisations, sauvegardes)
+apps/worker    tâches BullMQ (notifications, synchronisations, sauvegardes, purge de la corbeille)
 packages/core  règles métier pures, sans I/O (portes de phase, seuils d'achat, droits)
 packages/db    schéma Drizzle et migrations
 packages/storage  abstraction du stockage de fichiers
@@ -85,7 +85,7 @@ Décisions : `docs/adr/0003-projets-phases-et-equipes.md`. Tables `project`, `pr
 - Toute route métier charge le projet par `loadProject` / `loadEditableProject` (`apps/api/src/http/projects.ts`) : filtre sur l'organisation active, 404 pour un projet invisible ou d'une autre organisation.
 - Une action sensible écrit son entrée d'audit dans la même transaction (`audited()` dans la route, `audit(entry, tx)`) ; ensuite `notify()` publie `project.changed` par WebSocket.
 - Un projet a toujours au moins un chef de projet ; le responsable d'une phase est membre du projet.
-- Un projet a un code court unique dans l'organisation (préfixe des tâches), une icône, une couverture et son modèle d'origine. Son auteur peut annuler sa création pendant dix minutes (`DELETE /api/projects/:id`).
+- Un projet a un code court unique dans l'organisation (préfixe des tâches), une icône, une couverture et son modèle d'origine. Son auteur peut annuler sa création pendant dix minutes (`DELETE /api/projects/:id`). Supprimer un projet le met à la corbeille (restaurable 30 jours, page `/projets/corbeille`), puis le worker le supprime définitivement chaque nuit ; un projet à la corbeille répond 404 partout (`loadProject`).
 - Côté web : `lib/projects.ts` (requêtes sous la clé `['projects']`, libellés, dates), `lib/realtime.ts` (WebSocket : `project.changed` invalide `['projects']`). « Nouveau projet » ouvre une fenêtre de départ (`components/new-project-dialog.tsx`, ouverte par `useNewProject()` de `lib/new-project.ts`) : modèle, copie d'un projet ou page vierge. Création en trois écrans : `routes/_app/projets/nouveau.tsx` (`staticData.focus` : plein écran sans menu, fermé par Échap) ; le toast « Projet créé » propose d'annuler (Ctrl Z, `components/undo-creation.tsx`) ; page projet : `routes/_app/projets/$projectId.tsx` (son loader renvoie `{ crumb }` pour le fil d'Ariane). Le chef de projet et l'administrateur modifient le projet et ses phases dans des panneaux latéraux (`project-details-sheet.tsx`, `phases-sheet.tsx`), ouverts par `?modifier=projet|phases` depuis le menu « Plus d'actions », Ctrl K ou le clic droit sur le projet dans le menu latéral ; chaque changement passe par `useProjectChange` (`lib/project-change.ts`, optimiste, annulé avec la raison si l'API refuse). Glisser-déposer : dnd-kit, au clavier aussi.
 
 ## Branches et versions

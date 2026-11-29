@@ -23,6 +23,7 @@ import { Route as InvitationIdRouteImport } from './routes/invitation.$id'
 import { Route as AppCompteIndexRouteImport } from './routes/_app/compte/index'
 import { Route as AppCompteSecuriteRouteImport } from './routes/_app/compte/securite'
 import { Route as AppProjetsProjectIdRouteImport } from './routes/_app/projets/$projectId'
+import { Route as AppProjetsCorbeilleRouteImport } from './routes/_app/projets/corbeille'
 import { Route as AppProjetsNouveauRouteImport } from './routes/_app/projets/nouveau'
 
 const AppRoute = AppRouteImport.update({
@@ -93,6 +94,11 @@ const AppProjetsProjectIdRoute = AppProjetsProjectIdRouteImport.update({
   path: '/projets/$projectId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjetsCorbeilleRoute = AppProjetsCorbeilleRouteImport.update({
+  id: '/projets/corbeille',
+  path: '/projets/corbeille',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProjetsNouveauRoute = AppProjetsNouveauRouteImport.update({
   id: '/projets/nouveau',
   path: '/projets/nouveau',
@@ -111,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/invitation/$id': typeof InvitationIdRoute
   '/compte/securite': typeof AppCompteSecuriteRoute
   '/projets/$projectId': typeof AppProjetsProjectIdRoute
+  '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte/': typeof AppCompteIndexRoute
 }
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/invitation/$id': typeof InvitationIdRoute
   '/compte/securite': typeof AppCompteSecuriteRoute
   '/projets/$projectId': typeof AppProjetsProjectIdRoute
+  '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte': typeof AppCompteIndexRoute
 }
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/compte/securite': typeof AppCompteSecuriteRoute
   '/_app/projets/$projectId': typeof AppProjetsProjectIdRoute
+  '/_app/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/_app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/_app/compte/': typeof AppCompteIndexRoute
 }
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/invitation/$id'
     | '/compte/securite'
     | '/projets/$projectId'
+    | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte/'
   fileRoutesByTo: FileRoutesByTo
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/invitation/$id'
     | '/compte/securite'
     | '/projets/$projectId'
+    | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte'
   id:
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/compte/securite'
     | '/_app/projets/$projectId'
+    | '/_app/projets/corbeille'
     | '/_app/projets/nouveau'
     | '/_app/compte/'
   fileRoutesById: FileRoutesById
@@ -301,6 +313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjetsProjectIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projets/corbeille': {
+      id: '/_app/projets/corbeille'
+      path: '/projets/corbeille'
+      fullPath: '/projets/corbeille'
+      preLoaderRoute: typeof AppProjetsCorbeilleRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projets/nouveau': {
       id: '/_app/projets/nouveau'
       path: '/projets/nouveau'
@@ -330,6 +349,7 @@ interface AppRouteChildren {
   AppParametresRoute: typeof AppParametresRoute
   AppIndexRoute: typeof AppIndexRoute
   AppProjetsProjectIdRoute: typeof AppProjetsProjectIdRoute
+  AppProjetsCorbeilleRoute: typeof AppProjetsCorbeilleRoute
   AppProjetsNouveauRoute: typeof AppProjetsNouveauRoute
 }
 
@@ -338,6 +358,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppParametresRoute: AppParametresRoute,
   AppIndexRoute: AppIndexRoute,
   AppProjetsProjectIdRoute: AppProjetsProjectIdRoute,
+  AppProjetsCorbeilleRoute: AppProjetsCorbeilleRoute,
   AppProjetsNouveauRoute: AppProjetsNouveauRoute,
 }
 

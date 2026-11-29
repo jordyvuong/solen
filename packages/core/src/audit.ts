@@ -24,6 +24,9 @@ export const AUDIT_ACTIONS = [
   'project.member_role_changed',
   'phase.deleted',
   'project.creation_undone',
+  'project.trashed',
+  'project.restored',
+  'project.purged',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

@@ -1,5 +1,6 @@
 import {
   canCreateProject,
+  canEditProject,
   canUndoCreation,
   canSeeAllProjects,
   hasProjectManager,
@@ -17,9 +18,10 @@ import {
   type ProjectAccess,
   type ProjectRole,
   suggestProjectCode,
+  trashPurgeDate,
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
-import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import type { AuditEntry, AuditLogger } from '../audit'
@@ -259,9 +261,56 @@ export function projectsRouter({
         ? query.leftJoin(schema.projectMember, mine)
         : query.innerJoin(schema.projectMember, mine)
     )
-      .where(eq(schema.project.organizationId, s.organizationId))
+      .where(
+        and(eq(schema.project.organizationId, s.organizationId), isNull(schema.project.deletedAt)),
+      )
       .orderBy(desc(schema.project.updatedAt))
     res.json({ projects: rows })
+  })
+
+  // Trash: what was deleted, restorable until it is purged (TRASH_RETENTION_DAYS).
+
+  /** The projects in the trash the caller may restore: all for an admin, else those they manage. */
+  router.get('/trash', async (_req, res) => {
+    const s = await scope(res)
+    const deleter = sql<
+      string | null
+    >`(select ${schema.user.name} from ${schema.user} where ${schema.user.id} = ${schema.project.deletedBy})`
+    const rows = await db
+      .select({
+        id: schema.project.id,
+        name: schema.project.name,
+        code: schema.project.code,
+        icon: schema.project.icon,
+        client: schema.project.client,
+        deletedAt: schema.project.deletedAt,
+        deletedByName: deleter,
+        myRole: schema.projectMember.role,
+      })
+      .from(schema.project)
+      .leftJoin(
+        schema.projectMember,
+        and(
+          eq(schema.projectMember.projectId, schema.project.id),
+          eq(schema.projectMember.userId, s.userId),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.project.organizationId, s.organizationId),
+          isNotNull(schema.project.deletedAt),
+        ),
+      )
+      .orderBy(desc(schema.project.deletedAt))
+    res.json({
+      projects: rows
+        .filter((row) => canEditProject({ orgRole: s.orgRole, projectRole: row.myRole ?? null }))
+        .map(({ myRole: _, deletedAt, ...row }) => ({
+          ...row,
+          deletedAt,
+          purgeAt: deletedAt ? trashPurgeDate(deletedAt) : null,
+        })),
+    })
   })
 
   router.post('/', async (req, res) => {
@@ -421,6 +470,54 @@ export function projectsRouter({
         result: undefined,
         entry: {
           action: 'project.creation_undone',
+          targetType: 'project',
+          targetId: project.id,
+          metadata: { name: project.name, code: project.code },
+        },
+      }
+    })
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  /** "Mettre à la corbeille": hidden everywhere at once, restorable for TRASH_RETENTION_DAYS. */
+  router.post('/:projectId/trash', async (req, res) => {
+    const s = await scope(res)
+    const { project, access } = await loadProject(db, s, req.params.projectId)
+    // A closed project can go to the trash too: closing is not a lock against deletion.
+    if (!canEditProject(access)) throw new HttpError(403, 'forbidden')
+    await audited(req, res, s, async (tx) => {
+      await tx
+        .update(schema.project)
+        .set({ deletedAt: new Date(), deletedBy: s.userId })
+        .where(eq(schema.project.id, project.id))
+      return {
+        result: undefined,
+        entry: {
+          action: 'project.trashed',
+          targetType: 'project',
+          targetId: project.id,
+          metadata: { name: project.name, code: project.code },
+        },
+      }
+    })
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  router.post('/:projectId/restore', async (req, res) => {
+    const s = await scope(res)
+    const { project, access } = await loadProject(db, s, req.params.projectId, { trashed: true })
+    if (!canEditProject(access)) throw new HttpError(403, 'forbidden')
+    await audited(req, res, s, async (tx) => {
+      await tx
+        .update(schema.project)
+        .set({ deletedAt: null, deletedBy: null })
+        .where(eq(schema.project.id, project.id))
+      return {
+        result: undefined,
+        entry: {
+          action: 'project.restored',
           targetType: 'project',
           targetId: project.id,
           metadata: { name: project.name, code: project.code },

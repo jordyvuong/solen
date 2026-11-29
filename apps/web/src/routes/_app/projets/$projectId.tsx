@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@repo/ui/components/dropdown-menu'
 import {
@@ -29,6 +30,7 @@ import { PhasesSheet } from '#components/phases-sheet'
 import { ProjectDetailsSheet } from '#components/project-details-sheet'
 import { ProjectIcon } from '#components/project-icon'
 import { ProjectTeam } from '#components/project-team'
+import { useTrashProject } from '#components/trash-project'
 import { api, ApiError } from '#lib/api'
 import { useProjectChange } from '#lib/project-change'
 import { TEMPLATES } from '#lib/project-templates'
@@ -75,6 +77,7 @@ function ProjectPage() {
   const { modifier } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const { data: project, error } = useQuery(projectQuery(projectId))
+  const trash = useTrashProject()
   if (error instanceof ApiError && error.status === 404) return <ProjectNotFound />
   if (!project) return null
 
@@ -141,6 +144,10 @@ function ProjectPage() {
                       Modifier les phases
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => trash.ask(project)}>
+                    Mettre à la corbeille
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
@@ -186,6 +193,7 @@ function ProjectPage() {
           </aside>
         </div>
       </div>
+      {trash.dialog}
       {canEdit ? (
         <>
           <ProjectDetailsSheet

@@ -335,6 +335,33 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(projectUrl)
 
+  // To the trash: gone at once, back with Ctrl Z…
+  const menu = page.getByRole('navigation', { name: 'Navigation principale' })
+  const menuLink = menu.getByRole('link', { name: 'Refonte du site web' })
+  await page.getByRole('button', { name: 'Plus d’actions' }).click()
+  await page.getByRole('menuitem', { name: 'Mettre à la corbeille' }).click()
+  // Confirmed first.
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Mettre à la corbeille' }).click()
+  await expectHome(page, 'Claire')
+  await expect(menuLink).toBeHidden()
+  await expect(page.getByText('Projet mis à la corbeille')).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(page.getByText('« Refonte du site web » est de retour.')).toBeVisible()
+  await expect(menuLink).toBeVisible()
+
+  // …or from the trash page, until it is deleted for good.
+  await menuLink.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Mettre à la corbeille' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Mettre à la corbeille' }).click()
+  await expect(menuLink).toBeHidden()
+  await menu.getByRole('link', { name: 'Corbeille' }).click()
+  const trashed = page.getByRole('list', { name: 'Projets à la corbeille' })
+  await expect(trashed).toContainText('Refonte du site web')
+  await expect(trashed).toContainText(`par ${admin.name}`)
+  await trashed.getByRole('button', { name: 'Restaurer' }).click()
+  await expect(page.getByText('La corbeille est vide')).toBeVisible()
+  await expect(menuLink).toBeVisible()
+
   // A creation is undone from its toast, with Ctrl Z.
   await page.getByRole('button', { name: 'Nouveau projet' }).click()
   await choose(page, /Page vierge/)

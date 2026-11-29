@@ -14,7 +14,14 @@ import { useMatch, useNavigate } from '@tanstack/react-router'
 import { CalendarRange, LogOut, Pencil, Plus } from 'lucide-react'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
-import { GearIcon, HomeIcon, PersonIcon, ShieldIcon, SidebarIcon } from '#components/icons'
+import {
+  GearIcon,
+  HomeIcon,
+  PersonIcon,
+  ShieldIcon,
+  SidebarIcon,
+  TrashIcon,
+} from '#components/icons'
 import { projectsQuery } from '#lib/projects'
 import type { Me } from '#lib/session'
 
@@ -81,6 +88,13 @@ export function CommandPalette({
             >
               <ShieldIcon />
               Sécurité du compte
+            </CommandItem>
+            <CommandItem
+              keywords={['supprimés', 'restaurer', 'projets']}
+              onSelect={run(() => navigate({ to: '/projets/corbeille' }))}
+            >
+              <TrashIcon />
+              Corbeille
             </CommandItem>
             {me.role === 'admin' ? (
               <CommandItem

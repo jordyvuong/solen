@@ -190,6 +190,15 @@ export const PhoneIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const TrashIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path
+      fillRule="evenodd"
+      d="M9 2a1 1 0 0 0-1 1v1H4a1 1 0 0 0 0 2h16a1 1 0 1 0 0-2h-4V3a1 1 0 0 0-1-1zM5 8h14l-.9 12.1A2 2 0 0 1 16.1 22H7.9a2 2 0 0 1-2-1.9zm5 3a1 1 0 0 0-1 1v6a1 1 0 1 0 2 0v-6a1 1 0 0 0-1-1zm4 0a1 1 0 0 0-1 1v6a1 1 0 1 0 2 0v-6a1 1 0 0 0-1-1z"
+    />
+  </Icon>
+)
+
 // Colored illustrations of empty states (CreationFin mockup), 22 px.
 
 export const TasksDoneIcon = (props: IconProps) => (

@@ -25,10 +25,12 @@ import {
   PersonIcon,
   SidebarIcon,
   SlackIcon,
+  TrashIcon,
 } from '#components/icons'
 import { Logo } from '#components/logo'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
+import { useTrashProject } from '#components/trash-project'
 import { projectsQuery, type ProjectSummary } from '#lib/projects'
 import type { Me } from '#lib/session'
 import { SoonTag, type IconComponent } from './soon'
@@ -144,7 +146,17 @@ export function Sidebar({
 
       <div className="min-h-5 flex-1" />
 
-      {collapsed ? null : <Label className="pt-0">Mes comptes liés</Label>}
+      <Group collapsed={collapsed}>
+        <Item
+          collapsed={collapsed}
+          icon={TrashIcon}
+          label="Corbeille"
+          to="/projets/corbeille"
+          onNavigate={onNavigate}
+        />
+      </Group>
+
+      {collapsed ? null : <Label>Mes comptes liés</Label>}
       <Group collapsed={collapsed}>
         <Item collapsed={collapsed} icon={SlackIcon} label="Slack" />
         <Item collapsed={collapsed} icon={GitHubIcon} label="GitHub" />
@@ -222,6 +234,7 @@ function ProjectList({
   onCreate: () => void
 }) {
   const { data: projects } = useQuery(projectsQuery)
+  const trash = useTrashProject()
   if (!projects) return null
   if (projects.length === 0) {
     return (
@@ -243,8 +256,10 @@ function ProjectList({
           project={project}
           canEdit={project.myRole === 'project_manager' || me.role === 'admin'}
           onNavigate={onNavigate}
+          onTrash={trash.ask}
         />
       ))}
+      {trash.dialog}
     </div>
   )
 }
@@ -257,10 +272,12 @@ function ProjectItem({
   project,
   canEdit,
   onNavigate,
+  onTrash,
 }: {
   project: ProjectSummary
   canEdit: boolean
   onNavigate?: () => void
+  onTrash: (project: ProjectSummary) => void
 }) {
   const navigate = useNavigate()
   const params = { projectId: project.id }
@@ -326,6 +343,14 @@ function ProjectItem({
             Copier le lien
           </ContextMenuItem>
         </ContextMenuGroup>
+        {canEdit ? (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem variant="destructive" onClick={() => onTrash(project)}>
+              Mettre à la corbeille
+            </ContextMenuItem>
+          </>
+        ) : null}
       </ContextMenuContent>
     </ContextMenu>
   )
@@ -346,7 +371,7 @@ function Item({
   collapsed: boolean
   icon: IconComponent
   label: string
-  to?: '/'
+  to?: '/' | '/projets/corbeille'
   onNavigate?: () => void
 }) {
   const layout = collapsed ? itemIcon : itemWide

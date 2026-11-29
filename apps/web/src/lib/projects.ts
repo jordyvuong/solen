@@ -236,3 +236,20 @@ export function clientSuggestions(projects: { client: string | null }[]) {
   const names = projects.map((project) => project.client?.trim()).filter((c): c is string => !!c)
   return [...new Set([...names, 'Interne'])].sort((a, b) => a.localeCompare(b, 'fr'))
 }
+
+/** A project in the trash (GET /api/projects/trash), restorable until `purgeAt`. */
+export interface TrashedProject {
+  id: string
+  name: string
+  code: string
+  icon: ProjectIcon
+  client: string | null
+  deletedAt: string
+  deletedByName: string | null
+  purgeAt: string
+}
+
+export const trashQuery = queryOptions({
+  queryKey: [...PROJECTS_KEY, 'trash'],
+  queryFn: async () => (await api<{ projects: TrashedProject[] }>('/projects/trash')).projects,
+})

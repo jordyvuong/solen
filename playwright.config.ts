@@ -39,6 +39,7 @@ export default defineConfig({
       command: 'pnpm --filter @repo/worker start',
       wait: { stdout: /Worker ready \(queue: email\)/ },
       env: {
+        DATABASE_URL: E2E_DATABASE_URL,
         REDIS_URL: E2E_REDIS_URL,
         SMTP_URL,
         MAIL_FROM: 'Ariane <ne-pas-repondre@ariane.local>',

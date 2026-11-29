@@ -163,6 +163,21 @@
   }
 }
 
+/* Filet du toast « Annuler » (components/undo-toast.tsx) : le temps restant, figé au survol comme le minuteur de Sonner. */
+@keyframes undo-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+.undo-countdown {
+  animation-name: undo-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+[data-sonner-toaster]:hover .undo-countdown {
+  animation-play-state: paused;
+}
+
 /* Accessibilité (DESIGN.md) : sans déplacement ni changement d'échelle, seul le fondu reste. */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -170,3 +170,20 @@ export function canUndoCreation(
     project.createdBy === userId && now.getTime() - project.createdAt.getTime() <= UNDO_CREATION_MS
   )
 }
+
+/**
+ * A project put in the trash can be restored for this many days, then it is
+ * deleted for good (cahier des charges: "une suppression passe par une corbeille").
+ */
+export const TRASH_RETENTION_DAYS = 30
+
+const DAY_MS = 86_400_000
+
+/** When a project put in the trash at `deletedAt` is deleted for good. */
+export function trashPurgeDate(deletedAt: Date): Date {
+  return new Date(deletedAt.getTime() + TRASH_RETENTION_DAYS * DAY_MS)
+}
+
+export function isPurgeDue(deletedAt: Date, now: Date = new Date()): boolean {
+  return trashPurgeDate(deletedAt).getTime() <= now.getTime()
+}
