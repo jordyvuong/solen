@@ -9,3 +9,4 @@ export const authTables = { user, session, account, organization, member, invita
 export * from './gates'
 export * from './settings'
 export * from './avatars'
+export * from './tasks'

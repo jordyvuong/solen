@@ -1,6 +1,7 @@
 import type { CriterionStatus, Decision, GateKind, GateStatus } from '@repo/core'
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   index,
   integer,
   pgTable,
@@ -50,6 +51,8 @@ export const phaseCriterion = pgTable(
     evidenceUrl: text('evidence_url'),
     /** Why an approver waived it. */
     waivedReason: text('waived_reason'),
+    /** Checked because its linked tasks are all done: unchecked again if one reopens. */
+    checkedByTasks: boolean('checked_by_tasks').notNull().default(false),
     /** Who checked or waived it, and when. */
     resolvedBy: text('resolved_by').references(() => user.id, { onDelete: 'set null' }),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
@@ -126,24 +129,4 @@ export const validation = pgTable(
       table.approverId,
     ),
   ],
-)
-
-/**
- * A reservation to lift, born of an "approve with reservations": attached to the
- * next phase (to the project after the last one). Becomes a task once tasks exist.
- */
-export const reservation = pgTable(
-  'reservation',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    ...owners,
-    phaseId: uuid('phase_id').references(() => projectPhase.id, { onDelete: 'cascade' }),
-    label: text('label').notNull(),
-    gateId: uuid('gate_id').references(() => gate.id, { onDelete: 'set null' }),
-    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
-    liftedAt: timestamp('lifted_at', { withTimezone: true }),
-    liftedBy: text('lifted_by').references(() => user.id, { onDelete: 'set null' }),
-    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [index('reservation_project_id_idx').on(table.projectId)],
 )

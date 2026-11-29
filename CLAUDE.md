@@ -98,6 +98,14 @@ Décisions : `docs/adr/0004-portes-et-validations.md`. Règles pures : `packages
 - Côté web : `lib/gates.ts` (porte en attente, phase en cours, qui décide), `lib/gate-actions.ts` (actions optimistes) ; carte « Pour sortir de… » et cycle de vie sur la page projet (`components/project-progress.tsx`) ; écran Validation : `routes/_app/projets/$projectId_.validations.$gateId.tsx` (V valide, R refuse) ; critères et valideurs dans le panneau des phases (`phase-gate-editor.tsx`) et à la création ; réglage : `routes/_app/parametres_.validations.tsx`.
 - Chaque décision et son effet (phase suivante ouverte, réserves, statut du projet) s'écrivent avec leurs entrées d'audit dans la même transaction (`createAudited`, `apps/api/src/http/audited.ts`) ; les e-mails partent ensuite, sans bloquer.
 
+## Tâches
+
+Décisions : `docs/adr/0005-taches.md`. Règles : `packages/core/src/tasks.ts` ; schéma : `packages/db/src/schema/tasks.ts` ; routes : `apps/api/src/routes/tasks.ts`.
+
+- Numéros par projet (RSW-12) donnés par `insertTasks` (`apps/api/src/http/tasks.ts`), jamais réutilisés. Toute l'équipe hors invités modifie les tâches.
+- Les réserves d'une validation sont des tâches « Réserve » de la phase suivante. Une tâche liée à un critère le coche quand toutes ses tâches sont terminées (`syncCriterion`, à appeler après tout changement de statut, de critère ou de suppression).
+- L'activité d'une tâche (`task_event`) n'est pas le journal d'audit ; seule la suppression y est inscrite.
+
 ## Branches et versions
 
 Voir `CONTRIBUTING.md`. En bref : on ne commite jamais sur `main` ; une branche courte par changement (`feat/…`, `fix/…`, `chore/…`), PR, CI verte, squash merge. Titres de PR et commits au format Conventional Commits, en anglais : le titre de PR devient le commit sur `main`. Une seule version SemVer pour le dépôt. Publication automatisée par release-please à partir de la v0.1 (fichiers prêts dans `docs/release/`) : ne jamais éditer `CHANGELOG.md` ni la version à la main.

@@ -63,6 +63,8 @@ export const project = pgTable(
       .notNull()
       .default(sql`'{}'`),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /** Last task number given (RSW-12): numbers are never reused. */
+    taskCounter: integer('task_counter').notNull().default(0),
     /** When the project manager closed it (archived, read-only). */
     closedAt: timestamp('closed_at', { withTimezone: true }),
     /** Put in the trash: hidden everywhere, restorable, deleted for good after TRASH_RETENTION_DAYS. */

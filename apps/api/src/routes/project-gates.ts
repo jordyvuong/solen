@@ -15,6 +15,7 @@ import {
   MAX_CRITERIA,
   MAX_RESERVATIONS,
   requestableGate,
+  RESERVATION_LABEL,
   RESERVATION_MAX,
   type Decision,
   type GateKind,
@@ -23,7 +24,7 @@ import {
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
 import type { EmailJob } from '@repo/queue'
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
 import type { Audited, Entry, Tx } from '../http/audited'
@@ -31,6 +32,7 @@ import { HttpError, parseBody } from '../http/errors'
 import { loadEditableProject, loadProject, type Scope } from '../http/projects'
 import { sessionOf } from '../http/session'
 import { validationSettings } from '../http/settings'
+import { insertTasks } from '../http/tasks'
 
 /** What the gate routes share with the projects router. */
 export interface GateContext {
@@ -91,18 +93,25 @@ export async function gateDetails(db: Database, projectId: string) {
       .select({ phaseId: schema.phaseApprover.phaseId, userId: schema.phaseApprover.userId })
       .from(schema.phaseApprover)
       .where(eq(schema.phaseApprover.projectId, projectId)),
+    // Reservations are tasks to lift (ADR 0005), shown as such by the gates.
     db
       .select({
-        id: schema.reservation.id,
-        phaseId: schema.reservation.phaseId,
-        label: schema.reservation.label,
-        gateId: schema.reservation.gateId,
-        createdAt: schema.reservation.createdAt,
-        liftedAt: schema.reservation.liftedAt,
+        id: schema.task.id,
+        phaseId: schema.task.phaseId,
+        label: schema.task.title,
+        gateId: schema.task.sourceGateId,
+        createdAt: schema.task.createdAt,
+        liftedAt: schema.task.completedAt,
       })
-      .from(schema.reservation)
-      .where(eq(schema.reservation.projectId, projectId))
-      .orderBy(asc(schema.reservation.createdAt)),
+      .from(schema.task)
+      .where(
+        and(
+          eq(schema.task.projectId, projectId),
+          isNotNull(schema.task.sourceGateId),
+          isNull(schema.task.deletedAt),
+        ),
+      )
+      .orderBy(asc(schema.task.createdAt)),
     db
       .select({
         id: schema.gate.id,
@@ -353,6 +362,7 @@ export function registerGateRoutes(
       .update(schema.phaseCriterion)
       .set({
         status: 'checked',
+        checkedByTasks: false,
         waivedReason: null,
         resolvedBy: s.userId,
         resolvedAt: new Date(),
@@ -374,7 +384,13 @@ export function registerGateRoutes(
     const criterion = await loadCriterion(phase.id, req.params.criterionId)
     const [updated] = await db
       .update(schema.phaseCriterion)
-      .set({ status: 'unchecked', waivedReason: null, resolvedBy: null, resolvedAt: null })
+      .set({
+        status: 'unchecked',
+        checkedByTasks: false,
+        waivedReason: null,
+        resolvedBy: null,
+        resolvedAt: null,
+      })
       .where(eq(schema.phaseCriterion.id, criterion.id))
       .returning()
     notify(s, project.id)
@@ -413,6 +429,7 @@ export function registerGateRoutes(
         .update(schema.phaseCriterion)
         .set({
           status: 'waived',
+          checkedByTasks: false,
           waivedReason: body.reason,
           resolvedBy: s.userId,
           resolvedAt: new Date(),
@@ -812,20 +829,20 @@ export function registerGateRoutes(
       }
     }
 
-    // "Valider avec réserves" leaves reservations to lift in the next phase.
+    // "Valider avec réserves" creates the tasks that lift them, in the next phase.
     const labels = decisions.flatMap((d) => d.reservations)
-    if (labels.length > 0) {
-      await tx.insert(schema.reservation).values(
-        labels.map((label) => ({
-          organizationId: s.organizationId,
-          projectId: project.id,
-          phaseId: reservationPhaseId,
-          label,
-          gateId: found.id,
-          createdBy: s.userId,
-        })),
-      )
-    }
+    await insertTasks(
+      tx,
+      project,
+      labels.map((label, index) => ({
+        phaseId: reservationPhaseId,
+        title: label,
+        labels: [RESERVATION_LABEL],
+        rank: index,
+        sourceGateId: found.id,
+        createdBy: s.userId,
+      })),
+    )
   }
 
   /**
@@ -903,17 +920,18 @@ export function registerGateRoutes(
     res.status(204).end()
   })
 
-  /** A reservation is lifted (later: when its task is done). */
+  /** A reservation is lifted: its task is done. */
   router.post('/:projectId/reservations/:reservationId/lift', async (req, res) => {
     const s = await scope(res)
     const { project } = await loadEditableProject(db, s, req.params.projectId)
     const [updated] = await db
-      .update(schema.reservation)
-      .set({ liftedAt: new Date(), liftedBy: s.userId })
+      .update(schema.task)
+      .set({ status: 'done', completedAt: new Date() })
       .where(
         and(
-          eq(schema.reservation.id, req.params.reservationId),
-          eq(schema.reservation.projectId, project.id),
+          eq(schema.task.id, req.params.reservationId),
+          eq(schema.task.projectId, project.id),
+          isNotNull(schema.task.sourceGateId),
         ),
       )
       .returning()

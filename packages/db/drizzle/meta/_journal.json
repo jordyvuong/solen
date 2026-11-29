@@ -71,6 +71,20 @@
       "when": 1795919055281,
       "tag": "0009_user_avatar",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795921168748,
+      "tag": "0010_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795921174384,
+      "tag": "0011_reservations_to_tasks",
+      "breakpoints": true
     }
   ]
 }
