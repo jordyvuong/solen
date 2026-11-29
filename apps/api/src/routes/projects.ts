@@ -32,7 +32,7 @@ import { z } from 'zod'
 import type { AuditLogger } from '../audit'
 import { createAudited } from '../http/audited'
 import { validationSettings } from '../http/settings'
-import { gateDetails, registerGateRoutes } from './project-gates'
+import { awaitingGates, gateDetails, registerGateRoutes } from './project-gates'
 import { HttpError, parseBody } from '../http/errors'
 import {
   loadEditableProject,
@@ -317,6 +317,12 @@ export function projectsRouter({
           purgeAt: deletedAt ? trashPurgeDate(deletedAt) : null,
         })),
     })
+  })
+
+  /** Requests awaiting the caller's decision, across projects ("Ce qui m'attend"). */
+  router.get('/awaiting', async (_req, res) => {
+    const s = await scope(res)
+    res.json({ gates: await awaitingGates(db, s) })
   })
 
   router.post('/', async (req, res) => {

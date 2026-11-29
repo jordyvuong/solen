@@ -366,6 +366,55 @@ describe('the end of a project', () => {
   })
 })
 
+describe('what awaits a decision', () => {
+  it('lists the requests each one decides, until they have decided', async () => {
+    const project = await startedProject()
+    const phase = project.phases[0]!
+    await lea
+      .put(`/api/projects/${project.id}/phases/${phase.id}/approvers`)
+      .send({ userIds: [ids.tom] })
+      .expect(200)
+    const criterion = await addCriterion(project.id, phase.id, 'Maquettes validées')
+    const gate = (await lea.post(`/api/projects/${project.id}/gates`).send({}).expect(201)).body
+
+    const awaiting = (await tom.get('/api/projects/awaiting').expect(200)).body.gates
+    expect(awaiting).toMatchObject([
+      {
+        id: gate.id,
+        kind: 'phase',
+        projectId: project.id,
+        projectName: 'Refonte du site web',
+        phaseName: 'Cadrage',
+        nextPhaseName: 'Production',
+        requesterName: LEA.name,
+        criteria: { total: 1, done: 0 },
+      },
+    ])
+    // Léa asked, Ève watches: neither decides this one.
+    expect((await lea.get('/api/projects/awaiting')).body.gates).toEqual([])
+    expect((await eve.get('/api/projects/awaiting')).body.gates).toEqual([])
+
+    await lea
+      .post(`/api/projects/${project.id}/phases/${phase.id}/criteria/${criterion.id}/check`)
+      .send({})
+      .expect(200)
+    await tom
+      .post(`/api/projects/${project.id}/gates/${gate.id}/decisions`)
+      .send({ decision: 'approve' })
+      .expect(200)
+    expect((await tom.get('/api/projects/awaiting')).body.gates).toEqual([])
+  })
+
+  it('shows a launch to the direction', async () => {
+    await askLaunchApproval()
+    const project = await createProject()
+    await lea.post(`/api/projects/${project.id}/gates`).send({}).expect(201)
+    expect((await eve.get('/api/projects/awaiting')).body.gates).toMatchObject([
+      { kind: 'launch', projectId: project.id, phaseName: null },
+    ])
+  })
+})
+
 describe('creating a project with its gates', () => {
   it('takes each phase’s criteria and approvers from the creation screen', async () => {
     const res = await lea

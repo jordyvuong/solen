@@ -122,6 +122,11 @@ function ProjectPage() {
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+            {project.objective ? (
+              <p className="mt-1 max-w-[72ch] text-sm leading-relaxed whitespace-pre-line text-foreground-2">
+                {project.objective}
+              </p>
+            ) : null}
           </div>
           <div className="col-span-2 flex gap-2 pt-4 sm:col-span-1">
             {/* Sharing with external guests comes with phase gates. */}

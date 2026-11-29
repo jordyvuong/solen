@@ -4,7 +4,6 @@ import { Badge } from '@repo/ui/components/badge'
 import { Button } from '@repo/ui/components/button'
 import { Field, FieldLabel } from '@repo/ui/components/field'
 import { Input } from '@repo/ui/components/input'
-import { Kbd } from '@repo/ui/components/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
@@ -659,7 +658,6 @@ function Decisions({
               aria-keyshortcuts="V"
             >
               {withReservations ? 'Valider avec réserves' : approveLabel(project, gate)}
-              <Kbd className="ml-1">V</Kbd>
             </Button>
             <Button
               size="lg"
@@ -669,7 +667,6 @@ function Decisions({
               aria-keyshortcuts="R"
             >
               Refuser
-              <Kbd className="ml-1">R</Kbd>
             </Button>
             {gate.kind !== 'launch' ? (
               <Button

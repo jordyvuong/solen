@@ -1,6 +1,7 @@
 import {
   canBeApprover,
   canDecide,
+  canViewProject,
   canStart,
   COMMENT_MAX,
   CRITERION_LABEL_MAX,
@@ -22,7 +23,7 @@ import {
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
 import type { EmailJob } from '@repo/queue'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
 import type { Audited, Entry, Tx } from '../http/audited'
@@ -928,4 +929,116 @@ function validationAction(decision: Decision) {
     : decision === 'reject'
       ? ('rejected' as const)
       : ('approved_with_reservations' as const)
+}
+
+/**
+ * Requests awaiting the caller's decision, across the organization's projects
+ * ("Ce qui m'attend", "À décider"): pending, decided by the caller under the
+ * same rules as POST …/decisions, and not yet decided by them. Oldest first.
+ */
+export async function awaitingGates(db: Database, s: Scope) {
+  const pending = await db
+    .select({
+      id: schema.gate.id,
+      kind: schema.gate.kind,
+      phaseId: schema.gate.phaseId,
+      message: schema.gate.message,
+      createdAt: schema.gate.createdAt,
+      requesterName: schema.user.name,
+      projectId: schema.project.id,
+      projectName: schema.project.name,
+      projectIcon: schema.project.icon,
+    })
+    .from(schema.gate)
+    .innerJoin(schema.project, eq(schema.project.id, schema.gate.projectId))
+    .leftJoin(schema.user, eq(schema.user.id, schema.gate.requestedBy))
+    .where(
+      and(
+        eq(schema.gate.organizationId, s.organizationId),
+        eq(schema.gate.status, 'pending'),
+        isNull(schema.project.deletedAt),
+      ),
+    )
+    .orderBy(asc(schema.gate.createdAt))
+  if (pending.length === 0) return []
+
+  const projectIds = [...new Set(pending.map((g) => g.projectId))]
+  const gateIds = pending.map((g) => g.id)
+  const [members, approvers, decided, phases, criteria] = await Promise.all([
+    db
+      .select({
+        projectId: schema.projectMember.projectId,
+        userId: schema.projectMember.userId,
+        role: schema.projectMember.role,
+      })
+      .from(schema.projectMember)
+      .where(inArray(schema.projectMember.projectId, projectIds)),
+    db
+      .select({ phaseId: schema.phaseApprover.phaseId, userId: schema.phaseApprover.userId })
+      .from(schema.phaseApprover)
+      .where(inArray(schema.phaseApprover.projectId, projectIds)),
+    db
+      .select({ gateId: schema.validation.subjectId })
+      .from(schema.validation)
+      .where(
+        and(
+          eq(schema.validation.subjectType, 'gate'),
+          eq(schema.validation.approverId, s.userId),
+          inArray(schema.validation.subjectId, gateIds),
+        ),
+      ),
+    db
+      .select({
+        id: schema.projectPhase.id,
+        projectId: schema.projectPhase.projectId,
+        position: schema.projectPhase.position,
+        name: schema.projectPhase.name,
+      })
+      .from(schema.projectPhase)
+      .where(inArray(schema.projectPhase.projectId, projectIds))
+      .orderBy(asc(schema.projectPhase.position)),
+    db
+      .select({ phaseId: schema.phaseCriterion.phaseId, status: schema.phaseCriterion.status })
+      .from(schema.phaseCriterion)
+      .where(inArray(schema.phaseCriterion.projectId, projectIds)),
+  ])
+
+  return pending
+    .filter((g) => {
+      if (decided.some((d) => d.gateId === g.id)) return false
+      const projectRole = members.find(
+        (m) => m.projectId === g.projectId && m.userId === s.userId,
+      )?.role
+      const role = isProjectRole(projectRole) ? projectRole : null
+      if (!canViewProject({ orgRole: s.orgRole, projectRole: role })) return false
+      const approverIds =
+        g.kind === 'phase'
+          ? approvers.filter((a) => a.phaseId === g.phaseId).map((a) => a.userId)
+          : g.kind === 'acceptance'
+            ? members
+                .filter((m) => m.projectId === g.projectId && m.role === 'approver')
+                .map((m) => m.userId)
+            : []
+      return canDecide({
+        kind: g.kind,
+        orgRole: s.orgRole,
+        projectRole: role,
+        userId: s.userId,
+        approverIds,
+      })
+    })
+    .map((g) => {
+      const projectPhases = phases.filter((p) => p.projectId === g.projectId)
+      const index = projectPhases.findIndex((p) => p.id === g.phaseId)
+      const phaseCriteria = criteria.filter((c) => c.phaseId === g.phaseId)
+      return {
+        ...g,
+        phaseName: projectPhases[index]?.name ?? null,
+        nextPhaseName: index >= 0 ? (projectPhases[index + 1]?.name ?? null) : null,
+        criteria: {
+          total: phaseCriteria.length,
+          done: phaseCriteria.filter((c) => c.status !== 'unchecked').length,
+        },
+      }
+    })
 }

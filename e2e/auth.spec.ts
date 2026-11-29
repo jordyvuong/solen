@@ -355,7 +355,15 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await exit.getByRole('button', { name: 'Demander la validation' }).click()
   await ask.getByLabel('Message').fill('Le traiteur a confirmé.')
   await ask.getByRole('button', { name: 'Envoyer la demande' }).click()
-  await exit.getByRole('link', { name: 'Examiner' }).click()
+  await expect(exit.getByRole('link', { name: 'Examiner' })).toBeVisible()
+
+  // "Ce qui m'attend" lists what awaits a decision.
+  await page.goto('/')
+  const awaiting = page.getByRole('list', { name: 'Décisions en attente' })
+  await expect(awaiting.getByRole('listitem')).toHaveText([
+    /Passer de Préparation à Retour d’expérience.*Refonte du site web.*1 critère sur 2/,
+  ])
+  await awaiting.getByRole('link', { name: 'Examiner' }).click()
   const discussion = page.getByRole('region', { name: 'Discussion' })
   await expect(discussion.getByRole('listitem')).toHaveText([
     /Le lieu est réservé, les prestataires suivent\./,

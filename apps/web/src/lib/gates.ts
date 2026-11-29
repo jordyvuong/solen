@@ -1,5 +1,15 @@
-import { canDecide, canEditProject, type Decision, type GateStatus, type OrgRole } from '@repo/core'
-import type { Gate, Phase, Project } from './projects'
+import {
+  canDecide,
+  canEditProject,
+  type Decision,
+  type GateKind,
+  type GateStatus,
+  type OrgRole,
+  type ProjectIcon,
+} from '@repo/core'
+import { queryOptions } from '@tanstack/react-query'
+import { api } from './api'
+import { PROJECTS_KEY, type Gate, type Phase, type Project } from './projects'
 
 // Gates on the client (ADR 0004): which one is open, who decides, how to name it.
 
@@ -88,4 +98,33 @@ export function personName(project: Project, userId: string | null, viewerId: st
   if (!userId) return '—'
   if (userId === viewerId) return 'Vous'
   return project.members.find((m) => m.userId === userId)?.name ?? 'Ancien membre'
+}
+
+/** A request awaiting the viewer's decision (GET /api/projects/awaiting). */
+export interface AwaitingGate {
+  id: string
+  kind: GateKind
+  phaseId: string | null
+  message: string | null
+  createdAt: string
+  requesterName: string | null
+  projectId: string
+  projectName: string
+  projectIcon: ProjectIcon
+  phaseName: string | null
+  nextPhaseName: string | null
+  criteria: { total: number; done: number }
+}
+
+/** Under the projects key: a project change (realtime.ts) refreshes it too. */
+export const awaitingQuery = queryOptions({
+  queryKey: [...PROJECTS_KEY, 'awaiting'],
+  queryFn: async () => (await api<{ gates: AwaitingGate[] }>('/projects/awaiting')).gates,
+})
+
+/** "Passer de Production à Recette", "Lancer le projet", "Recette du projet". */
+export function awaitingTitle(gate: AwaitingGate) {
+  if (gate.kind === 'launch') return 'Lancer le projet'
+  if (gate.kind === 'acceptance') return 'Valider la recette'
+  return `Passer de ${gate.phaseName ?? 'la phase'} à ${gate.nextPhaseName ?? 'la recette'}`
 }
