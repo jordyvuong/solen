@@ -321,11 +321,21 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expect(marcTeam).toContainText('Contributeur')
   await context.close()
 
-  // The last project manager stays: the change is undone and explained.
+  // Removing someone asks first; the last project manager cannot be removed.
   await team.getByRole('button', { name: `Modifier le rôle de ${admin.name}` }).click()
-  await page.getByRole('menuitem', { name: 'Retirer du projet' }).click()
-  await expect(team.getByRole('alert')).toContainText('au moins un chef de projet')
+  await page.getByRole('menuitem', { name: 'Retirer du projet…' }).click()
+  const confirm = page.getByRole('alertdialog')
+  await expect(confirm).toContainText('seul chef de projet')
+  await expect(confirm.getByRole('button', { name: 'Retirer du projet' })).toBeHidden()
+  await confirm.getByRole('button', { name: 'Compris' }).click()
   await expect(team).toContainText(admin.name)
+  // Anyone else: the dialog says what it changes, and Annuler keeps them.
+  await team.getByRole('button', { name: `Modifier le rôle de ${guest.name}` }).click()
+  await page.getByRole('menuitem', { name: 'Retirer du projet…' }).click()
+  await expect(confirm).toContainText(`${guest.name} quitte l’équipe`)
+  await confirm.getByRole('button', { name: 'Annuler' }).click()
+  await expect(confirm).toBeHidden()
+  await expect(team).toContainText(guest.name)
 
   // The details change from the page: on screen at once, kept after a reload.
   await page.getByRole('button', { name: 'Plus d’actions' }).click()

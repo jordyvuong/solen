@@ -1,4 +1,14 @@
 import { PROJECT_ROLES, type ProjectRole } from '@repo/core'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@repo/ui/components/alert-dialog'
 import { Button } from '@repo/ui/components/button'
 import {
   Dialog,
@@ -111,6 +121,7 @@ export function ProjectTeam({
 }) {
   const change = useTeamChange(project)
   const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<ProjectMember | null>(null)
 
   return (
     <section
@@ -147,12 +158,20 @@ export function ProjectTeam({
               <MemberMenu
                 member={member}
                 onRole={(role) => change.mutate({ kind: 'role', userId: member.userId, role })}
-                onRemove={() => change.mutate({ kind: 'remove', userId: member.userId })}
+                onRemove={() => setRemoving(member)}
               />
             ) : null}
           </li>
         ))}
       </ul>
+      {canEdit ? (
+        <RemoveMemberDialog
+          project={project}
+          member={removing}
+          onClose={() => setRemoving(null)}
+          onConfirm={(member) => change.mutate({ kind: 'remove', userId: member.userId })}
+        />
+      ) : null}
       {canEdit ? (
         <AddMemberDialog
           open={adding}
@@ -166,6 +185,93 @@ export function ProjectTeam({
         />
       ) : null}
     </section>
+  )
+}
+
+/**
+ * Confirms a removal from the team, with what it changes on the project: the
+ * phases they own lose their owner, those they approve lose an approver.
+ */
+function RemoveMemberDialog({
+  project,
+  member,
+  onClose,
+  onConfirm,
+}: {
+  project: Project
+  member: ProjectMember | null
+  onClose: () => void
+  onConfirm: (member: ProjectMember) => void
+}) {
+  // Kept while the dialog closes, so its text does not vanish mid-animation.
+  const [shown, setShown] = useState(member)
+  if (member && member !== shown) setShown(member)
+  const owned = shown ? project.phases.filter((phase) => phase.ownerId === shown.userId) : []
+  const approved = shown
+    ? project.phases.filter(
+        (phase) => phase.status !== 'done' && phase.approverIds.includes(shown.userId),
+      )
+    : []
+  // A project always keeps a manager (the API refuses): say so before, not after.
+  const lastManager =
+    shown?.role === 'project_manager' &&
+    project.members.filter((m) => m.role === 'project_manager').length === 1
+  const names = (phases: { name: string }[]) =>
+    phases.map((phase) => `«\u00a0${phase.name}\u00a0»`).join(', ')
+
+  return (
+    <AlertDialog open={member !== null} onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {lastManager
+              ? `${shown?.name} ne peut pas quitter le projet`
+              : `Retirer ${shown?.name} du projet ?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {lastManager
+              ? `${shown?.name} est le seul chef de projet. Donnez ce rôle à une autre personne de l’équipe d’abord : un projet garde toujours un chef de projet.`
+              : `${shown?.name} quitte l’équipe de «\u00a0${project.name}\u00a0». Vous pourrez l’ajouter de nouveau.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {!lastManager && (owned.length > 0 || approved.length > 0) ? (
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-[13px] text-muted-foreground">
+            {owned.length > 0 ? (
+              <li>
+                {owned.length === 1 ? 'La phase ' : 'Les phases '}
+                {names(owned)}
+                {owned.length === 1
+                  ? ' n’aura plus de responsable.'
+                  : ' n’auront plus de responsable.'}
+              </li>
+            ) : null}
+            {approved.length > 0 ? (
+              <li>
+                {approved.length === 1 ? 'La phase ' : 'Les phases '}
+                {names(approved)}
+                {approved.length === 1
+                  ? ' perd un de ses valideurs.'
+                  : ' perdent un de leurs valideurs.'}
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel>{lastManager ? 'Compris' : 'Annuler'}</AlertDialogCancel>
+          {lastManager ? null : (
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (member) onConfirm(member)
+                onClose()
+              }}
+            >
+              Retirer du projet
+            </AlertDialogAction>
+          )}
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
@@ -209,7 +315,7 @@ function MemberMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onRemove}>
-          Retirer du projet
+          Retirer du projet…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
