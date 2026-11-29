@@ -293,7 +293,7 @@ function Column({
     <section
       aria-label={label}
       data-status={status}
-      className="flex max-h-full min-w-[240px] flex-[1_1_0] flex-col rounded-2xl border bg-background/70"
+      className="flex max-h-full min-w-[220px] flex-[1_1_0] flex-col rounded-2xl border bg-background/70"
     >
       <div className="flex h-12 flex-none items-center gap-2 pr-2 pl-3.5 text-[13px] font-semibold">
         <StatusMark status={status} />
@@ -373,7 +373,7 @@ function SortableCard({
       data-task={task.key}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        'group/card block w-full flex-none rounded-xl text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'group/card relative block w-full flex-none rounded-xl text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         isDragging && 'opacity-30',
         pending && 'cursor-default opacity-70',
       )}

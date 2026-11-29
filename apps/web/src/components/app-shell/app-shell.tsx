@@ -115,11 +115,13 @@ export function AppShell({
     <TooltipProvider delay={300}>
       <NewProjectProvider>
         <div
-          className={`flex h-dvh bg-background lg:gap-1 lg:py-2.5 lg:pr-2.5 ${focus ? 'lg:pl-2.5' : ''}`}
+          // Relative and clipped: nothing inside (a screen-reader text, a hidden input) can
+          // land below the frame and make the whole window scroll.
+          className={`relative flex h-dvh overflow-hidden bg-background lg:gap-1 lg:py-2.5 lg:pr-2.5 ${focus ? 'lg:pl-2.5' : ''}`}
         >
           {focus ? null : (
             <div
-              className={`hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[264px]' : 'w-14'}`}
+              className={`relative hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[264px]' : 'w-14'}`}
             >
               <Sidebar
                 me={me}
@@ -205,7 +207,7 @@ export function AppShell({
             </header>
 
             <TopBarSlotContext value={topBarSlot}>
-              <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+              <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
             </TopBarSlotContext>
           </div>
         </div>

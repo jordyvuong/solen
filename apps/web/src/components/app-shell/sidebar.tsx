@@ -10,30 +10,38 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui/components/tooltip'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import type { ReactElement, ReactNode } from 'react'
+import { Fragment, type ReactElement, type ReactNode } from 'react'
 import {
   ApprovalIcon,
   BellIcon,
+  BudgetIcon,
   CalendarIcon,
+  FilesFolderIcon,
   GitHubIcon,
   HelpIcon,
   HomeIcon,
+  MinutesIcon,
+  OverviewIcon,
   PennylaneIcon,
   PersonIcon,
+  PhasesIcon,
   SidebarIcon,
   SlackIcon,
+  SpecIcon,
+  TasksDoneIcon,
   TrashIcon,
 } from '#components/icons'
 import { Logo } from '#components/logo'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
 import { useTrashProject } from '#components/trash-project'
-import { projectsQuery, type ProjectSummary } from '#lib/projects'
+import { projectQuery, projectsQuery, type ProjectSummary } from '#lib/projects'
+import { tasksQuery } from '#lib/tasks'
 import type { Me } from '#lib/session'
-import { SoonTag, type IconComponent } from './soon'
+import type { IconComponent } from './soon'
 import { UserMenu } from './user-menu'
 
 const memberCount = (count: number) => `${count} membre${count > 1 ? 's' : ''}`
@@ -235,6 +243,8 @@ function ProjectList({
 }) {
   const { data: projects } = useQuery(projectsQuery)
   const trash = useTrashProject()
+  // The project on screen (its page, its tasks…) opens its sub-menu.
+  const { projectId: openId } = useParams({ strict: false })
   if (!projects) return null
   if (projects.length === 0) {
     return (
@@ -251,13 +261,18 @@ function ProjectList({
   return (
     <div className="grid gap-px">
       {projects.map((project) => (
-        <ProjectItem
-          key={project.id}
-          project={project}
-          canEdit={project.myRole === 'project_manager' || me.role === 'admin'}
-          onNavigate={onNavigate}
-          onTrash={trash.ask}
-        />
+        <Fragment key={project.id}>
+          <ProjectItem
+            project={project}
+            open={project.id === openId}
+            canEdit={project.myRole === 'project_manager' || me.role === 'admin'}
+            onNavigate={onNavigate}
+            onTrash={trash.ask}
+          />
+          {project.id === openId ? (
+            <ProjectSubmenu projectId={project.id} onNavigate={onNavigate} />
+          ) : null}
+        </Fragment>
       ))}
       {trash.dialog}
     </div>
@@ -270,11 +285,14 @@ function ProjectList({
  */
 function ProjectItem({
   project,
+  open,
   canEdit,
   onNavigate,
   onTrash,
 }: {
   project: ProjectSummary
+  /** On screen: its sub-menu shows which part, the project itself is only emphasised. */
+  open: boolean
   canEdit: boolean
   onNavigate?: () => void
   onTrash: (project: ProjectSummary) => void
@@ -297,7 +315,8 @@ function ProjectItem({
             className={cn(
               itemBase,
               itemWide,
-              'text-foreground-2 select-none hover:bg-foreground/5 aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground data-popup-open:bg-foreground/5',
+              'text-foreground-2 select-none hover:bg-foreground/5 aria-[current=page]:font-medium aria-[current=page]:text-foreground data-popup-open:bg-foreground/5',
+              open ? 'font-medium text-foreground' : 'aria-[current=page]:bg-secondary',
             )}
           />
         }
@@ -356,7 +375,88 @@ function ProjectItem({
   )
 }
 
-const itemBase = 'flex items-center rounded-lg text-sm [&_svg]:size-[18px] [&_svg]:shrink-0'
+// Relative: the sr-only text inside stays with its entry, not at the bottom of the page.
+const subItem =
+  'relative flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-sm [&_svg]:size-[18px] [&_svg]:shrink-0'
+
+/**
+ * The parts of the open project (Tâches mockup): overview, tasks with what is
+ * left to do, then the modules to come. A module the project does not use
+ * (budget) is not shown at all.
+ */
+function ProjectSubmenu({ projectId, onNavigate }: { projectId: string; onNavigate?: () => void }) {
+  const { data: project } = useQuery(projectQuery(projectId))
+  const { data: tasks } = useQuery(tasksQuery(projectId))
+  const open = tasks?.filter((task) => task.status !== 'done').length
+  const params = { projectId }
+  const linkClass = cn(
+    subItem,
+    'text-foreground-2 hover:bg-foreground/5 aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground',
+  )
+  const soon: { icon: IconComponent; label: string; shown?: boolean }[] = [
+    { icon: PhasesIcon, label: 'Étapes' },
+    { icon: SpecIcon, label: 'Cahier des charges' },
+    { icon: MinutesIcon, label: 'Comptes rendus' },
+    { icon: BudgetIcon, label: 'Budget', shown: project?.modules.includes('budget') ?? false },
+    { icon: FilesFolderIcon, label: 'Fichiers' },
+  ]
+  return (
+    <div
+      role="group"
+      aria-label={project ? `Parties de ${project.name}` : 'Parties du projet'}
+      className="relative ml-[18px] flex flex-col gap-px pl-3.5"
+    >
+      <span aria-hidden className="absolute top-1 bottom-[18px] left-0 w-px bg-input" />
+      <Link
+        to="/projets/$projectId"
+        params={params}
+        activeOptions={{ exact: true, includeSearch: false }}
+        onClick={onNavigate}
+        className={linkClass}
+      >
+        <OverviewIcon />
+        Vue d’ensemble
+      </Link>
+      <Link
+        to="/projets/$projectId/taches"
+        params={params}
+        activeOptions={{ includeSearch: false }}
+        onClick={onNavigate}
+        aria-label={open ? `Tâches, ${open} à terminer` : 'Tâches'}
+        className={linkClass}
+      >
+        <TasksDoneIcon />
+        Tâches
+        {open ? (
+          <span aria-hidden className="num ml-auto text-xs font-normal text-muted-foreground">
+            {open}
+          </span>
+        ) : null}
+      </Link>
+      {soon
+        .filter((entry) => entry.shown !== false)
+        .map(({ icon: Icon, label }) => (
+          <Hint key={label} label={`${label} · bientôt`}>
+            <div
+              aria-disabled="true"
+              tabIndex={0}
+              className={cn(
+                subItem,
+                'cursor-default text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/18',
+              )}
+            >
+              <Icon className="opacity-60" />
+              <span className="min-w-0 truncate">{label}</span>
+              <span className="sr-only"> (bientôt)</span>
+            </div>
+          </Hint>
+        ))}
+    </div>
+  )
+}
+
+const itemBase =
+  'relative flex items-center rounded-lg text-sm [&_svg]:size-[18px] [&_svg]:shrink-0'
 const itemWide = 'h-[38px] w-full gap-3 px-2.5'
 const itemIcon = 'size-10 justify-center'
 
@@ -380,7 +480,7 @@ function Item({
     const soon = (
       <div
         aria-disabled="true"
-        tabIndex={collapsed ? 0 : undefined}
+        tabIndex={0}
         className={cn(
           itemBase,
           layout,
@@ -388,11 +488,12 @@ function Item({
         )}
       >
         <Icon className="opacity-60" />
-        {collapsed ? <span className="sr-only">{label} (bientôt)</span> : label}
-        {collapsed ? null : <SoonTag />}
+        {collapsed ? <span className="sr-only">{label}</span> : label}
+        <span className="sr-only"> (bientôt)</span>
       </div>
     )
-    return collapsed ? <Hint label={`${label} · bientôt`}>{soon}</Hint> : soon
+    // Greyed, without a tag (the menu stays light); the tooltip says it is coming.
+    return <Hint label={`${label} · bientôt`}>{soon}</Hint>
   }
 
   const link = (

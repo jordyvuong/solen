@@ -386,8 +386,14 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     page.getByRole('region', { name: 'Pour sortir de Retour d’expérience' }),
   ).toBeVisible()
 
-  // The tasks: the board opens on the phase in progress.
-  await page.getByRole('link', { name: 'Ouvrir les tâches' }).click()
+  // The tasks: reached from the project's sub-menu, the board opens on the phase in progress.
+  const parts = page.getByRole('group', { name: 'Parties de Refonte du site web' })
+  await expect(parts.getByRole('link', { name: 'Vue d’ensemble' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await parts.getByRole('link', { name: 'Tâches' }).click()
+  await expect(parts.getByRole('link', { name: 'Tâches' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('heading', { level: 1, name: 'Tâches' })).toBeVisible()
   await expect(page.getByRole('banner')).toContainText('Refonte du site web / Tâches')
   await expect(page.getByRole('button', { name: /Étape : Retour d’expérience/ })).toBeVisible()
@@ -418,6 +424,8 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await detail.getByLabel('Ajouter une sous-tâche').fill('Recueillir les retours')
   await detail.getByLabel('Ajouter une sous-tâche').press('Enter')
   await expect(detail).toContainText('0 sur 1')
+  // Ticked once saved (a sub-task still being sent cannot be).
+  await expect(detail.getByRole('checkbox', { name: 'Recueillir les retours' })).toBeEnabled()
   await detail.getByText('Recueillir les retours').click()
   await expect(detail.getByRole('checkbox', { name: 'Recueillir les retours' })).toBeChecked()
   await expect(detail).toContainText('1 sur 1')
@@ -484,8 +492,17 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expect(page.getByText('Tâche supprimée')).toBeVisible()
   await page.keyboard.press('Control+z')
   await expect(review).toContainText('Envoyer le questionnaire')
-  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await expect(parts.getByRole('link', { name: 'Tâches, 2 à terminer' })).toBeVisible()
+  // The window never scrolls as a whole: the menu and the board scroll inside it.
+  // (A string: the tests are typed without the DOM.)
+  expect(
+    await page.evaluate<number>('document.documentElement.scrollHeight - window.innerHeight'),
+  ).toBeLessThanOrEqual(0)
+  await parts.getByRole('link', { name: 'Vue d’ensemble' }).click()
   await expect(page.getByText('2 tâches à terminer')).toBeVisible()
+  expect(
+    await page.evaluate<number>('document.documentElement.scrollHeight - window.innerHeight'),
+  ).toBeLessThanOrEqual(0)
 
   // A right click on the project in the menu offers the same actions.
   await page

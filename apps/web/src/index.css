@@ -142,6 +142,12 @@
 @layer base {
   * {
     @apply border-border;
+    /* Thin scrollbars, out of sight until the pointer is over what scrolls. */
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  *:hover {
+    scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent;
   }
   body {
     @apply bg-background text-foreground antialiased;

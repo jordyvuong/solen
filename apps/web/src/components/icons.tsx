@@ -220,3 +220,53 @@ export const FilesFolderIcon = (props: IconProps) => (
     <path fill="#7DD3FC" d="M2 9h20v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" />
   </Icon>
 )
+
+// Project modules (Tâches mockup, project sub-menu): one colour each (index.css, --module-*).
+
+export const OverviewIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path fill="var(--module-overview)" d="M11 2.05A10 10 0 1 0 21.95 13H11z" />
+    <path fill="#FDBA74" d="M13 2.05V11h8.95A10 10 0 0 0 13 2.05z" />
+  </Icon>
+)
+
+export const PhasesIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle
+      cx="12"
+      cy="12"
+      r="8.5"
+      fill="none"
+      stroke="var(--module-phases)"
+      strokeWidth="3"
+      strokeDasharray="4 3"
+    />
+  </Icon>
+)
+
+export const SpecIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path
+      fill="var(--module-spec)"
+      fillRule="evenodd"
+      d="M6 2h8l6 6v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm2 11v2h8v-2zm0 4v2h6v-2z"
+    />
+  </Icon>
+)
+
+export const MinutesIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path
+      fill="var(--module-minutes)"
+      d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+    />
+    <path fill="#DDD6FE" d="M7 8h10v2H7zm0 4h6v2H7z" />
+  </Icon>
+)
+
+export const BudgetIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="9" cy="9" r="7" fill="var(--module-budget)" />
+    <circle cx="15" cy="15" r="7" fill="#FDE047" stroke="var(--background)" strokeWidth="1.5" />
+  </Icon>
+)
