@@ -123,6 +123,15 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   done: 'Terminé',
 }
 
+/** The flag colour of each priority on cards and rows. */
+export const PRIORITY_FLAG: Record<TaskPriority, string | null> = {
+  none: null,
+  low: 'text-subtle',
+  medium: 'text-muted-foreground',
+  high: 'text-warning',
+  urgent: 'text-destructive',
+}
+
 export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
   none: 'Aucune',
   low: 'Basse',

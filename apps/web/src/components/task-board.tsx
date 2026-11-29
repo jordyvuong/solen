@@ -1,4 +1,4 @@
-import { rankBetween, TASK_STATUSES, type TaskPriority, type TaskStatus } from '@repo/core'
+import { rankBetween, TASK_STATUSES, type TaskStatus } from '@repo/core'
 import {
   closestCorners,
   DndContext,
@@ -30,6 +30,7 @@ import {
   dueLabel,
   isPendingTask,
   labelTint,
+  PRIORITY_FLAG,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
   type TaskSummary,
@@ -383,15 +384,6 @@ function SortableCard({
   )
 }
 
-/** Urgent and high stand out; low and medium stay quiet; none shows nothing. */
-const PRIORITY_FLAG: Record<TaskPriority, string | null> = {
-  none: null,
-  low: 'text-subtle',
-  medium: 'text-muted-foreground',
-  high: 'text-warning',
-  urgent: 'text-destructive',
-}
-
 /**
  * A card's face: number, priority and state; title and the start of its
  * description; labels; then due date, comments, sub-tasks and assignee.
@@ -513,7 +505,7 @@ function CardBody({
  * The card a new task is typed in: Enter creates it and makes room for the next
  * one, Esc (or leaving it empty) closes it.
  */
-function NewTaskCard({
+export function NewTaskCard({
   onSubmit,
   onClose,
 }: {

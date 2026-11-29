@@ -19,6 +19,7 @@ import { SoonTag } from '#components/app-shell/soon'
 import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { TasksDoneIcon } from '#components/icons'
 import { TaskBoard, type TaskMove } from '#components/task-board'
+import { TaskList } from '#components/task-list'
 import { TaskDetail, TaskWindow } from '#components/task-detail'
 import { showUndoToast } from '#components/undo-toast'
 import { api, ApiError } from '#lib/api'
@@ -48,6 +49,8 @@ interface TasksSearch {
   agrandie?: true
   /** Opens with a new task being typed (Ctrl K, "Nouvelle tâche"). */
   nouvelle?: true
+  /** The list rather than the board (the default). */
+  vue?: 'liste'
 }
 
 const ALL = 'toutes'
@@ -358,16 +361,20 @@ function TasksPage() {
             aria-label="Affichage"
             className="ml-auto flex rounded-[9px] border bg-card p-[3px] text-[13px]"
           >
-            <span className="flex items-center gap-1.5 px-3 py-1 text-muted-foreground opacity-60">
-              Liste
-              <SoonTag className="ml-0" />
-            </span>
-            <span
-              aria-current="true"
-              className="rounded-[7px] border border-input bg-secondary px-3 py-1"
-            >
-              Tableau
-            </span>
+            {[
+              { value: 'liste' as const, label: 'Liste' },
+              { value: undefined, label: 'Tableau' },
+            ].map((view) => (
+              <button
+                key={view.label}
+                type="button"
+                aria-pressed={search.vue === view.value}
+                onClick={() => setSearch({ vue: view.value })}
+                className="rounded-[7px] border border-transparent px-3 py-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-input aria-pressed:bg-secondary aria-pressed:text-foreground"
+              >
+                {view.label}
+              </button>
+            ))}
             <span className="flex items-center gap-1.5 px-3 py-1 text-muted-foreground opacity-60">
               Calendrier
               <SoonTag className="ml-0" />
@@ -485,6 +492,18 @@ function TasksPage() {
 
         {tasks.length === 0 && !creating ? (
           <EmptyBoard canEdit={canEdit} onCreate={() => setCreating('todo')} />
+        ) : search.vue === 'liste' ? (
+          <TaskList
+            project={project}
+            tasks={visible}
+            selectedId={selected?.id}
+            canEdit={canEdit}
+            creating={creating}
+            showPhase={stage === ALL}
+            onCreatingChange={setCreating}
+            onCreate={create}
+            onOpen={open}
+          />
         ) : (
           <TaskBoard
             project={project}

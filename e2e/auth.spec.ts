@@ -484,6 +484,31 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await page.reload()
   await expect(review).toContainText('Envoyer le questionnaire')
 
+  // The list shows the same tasks, a group per status; Done folds away.
+  await page
+    .getByRole('group', { name: 'Affichage' })
+    .getByRole('button', { name: 'Liste' })
+    .click()
+  await expect(page).toHaveURL(/vue=liste/)
+  await expect(page.getByRole('list', { name: 'En cours' })).toContainText('Rédiger le bilan')
+  await expect(page.getByRole('list', { name: 'En revue' })).toContainText(
+    'Envoyer le questionnaire',
+  )
+  await expect(page.getByRole('button', { name: 'Terminé', exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  await page
+    .getByRole('list', { name: 'En cours' })
+    .getByRole('button', { name: /Rédiger le bilan/ })
+    .click()
+  await expect(page.getByRole('complementary', { name: 'Rédiger le bilan' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page
+    .getByRole('group', { name: 'Affichage' })
+    .getByRole('button', { name: 'Tableau' })
+    .click()
+
   // Deleted at once, back with Ctrl Z.
   await review.getByRole('button', { name: /Envoyer le questionnaire/ }).click()
   await page.getByRole('complementary').getByRole('button', { name: 'Plus d’actions' }).click()
