@@ -34,6 +34,10 @@ export function createTestApp() {
       db,
       audit,
       publish: (organizationId, message) => published.push({ organizationId, message }),
+      enqueueEmail: async (job) => {
+        emails.push(job)
+      },
+      appUrl: APP_URL,
     },
   })
 

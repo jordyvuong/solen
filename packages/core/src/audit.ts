@@ -27,6 +27,17 @@ export const AUDIT_ACTIONS = [
   'project.trashed',
   'project.restored',
   'project.purged',
+  'project.started',
+  'project.closed',
+  'gate.requested',
+  'gate.cancelled',
+  'gate.decided',
+  'validation.approved',
+  'validation.approved_with_reservations',
+  'validation.rejected',
+  'criterion.waived',
+  'phase.approvers_changed',
+  'organization.validations_updated',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

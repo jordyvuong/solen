@@ -45,6 +45,46 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ),
       }
     }
+    case 'gate-requested': {
+      const { name, requesterName, projectName, subject, message, url } = job.data
+      const ask = `${requesterName} demande la validation de ${subject} du projet « ${projectName} ».`
+      return {
+        subject: `Validation demandée : ${projectName}`,
+        text: `Bonjour ${name},\n\n${ask}${message ? `\n\n« ${message} »` : ''}\n\nExaminer la demande : ${url}`,
+        html: layout(
+          [
+            `Bonjour ${escapeHtml(name)},`,
+            escapeHtml(ask),
+            ...(message ? [`« ${escapeHtml(message)} »`] : []),
+          ],
+          { label: 'Examiner la demande', url },
+          'Vous recevez ce message parce que vous êtes valideur de cette étape.',
+        ),
+      }
+    }
+    case 'gate-decided': {
+      const { name, projectName, subject, outcome, deciderName, comment, url } = job.data
+      const verdict =
+        outcome === 'rejected'
+          ? 'est refusée'
+          : outcome === 'approved_with_reservations'
+            ? 'est validée avec réserves'
+            : 'est validée'
+      const line = `La validation de ${subject} du projet « ${projectName} » ${verdict}, par ${deciderName}.`
+      return {
+        subject: `${outcome === 'rejected' ? 'Validation refusée' : 'Validation accordée'} : ${projectName}`,
+        text: `Bonjour ${name},\n\n${line}${comment ? `\n\n« ${comment} »` : ''}\n\nVoir le projet : ${url}`,
+        html: layout(
+          [
+            `Bonjour ${escapeHtml(name)},`,
+            escapeHtml(line),
+            ...(comment ? [`« ${escapeHtml(comment)} »`] : []),
+          ],
+          { label: 'Voir le projet', url },
+          'Vous recevez ce message parce que vous avez demandé cette validation.',
+        ),
+      }
+    }
     case 'reset-password': {
       const { name, url } = job.data
       return {

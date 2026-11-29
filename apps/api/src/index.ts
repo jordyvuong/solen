@@ -43,6 +43,8 @@ const app = createApp({
     sso,
     // The realtime server needs the HTTP server, created after the app: bound below.
     publish: (organizationId, message) => realtime.publish(organizationId, message),
+    enqueueEmail: emails.enqueueEmail,
+    appUrl: env.APP_URL,
   },
   webDir: env.WEB_DIR,
 })

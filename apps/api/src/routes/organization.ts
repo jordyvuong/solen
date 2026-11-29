@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { AuditLogger } from '../audit'
 import { HttpError, parseBody } from '../http/errors'
 import { activeRole, sessionOf } from '../http/session'
+import { validationSettings } from '../http/settings'
 
 const securityBody = z
   .object({
@@ -84,6 +85,42 @@ export function organizationRouter({ db, audit }: { db: Database; audit: AuditLo
       })
     }
     res.json(await settings(organizationId))
+  })
+
+  /** Validation rules (ADR 0004): today, whether the direction approves each launch. */
+  router.get('/validations', async (_req, res) => {
+    const { organizationId } = await adminOf(res)
+    res.json(await validationSettings(db, organizationId))
+  })
+
+  router.patch('/validations', async (req, res) => {
+    const body = parseBody(z.object({ launchApproval: z.boolean() }).partial(), req.body)
+    const { session, organizationId } = await adminOf(res)
+    const before = await validationSettings(db, organizationId)
+    if (Object.keys(body).length > 0) {
+      const after = { ...before, ...body }
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(schema.organizationSettings)
+          .values({ organizationId, ...after })
+          .onConflictDoUpdate({ target: schema.organizationSettings.organizationId, set: after })
+        await audit(
+          {
+            action: 'organization.validations_updated',
+            organizationId,
+            actorId: session.user.id,
+            actorEmail: session.user.email,
+            targetType: 'organization',
+            targetId: organizationId,
+            metadata: { before, after },
+            ipAddress: req.ip ?? null,
+            userAgent: req.get('user-agent') ?? null,
+          },
+          tx,
+        )
+      })
+    }
+    res.json(await validationSettings(db, organizationId))
   })
 
   return router

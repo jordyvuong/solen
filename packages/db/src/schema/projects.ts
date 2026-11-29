@@ -63,6 +63,8 @@ export const project = pgTable(
       .notNull()
       .default(sql`'{}'`),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /** When the project manager closed it (archived, read-only). */
+    closedAt: timestamp('closed_at', { withTimezone: true }),
     /** Put in the trash: hidden everywhere, restorable, deleted for good after TRASH_RETENTION_DAYS. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
@@ -99,6 +101,9 @@ export const projectPhase = pgTable(
     status: text('status').$type<PhaseStatus>().notNull().default('upcoming'),
     startDate: date('start_date'),
     endDate: date('end_date'),
+    /** Actual dates, for the closing report: opened, and validated. */
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
     ...timestamps,
   },
   (table) => [

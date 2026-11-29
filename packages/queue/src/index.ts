@@ -41,6 +41,34 @@ export const emailJobSchema = z.discriminatedUnion('template', [
       url: z.url(),
     }),
   }),
+  /** To each approver of a gate: a decision is awaited. */
+  z.object({
+    template: z.literal('gate-requested'),
+    to: z.email(),
+    data: z.object({
+      name: z.string(),
+      requesterName: z.string(),
+      projectName: z.string(),
+      /** "le lancement", "la phase Production", "la recette". */
+      subject: z.string(),
+      message: z.string().nullable(),
+      url: z.url(),
+    }),
+  }),
+  /** To the requester: the gate is decided. */
+  z.object({
+    template: z.literal('gate-decided'),
+    to: z.email(),
+    data: z.object({
+      name: z.string(),
+      projectName: z.string(),
+      subject: z.string(),
+      outcome: z.enum(['approved', 'approved_with_reservations', 'rejected']),
+      deciderName: z.string(),
+      comment: z.string().nullable(),
+      url: z.url(),
+    }),
+  }),
 ])
 
 export type EmailJob = z.infer<typeof emailJobSchema>

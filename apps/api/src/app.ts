@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database } from '@repo/db'
+import type { EmailJob } from '@repo/queue'
 import { toNodeHandler } from 'better-auth/node'
 import express, { Router } from 'express'
 import type { AuditLogger } from './audit'
@@ -26,6 +27,10 @@ export interface AppDeps {
     sso?: SsoConfig
     /** Realtime push to an organization's open tabs (realtime.ts). */
     publish?: Publish
+    /** Business emails (gates), through the worker's queue. */
+    enqueueEmail?: (job: EmailJob) => Promise<void>
+    /** Public URL of the app, for the links in those emails. */
+    appUrl?: string
   }
   /** Built web app (apps/web/dist) served on the same origin in production. */
   webDir?: string

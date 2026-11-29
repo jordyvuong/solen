@@ -1,5 +1,7 @@
 import {
+  canBeApprover,
   canCreateProject,
+  canReorderPhases,
   canEditProject,
   canUndoCreation,
   canSeeAllProjects,
@@ -21,10 +23,14 @@ import {
   trashPurgeDate,
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
+import type { EmailJob } from '@repo/queue'
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
-import { Router, type Request, type Response } from 'express'
+import { Router, type Response } from 'express'
 import { z } from 'zod'
-import type { AuditEntry, AuditLogger } from '../audit'
+import type { AuditLogger } from '../audit'
+import { createAudited } from '../http/audited'
+import { validationSettings } from '../http/settings'
+import { gateDetails, registerGateRoutes } from './project-gates'
 import { HttpError, parseBody } from '../http/errors'
 import {
   loadEditableProject,
@@ -107,10 +113,14 @@ export function projectsRouter({
   db,
   audit,
   publish = () => {},
+  enqueueEmail = async () => {},
+  appUrl = '',
 }: {
   db: Database
   audit: AuditLogger
   publish?: Publish
+  enqueueEmail?: (job: EmailJob) => Promise<void>
+  appUrl?: string
 }) {
   const router = Router()
 
@@ -118,38 +128,7 @@ export function projectsRouter({
     return scopeOf(db, sessionOf(res))
   }
 
-  type Tx = Parameters<Parameters<Database['transaction']>[0]>[0]
-  type Entry = Omit<
-    AuditEntry,
-    'organizationId' | 'actorId' | 'actorEmail' | 'ipAddress' | 'userAgent'
-  >
-
-  /**
-   * Runs a sensitive change and its audit entry in one transaction: no change
-   * without its trace (ADR 0002). `work` returns the result and the entry.
-   */
-  async function audited<T>(
-    req: Request,
-    res: Response,
-    s: Scope,
-    work: (tx: Tx) => Promise<{ result: T; entry: Entry }>,
-  ): Promise<T> {
-    return db.transaction(async (tx) => {
-      const { result, entry } = await work(tx)
-      await audit(
-        {
-          ...entry,
-          organizationId: s.organizationId,
-          actorId: s.userId,
-          actorEmail: sessionOf(res).user.email,
-          ipAddress: req.ip ?? null,
-          userAgent: req.get('user-agent') ?? null,
-        },
-        tx,
-      )
-      return result
-    })
-  }
+  const audited = createAudited(db, audit)
 
   /** Tells the organization's open tabs that a project changed; they refetch what they may see. */
   function notify(s: Scope, projectId: string) {
@@ -158,7 +137,7 @@ export function projectsRouter({
 
   /** Full view of a project: details, phases in order and team. */
   async function detail(project: typeof schema.project.$inferSelect, access: ProjectAccess) {
-    const [phases, members] = await Promise.all([
+    const [phases, members, gates, settings] = await Promise.all([
       db
         .select({
           id: schema.projectPhase.id,
@@ -168,6 +147,8 @@ export function projectsRouter({
           status: schema.projectPhase.status,
           startDate: schema.projectPhase.startDate,
           endDate: schema.projectPhase.endDate,
+          startedAt: schema.projectPhase.startedAt,
+          completedAt: schema.projectPhase.completedAt,
         })
         .from(schema.projectPhase)
         .where(eq(schema.projectPhase.projectId, project.id))
@@ -184,6 +165,8 @@ export function projectsRouter({
         .innerJoin(schema.user, eq(schema.user.id, schema.projectMember.userId))
         .where(eq(schema.projectMember.projectId, project.id))
         .orderBy(ROLE_ORDER, asc(schema.user.name)),
+      gateDetails(db, project.id),
+      validationSettings(db, project.organizationId),
     ])
     return {
       id: project.id,
@@ -201,9 +184,20 @@ export function projectsRouter({
       createdAt: project.createdAt,
       createdBy: project.createdBy,
       updatedAt: project.updatedAt,
+      closedAt: project.closedAt,
+      /** The organization asks the direction to approve each launch (ADR 0004). */
+      launchApproval: settings.launchApproval,
       myRole: access.projectRole,
-      phases,
+      phases: phases.map((phase) => ({
+        ...phase,
+        criteria: gates.criteria
+          .filter((c) => c.phaseId === phase.id)
+          .map(({ phaseId: _, ...c }) => c),
+        approverIds: gates.approvers.filter((a) => a.phaseId === phase.id).map((a) => a.userId),
+      })),
       members,
+      gates: gates.gates,
+      reservations: gates.reservations,
     }
   }
 
@@ -587,6 +581,8 @@ export function projectsRouter({
     const s = await scope(res)
     const { project } = await loadEditableProject(db, s, req.params.projectId)
     const phase = await loadPhase(project.id, req.params.phaseId)
+    // A started phase is part of the project's history: it stays.
+    if (phase.status !== 'upcoming') throw new HttpError(409, 'phase_locked')
     await audited(req, res, s, async (tx) => {
       await tx.delete(schema.projectPhase).where(eq(schema.projectPhase.id, phase.id))
       // Close the gap: positions stay 0, 1, 2…
@@ -618,14 +614,16 @@ export function projectsRouter({
     const s = await scope(res)
     const { project } = await loadEditableProject(db, s, req.params.projectId)
     const current = await db
-      .select({ id: schema.projectPhase.id })
+      .select({ id: schema.projectPhase.id, status: schema.projectPhase.status })
       .from(schema.projectPhase)
       .where(eq(schema.projectPhase.projectId, project.id))
+      .orderBy(asc(schema.projectPhase.position))
     if (
       !isReorder(
         current.map((phase) => phase.id),
         body.ids,
-      )
+      ) ||
+      !canReorderPhases(current, body.ids)
     ) {
       throw new HttpError(400, 'invalid_order')
     }
@@ -688,6 +686,17 @@ export function projectsRouter({
     const after = team.map((m) => (m.userId === member.userId ? body.role : m.role))
     if (!hasProjectManager(after)) throw new HttpError(409, 'project_manager_required')
     await audited(req, res, s, async (tx) => {
+      // No longer someone who validates: off the phases they approved.
+      if (!canBeApprover(body.role)) {
+        await tx
+          .delete(schema.phaseApprover)
+          .where(
+            and(
+              eq(schema.phaseApprover.projectId, project.id),
+              eq(schema.phaseApprover.userId, member.userId),
+            ),
+          )
+      }
       await tx
         .update(schema.projectMember)
         .set({ role: body.role })
@@ -728,6 +737,14 @@ export function projectsRouter({
             eq(schema.projectMember.userId, member.userId),
           ),
         )
+      await tx
+        .delete(schema.phaseApprover)
+        .where(
+          and(
+            eq(schema.phaseApprover.projectId, project.id),
+            eq(schema.phaseApprover.userId, member.userId),
+          ),
+        )
       // A phase owner must be on the project.
       await tx
         .update(schema.projectPhase)
@@ -751,6 +768,8 @@ export function projectsRouter({
     notify(s, project.id)
     res.status(204).end()
   })
+
+  registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl })
 
   return router
 }

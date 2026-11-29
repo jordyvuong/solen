@@ -52,4 +52,42 @@ describe('renderEmail', () => {
     expect(email.html).not.toContain('<img')
     expect(email.html).toContain('&lt;img src=x onerror=alert(1)&gt;')
   })
+
+  it('asks an approver for a decision, quoting the request', () => {
+    const email = renderEmail({
+      template: 'gate-requested',
+      to: 'sophie@example.com',
+      data: {
+        name: 'Sophie',
+        requesterName: 'Léa <Martin>',
+        projectName: 'Refonte du site web',
+        subject: 'la phase Production',
+        message: 'Tout est prêt.',
+        url: 'https://projets.example.com/projets/1',
+      },
+    })
+    expect(email.subject).toBe('Validation demandée : Refonte du site web')
+    expect(email.text).toContain('Léa <Martin> demande la validation de la phase Production')
+    expect(email.html).toContain('Léa &lt;Martin&gt;')
+    expect(email.html).toContain('« Tout est prêt. »')
+  })
+
+  it('tells the requester a refusal, with its reason', () => {
+    const email = renderEmail({
+      template: 'gate-decided',
+      to: 'lea@example.com',
+      data: {
+        name: 'Léa',
+        projectName: 'Refonte du site web',
+        subject: 'la phase Production',
+        outcome: 'rejected',
+        deciderName: 'Sophie',
+        comment: 'Il manque le rendu de la chapelle.',
+        url: 'https://projets.example.com/projets/1',
+      },
+    })
+    expect(email.subject).toBe('Validation refusée : Refonte du site web')
+    expect(email.text).toContain('est refusée, par Sophie')
+    expect(email.text).toContain('Il manque le rendu de la chapelle.')
+  })
 })
