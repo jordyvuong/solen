@@ -19,7 +19,7 @@ import { SoonTag } from '#components/app-shell/soon'
 import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { TasksDoneIcon } from '#components/icons'
 import { TaskBoard, type TaskMove } from '#components/task-board'
-import { TaskDetail } from '#components/task-detail'
+import { TaskDetail, TaskWindow } from '#components/task-detail'
 import { showUndoToast } from '#components/undo-toast'
 import { api, ApiError } from '#lib/api'
 import { currentPhase } from '#lib/gates'
@@ -44,6 +44,8 @@ interface TasksSearch {
   responsable?: string
   etiquette?: string
   moi?: true
+  /** The open task in the large window rather than the panel. */
+  agrandie?: true
 }
 
 const ALL = 'toutes'
@@ -59,6 +61,7 @@ export const Route = createFileRoute('/_app/projets/$projectId_/taches')({
     responsable: text(search.responsable),
     etiquette: text(search.etiquette),
     ...(search.moi === true || search.moi === 'true' ? { moi: true as const } : {}),
+    ...(search.agrandie === true || search.agrandie === 'true' ? { agrandie: true as const } : {}),
   }),
   loader: async ({ context, params }) => {
     try {
@@ -129,7 +132,8 @@ function TasksPage() {
     : false
   const canComment = project ? !isReadOnly(project.status) : false
 
-  // Shortcuts of the mockup: C (or T) creates, F filters by phase, Esc closes the task.
+  // Shortcuts of the mockups: C (or T) creates, F filters by phase, Space enlarges the
+  // open task (a focused button keeps Space), Esc closes it.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
@@ -141,6 +145,11 @@ function TasksPage() {
       } else if (key === 'f') {
         event.preventDefault()
         setStageMenuOpen(true)
+      } else if (event.key === ' ' && search.tache && !search.agrandie) {
+        const target = event.target as HTMLElement | null
+        if (target?.closest('button, a, [role="button"]')) return
+        event.preventDefault()
+        setSearch({ agrandie: true })
       } else if (event.key === 'Escape' && search.tache) {
         event.preventDefault()
         close()
@@ -174,9 +183,13 @@ function TasksPage() {
 
   const setSearch = (next: Partial<TasksSearch>, replace = true) =>
     void navigate({ search: (previous) => ({ ...previous, ...next }), replace })
-  const open = (task: TaskSummary) => setSearch({ tache: task.key }, !search.tache)
+  // Opening the open task again (a click, or Space on its card) enlarges it.
+  const open = (task: TaskSummary) =>
+    task.key === search.tache
+      ? setSearch({ agrandie: true })
+      : setSearch({ tache: task.key }, !search.tache)
   function close() {
-    setSearch({ tache: undefined })
+    setSearch({ tache: undefined, agrandie: undefined })
   }
 
   function create(status: TaskStatus, title: string) {
@@ -282,18 +295,25 @@ function TasksPage() {
     )
   }
 
+  const shown = selected && !isPendingTask(selected) ? selected : undefined
+  const viewProps = shown
+    ? {
+        project,
+        taskId: shown.id,
+        tasks,
+        meId: me.user.id,
+        canEdit,
+        canComment,
+        onClose: close,
+        onDelete: remove,
+      }
+    : undefined
   const detail =
-    selected && !isPendingTask(selected) ? (
+    viewProps && !search.agrandie ? (
       <TaskDetail
-        key={selected.id}
-        project={project}
-        taskId={selected.id}
-        tasks={tasks}
-        meId={me.user.id}
-        canEdit={canEdit}
-        canComment={canComment}
-        onClose={close}
-        onDelete={remove}
+        key={viewProps.taskId}
+        {...viewProps}
+        onExpand={() => setSearch({ agrandie: true })}
       />
     ) : null
 
@@ -471,6 +491,16 @@ function TasksPage() {
         )}
       </main>
 
+      {viewProps && search.agrandie ? (
+        <TaskWindow
+          key={viewProps.taskId}
+          {...viewProps}
+          // Its column, as the board shows it: K and J go up and down it.
+          siblings={visible.filter((t) => t.status === shown?.status && !isPendingTask(t))}
+          onNavigate={(task) => setSearch({ tache: task.key })}
+          onCollapse={() => setSearch({ agrandie: undefined })}
+        />
+      ) : null}
       {wide ? (
         detail ? (
           <aside

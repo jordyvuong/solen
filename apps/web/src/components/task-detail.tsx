@@ -13,6 +13,7 @@ import {
 import { Button } from '@repo/ui/components/button'
 import { Checkbox } from '@repo/ui/components/checkbox'
 import { DateField } from '@repo/ui/components/date-field'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@repo/ui/components/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,8 +32,18 @@ import {
 import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
-import { Check, Link2, MoreHorizontal, Plus, X } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Link2,
+  Maximize2,
+  Minimize2,
+  MoreHorizontal,
+  Plus,
+  X,
+} from 'lucide-react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { SoonTag } from '#components/app-shell/soon'
 import { FilesFolderIcon } from '#components/icons'
@@ -56,6 +67,70 @@ import { StatusMark } from './task-board'
 
 const NONE = '__none'
 
+interface TaskViewProps {
+  project: Project
+  taskId: string
+  /** The project's tasks, for dependencies and labels. */
+  tasks: TaskSummary[]
+  meId: string
+  canEdit: boolean
+  canComment: boolean
+  onClose: () => void
+  onDelete: (task: Detail) => void
+}
+
+/** A task being looked at: its detail, and the change that shows at once and is sent. */
+function useTaskEditor(projectId: string, taskId: string) {
+  const { data: task } = useQuery(taskQuery(projectId, taskId))
+  const change = useTaskChange(projectId)
+  const base = `/projects/${projectId}/tasks/${taskId}`
+  /** A change to the task's fields, on the board and in the detail. */
+  function patch(fields: Partial<Detail>, board: Partial<TaskSummary> = fields as never) {
+    change.mutate({
+      board: (list) => list.map((t) => (t.id === taskId ? { ...t, ...board } : t)),
+      detail: { taskId, apply: (t) => ({ ...t, ...fields }) },
+      request: () => api(base, { method: 'PATCH', body: fields }),
+    })
+  }
+  return { task, base, patch }
+}
+
+async function copyLink(projectId: string, key: string) {
+  const url = `${window.location.origin}/projets/${projectId}/taches?tache=${key}`
+  try {
+    await navigator.clipboard.writeText(url)
+    toast.success('Lien copié')
+  } catch {
+    toast.error('Le lien n’a pas pu être copié.')
+  }
+}
+
+function MoreActions({ task, onDelete }: { task: Detail; onDelete: (task: Detail) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" aria-label="Plus d’actions" />}
+      >
+        <MoreHorizontal aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem variant="destructive" onClick={() => onDelete(task)}>
+          Supprimer la tâche
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function Loading() {
+  return (
+    <div className="flex flex-col gap-3 p-5" aria-busy="true">
+      <div className="h-6 w-3/4 animate-pulse rounded bg-foreground/6" />
+      <div className="h-4 w-1/2 animate-pulse rounded bg-foreground/6" />
+    </div>
+  )
+}
+
 /**
  * The detail panel of the Tâches mockup: title and description, the fields,
  * sub-tasks, what it waits on, files, then its activity and comments. Every
@@ -70,54 +145,16 @@ export function TaskDetail({
   canComment,
   onClose,
   onDelete,
-}: {
-  project: Project
-  taskId: string
-  /** The project's tasks, for dependencies and labels. */
-  tasks: TaskSummary[]
-  meId: string
-  canEdit: boolean
-  canComment: boolean
-  onClose: () => void
-  onDelete: (task: Detail) => void
-}) {
-  const { data: task } = useQuery(taskQuery(project.id, taskId))
-  const change = useTaskChange(project.id)
-  const base = `/projects/${project.id}/tasks/${taskId}`
+  onExpand,
+}: TaskViewProps & { onExpand: () => void }) {
+  const { task, base, patch } = useTaskEditor(project.id, taskId)
 
   if (!task) {
     return (
       <PanelFrame keyLabel={tasks.find((t) => t.id === taskId)?.key ?? ''} onClose={onClose}>
-        <div className="flex flex-col gap-3 p-5" aria-busy="true">
-          <div className="h-6 w-3/4 animate-pulse rounded bg-foreground/6" />
-          <div className="h-4 w-1/2 animate-pulse rounded bg-foreground/6" />
-        </div>
+        <Loading />
       </PanelFrame>
     )
-  }
-
-  /** A change to the task's fields, on the board and in the panel. */
-  function patch(fields: Partial<Detail>, board: Partial<TaskSummary> = fields as never) {
-    change.mutate({
-      board: (list) => list.map((t) => (t.id === taskId ? { ...t, ...board } : t)),
-      detail: { taskId, apply: (t) => ({ ...t, ...fields }) },
-      request: () => api(base, { method: 'PATCH', body: fields }),
-    })
-  }
-
-  const phase = project.phases.find((p) => p.id === task.phaseId)
-  const criteria = phase?.criteria ?? []
-  const due = task.dueDate ? dueLabel(task.dueDate, task.status) : null
-  const people = project.members
-
-  async function copyLink() {
-    const url = `${window.location.origin}/projets/${project.id}/taches?tache=${task?.key}`
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success('Lien copié')
-    } catch {
-      toast.error('Le lien n’a pas pu être copié.')
-    }
   }
 
   return (
@@ -129,25 +166,21 @@ export function TaskDetail({
           <Button
             variant="ghost"
             size="icon"
+            aria-label="Agrandir (Espace)"
+            aria-keyshortcuts="Space"
+            onClick={onExpand}
+          >
+            <Maximize2 aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label="Copier le lien"
-            onClick={() => void copyLink()}
+            onClick={() => void copyLink(project.id, task.key)}
           >
             <Link2 aria-hidden />
           </Button>
-          {canEdit ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon" aria-label="Plus d’actions" />}
-              >
-                <MoreHorizontal aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem variant="destructive" onClick={() => onDelete(task)}>
-                  Supprimer la tâche
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+          {canEdit ? <MoreActions task={task} onDelete={onDelete} /> : null}
         </>
       }
     >
@@ -172,159 +205,15 @@ export function TaskDetail({
           />
         </div>
 
-        <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
-          <Row label="Statut">
-            <FieldSelect
-              label="Statut"
-              disabled={!canEdit}
-              value={task.status}
-              items={TASK_STATUSES.map((status) => ({
-                value: status,
-                label: TASK_STATUS_LABELS[status],
-              }))}
-              render={(value) => (
-                <>
-                  <StatusMark status={value as TaskStatus} />
-                  {TASK_STATUS_LABELS[value as TaskStatus]}
-                </>
-              )}
-              onChange={(status) => patch({ status: status as TaskStatus })}
-            />
-          </Row>
-          <Row label="Responsable">
-            <FieldSelect
-              label="Responsable"
-              disabled={!canEdit}
-              value={task.assigneeId ?? NONE}
-              items={[
-                { value: NONE, label: 'Personne' },
-                ...people.map((member) => ({ value: member.userId, label: member.name })),
-              ]}
-              render={(value) => {
-                const member = people.find((m) => m.userId === value)
-                return member ? (
-                  <>
-                    <UserAvatar name={member.name} image={member.image} size="sm" />
-                    {member.userId === meId ? `${member.name} (moi)` : member.name}
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">Personne</span>
-                )
-              }}
-              onChange={(value) => patch({ assigneeId: value === NONE ? null : value })}
-            />
-          </Row>
-          <Row label="Échéance">
-            <div className="flex min-w-0 items-center gap-1">
-              <DateField
-                label="Échéance"
-                hideLabel
-                value={task.dueDate ?? ''}
-                placeholder="Aucune"
-                onChange={(dueDate) => canEdit && patch({ dueDate: dueDate || null })}
-                className={cn(
-                  'min-w-0 flex-1 [&_button]:h-[30px] [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button]:text-[13px] [&_button]:hover:bg-foreground/5 dark:[&_button]:border-transparent dark:[&_button]:bg-transparent dark:[&_button]:hover:bg-foreground/5',
-                  due?.late && '[&_button]:text-destructive-soft',
-                  !canEdit && 'pointer-events-none',
-                )}
-              />
-              {task.dueDate && canEdit ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Retirer l’échéance"
-                  onClick={() => patch({ dueDate: null })}
-                >
-                  <X aria-hidden />
-                </Button>
-              ) : null}
-            </div>
-          </Row>
-          <Row label="Priorité">
-            <FieldSelect
-              label="Priorité"
-              disabled={!canEdit}
-              value={task.priority}
-              items={TASK_PRIORITIES.map((priority) => ({
-                value: priority,
-                label: TASK_PRIORITY_LABELS[priority],
-              }))}
-              render={(value) => (
-                <span className={cn(value === 'none' && 'text-muted-foreground')}>
-                  {TASK_PRIORITY_LABELS[value as TaskPriority]}
-                </span>
-              )}
-              onChange={(priority) => patch({ priority: priority as TaskPriority })}
-            />
-          </Row>
-          <Row label="Étape">
-            <FieldSelect
-              label="Étape"
-              disabled={!canEdit}
-              value={task.phaseId ?? NONE}
-              items={[
-                { value: NONE, label: 'Aucune étape' },
-                ...project.phases.map((p) => ({ value: p.id, label: p.name })),
-              ]}
-              render={(value) => {
-                const p = project.phases.find((item) => item.id === value)
-                return p ? (
-                  <>
-                    <span
-                      aria-hidden
-                      className="size-2 rounded-full"
-                      style={{ background: phaseColor(p.position) }}
-                    />
-                    {p.name}
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">Aucune étape</span>
-                )
-              }}
-              // Another phase drops the criterion of the former one (the API does the same).
-              onChange={(value) =>
-                patch({ phaseId: value === NONE ? null : value, criterionId: null })
-              }
-            />
-          </Row>
-          {phase ? (
-            <Row label="Critère lié">
-              <FieldSelect
-                label="Critère lié"
-                disabled={!canEdit || criteria.length === 0}
-                value={task.criterionId ?? NONE}
-                items={[
-                  { value: NONE, label: criteria.length > 0 ? 'Aucun' : 'Aucun critère' },
-                  ...criteria.map((c) => ({ value: c.id, label: c.label })),
-                ]}
-                render={(value) => {
-                  const c = criteria.find((item) => item.id === value)
-                  return c ? (
-                    <>
-                      <CheckDot done={c.status === 'checked'} />
-                      <span className="truncate">{c.label}</span>
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {criteria.length > 0 ? 'Aucun' : 'Aucun critère dans cette étape'}
-                    </span>
-                  )
-                }}
-                onChange={(value) => patch({ criterionId: value === NONE ? null : value })}
-              />
-            </Row>
-          ) : null}
-          <Row label="Étiquettes">
-            <LabelsField
-              value={task.labels}
-              known={[...new Set(tasks.flatMap((t) => t.labels))].sort((a, b) =>
-                a.localeCompare(b, 'fr'),
-              )}
-              disabled={!canEdit}
-              onChange={(labels) => patch({ labels })}
-            />
-          </Row>
-        </dl>
+        <TaskFields
+          task={task}
+          project={project}
+          tasks={tasks}
+          meId={meId}
+          canEdit={canEdit}
+          patch={patch}
+          withCriterion
+        />
 
         <Checklist task={task} base={base} canEdit={canEdit} projectId={project.id} />
         <Dependencies
@@ -353,10 +242,522 @@ export function TaskDetail({
           projectId={project.id}
           taskId={taskId}
           base={base}
-          me={people.find((m) => m.userId === meId)}
+          me={project.members.find((m) => m.userId === meId)}
         />
       ) : null}
     </PanelFrame>
+  )
+}
+
+/**
+ * The task in a large window over the board (Tâche — grande fenêtre mockup):
+ * the text in a reading column, its properties and its place in the phase on
+ * the right, the previous and next task of its column with K and J.
+ */
+export function TaskWindow({
+  project,
+  taskId,
+  tasks,
+  meId,
+  canEdit,
+  canComment,
+  onClose,
+  onDelete,
+  onCollapse,
+  siblings,
+  onNavigate,
+}: TaskViewProps & {
+  onCollapse: () => void
+  /** The visible tasks of its column, in order: K and J go through them. */
+  siblings: TaskSummary[]
+  onNavigate: (task: TaskSummary) => void
+}) {
+  const { task, base, patch } = useTaskEditor(project.id, taskId)
+  const [history, setHistory] = useState(false)
+  // The reading column takes the focus: no button lights up as the window opens.
+  const reading = useRef<HTMLDivElement>(null)
+  const index = siblings.findIndex((t) => t.id === taskId)
+  const previous = index > 0 ? siblings[index - 1] : undefined
+  const next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : undefined
+  const phase = task ? project.phases.find((p) => p.id === task.phaseId) : undefined
+  const author = task ? project.members.find((m) => m.userId === task.createdBy) : undefined
+
+  // K and J: the task before or after in its column, unless a field has the keys.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
+      const target = event.target as HTMLElement | null
+      if (
+        target?.closest(
+          'input, textarea, [contenteditable="true"], [role="listbox"], [role="menu"]',
+        )
+      ) {
+        return
+      }
+      const key = event.key.toLowerCase()
+      const goTo = key === 'k' ? previous : key === 'j' ? next : undefined
+      if (!goTo) return
+      event.preventDefault()
+      onNavigate(goTo)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [previous, next, onNavigate])
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        initialFocus={reading}
+        className="top-4 bottom-4 flex w-[calc(100vw-2rem)] max-w-none translate-y-0 md:top-9 md:bottom-9 md:w-[min(1180px,calc(100vw-96px))] flex-col gap-0 overflow-hidden rounded-2xl bg-panel p-0 shadow-2xl sm:max-w-none"
+      >
+        <DialogDescription className="sr-only">Détail de la tâche</DialogDescription>
+        <div className="flex h-[52px] flex-none items-center gap-2.5 border-b pr-3 pl-5">
+          <span className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+            <span className="truncate">{project.name}</span>
+            {phase ? (
+              <>
+                <span aria-hidden>/</span>
+                <span className="flex flex-none items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="size-2 rounded-full"
+                    style={{ background: phaseColor(phase.position) }}
+                  />
+                  {phase.name}
+                </span>
+              </>
+            ) : null}
+            <span aria-hidden>/</span>
+            <span className="num flex-none text-foreground-2">{task?.key}</span>
+          </span>
+          <span className="flex-1" />
+          {task && index >= 0 ? (
+            <span className="num mr-1 hidden text-xs text-muted-foreground md:inline">
+              {index + 1} sur {siblings.length} dans {TASK_STATUS_LABELS[task.status]}
+            </span>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Tâche précédente (K)"
+            aria-keyshortcuts="K"
+            disabled={!previous}
+            onClick={() => previous && onNavigate(previous)}
+          >
+            <ChevronUp aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Tâche suivante (J)"
+            aria-keyshortcuts="J"
+            disabled={!next}
+            onClick={() => next && onNavigate(next)}
+          >
+            <ChevronDown aria-hidden />
+          </Button>
+          <span aria-hidden className="mx-1 h-[18px] w-px bg-input" />
+          {task ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Copier le lien"
+              onClick={() => void copyLink(project.id, task.key)}
+            >
+              <Link2 aria-hidden />
+            </Button>
+          ) : null}
+          <Button variant="ghost" size="icon" aria-label="Réduire en panneau" onClick={onCollapse}>
+            <Minimize2 aria-hidden />
+          </Button>
+          {task && canEdit ? <MoreActions task={task} onDelete={onDelete} /> : null}
+          <Button variant="ghost" size="icon" aria-label="Fermer (Échap)" onClick={onClose}>
+            <X aria-hidden />
+          </Button>
+        </div>
+
+        {!task ? (
+          <>
+            <DialogTitle className="sr-only">Tâche</DialogTitle>
+            <Loading />
+          </>
+        ) : (
+          <>
+            <div className="flex min-h-0 flex-1">
+              <div
+                ref={reading}
+                tabIndex={-1}
+                className="min-w-0 flex-1 overflow-y-auto outline-none"
+              >
+                <div className="mx-auto flex max-w-[720px] flex-col gap-[26px] px-6 pt-8 pb-6 lg:px-10">
+                  <div className="flex flex-col gap-3">
+                    <DialogTitle
+                      render={<div />}
+                      className="text-[26px] leading-[1.25] font-semibold tracking-[-0.02em]"
+                    >
+                      <TitleField
+                        key={`title-${task.title}`}
+                        value={task.title}
+                        disabled={!canEdit}
+                        large
+                        onSave={(title) => patch({ title })}
+                      />
+                    </DialogTitle>
+                    <DescriptionField
+                      key={`description-${task.description ?? ''}`}
+                      value={task.description ?? ''}
+                      disabled={!canEdit}
+                      large
+                      onSave={(description) =>
+                        patch(
+                          { description: description || null },
+                          { description: description ? description.slice(0, 200) : null },
+                        )
+                      }
+                    />
+                  </div>
+                  <Checklist
+                    task={task}
+                    base={base}
+                    canEdit={canEdit}
+                    projectId={project.id}
+                    large
+                  />
+                  <section aria-labelledby="task-activity" className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between">
+                      <h3 id="task-activity" className="text-sm font-semibold">
+                        Activité
+                      </h3>
+                      <div
+                        role="group"
+                        aria-label="Afficher"
+                        className="flex rounded-[9px] border p-[3px] text-xs"
+                      >
+                        {[
+                          { value: false, label: 'Commentaires' },
+                          { value: true, label: 'Tout l’historique' },
+                        ].map((option) => (
+                          <button
+                            key={option.label}
+                            type="button"
+                            aria-pressed={history === option.value}
+                            onClick={() => setHistory(option.value)}
+                            className="rounded-[7px] border border-transparent px-2.5 py-[3px] text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-input aria-pressed:bg-secondary aria-pressed:text-foreground"
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <ActivityList
+                      task={task}
+                      project={project}
+                      meId={meId}
+                      base={base}
+                      canComment={canComment}
+                      commentsOnly={!history}
+                    />
+                  </section>
+                </div>
+              </div>
+
+              <aside
+                aria-label="Propriétés"
+                className="hidden w-[320px] flex-none flex-col gap-[22px] overflow-y-auto border-l bg-background/40 px-5 pt-5 pb-6 md:flex"
+              >
+                <TaskFields
+                  task={task}
+                  project={project}
+                  tasks={tasks}
+                  meId={meId}
+                  canEdit={canEdit}
+                  patch={patch}
+                />
+                <div className="flex flex-col gap-2.5 border-t pt-[18px]">
+                  <h3 className="text-[11px] font-semibold tracking-[0.06em] text-subtle uppercase">
+                    Lien avec l’étape
+                  </h3>
+                  <CriterionCard task={task} project={project} canEdit={canEdit} patch={patch} />
+                  <Dependencies
+                    task={task}
+                    tasks={tasks}
+                    base={base}
+                    canEdit={canEdit}
+                    projectId={project.id}
+                    compact
+                  />
+                </div>
+                <div className="flex flex-col gap-2.5 border-t pt-[18px]">
+                  <h3 className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.06em] text-subtle uppercase">
+                    Fichiers
+                    <SoonTag className="ml-0 normal-case" />
+                  </h3>
+                  <p className="rounded-[10px] border border-dashed p-2 text-center text-xs text-muted-foreground">
+                    Déposez un fichier ici
+                  </p>
+                </div>
+                <p className="num border-t pt-[18px] text-xs leading-relaxed text-muted-foreground">
+                  Créée{author ? ` par ${author.name}` : ''} le{' '}
+                  {formatDay(task.createdAt.slice(0, 10))}
+                  {task.updatedAt ? (
+                    <>
+                      <br />
+                      Modifiée {whenLabel(task.updatedAt)}
+                    </>
+                  ) : null}
+                </p>
+              </aside>
+            </div>
+            {canComment ? (
+              <CommentComposer
+                projectId={project.id}
+                taskId={taskId}
+                base={base}
+                me={project.members.find((m) => m.userId === meId)}
+                wide
+              />
+            ) : null}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** The task's properties, as rows: status, assignee, due date, priority, phase, labels. */
+function TaskFields({
+  task,
+  project,
+  tasks,
+  meId,
+  canEdit,
+  patch,
+  withCriterion,
+}: {
+  task: Detail
+  project: Project
+  tasks: TaskSummary[]
+  meId: string
+  canEdit: boolean
+  patch: (fields: Partial<Detail>) => void
+  /** The panel shows the linked criterion among the fields; the window, in its own card. */
+  withCriterion?: boolean
+}) {
+  // The window's side column is narrower: its labels take less room.
+  const columns = withCriterion
+    ? 'grid-cols-[110px_minmax(0,1fr)]'
+    : 'grid-cols-[88px_minmax(0,1fr)]'
+  const phase = project.phases.find((p) => p.id === task.phaseId)
+  const due = task.dueDate ? dueLabel(task.dueDate, task.status) : null
+  const people = project.members
+  return (
+    <dl className={cn('grid gap-x-3 gap-y-1 text-[13px]', columns)}>
+      <Row label="Statut">
+        <FieldSelect
+          label="Statut"
+          disabled={!canEdit}
+          value={task.status}
+          items={TASK_STATUSES.map((status) => ({
+            value: status,
+            label: TASK_STATUS_LABELS[status],
+          }))}
+          render={(value) => (
+            <>
+              <StatusMark status={value as TaskStatus} />
+              {TASK_STATUS_LABELS[value as TaskStatus]}
+            </>
+          )}
+          onChange={(status) => patch({ status: status as TaskStatus })}
+        />
+      </Row>
+      <Row label="Responsable">
+        <FieldSelect
+          label="Responsable"
+          disabled={!canEdit}
+          value={task.assigneeId ?? NONE}
+          items={[
+            { value: NONE, label: 'Personne' },
+            ...people.map((member) => ({ value: member.userId, label: member.name })),
+          ]}
+          render={(value) => {
+            const member = people.find((m) => m.userId === value)
+            return member ? (
+              <>
+                <UserAvatar name={member.name} image={member.image} size="sm" />
+                {/* "(moi)" in the panel; the window's side column is too narrow for it. */}
+                {member.userId === meId && withCriterion ? `${member.name} (moi)` : member.name}
+              </>
+            ) : (
+              <span className="text-muted-foreground">Personne</span>
+            )
+          }}
+          onChange={(value) => patch({ assigneeId: value === NONE ? null : value })}
+        />
+      </Row>
+      <Row label="Échéance">
+        <div className="flex min-w-0 items-center gap-1">
+          <DateField
+            label="Échéance"
+            hideLabel
+            value={task.dueDate ?? ''}
+            placeholder="Aucune"
+            onChange={(dueDate) => canEdit && patch({ dueDate: dueDate || null })}
+            className={cn(
+              'min-w-0 flex-1 [&_button]:h-[30px] [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button]:text-[13px] [&_button]:hover:bg-foreground/5 dark:[&_button]:border-transparent dark:[&_button]:bg-transparent dark:[&_button]:hover:bg-foreground/5',
+              due?.late && '[&_button]:text-destructive-soft',
+              !canEdit && 'pointer-events-none',
+            )}
+          />
+          {task.dueDate && canEdit ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Retirer l’échéance"
+              onClick={() => patch({ dueDate: null })}
+            >
+              <X aria-hidden />
+            </Button>
+          ) : null}
+        </div>
+      </Row>
+      <Row label="Priorité">
+        <FieldSelect
+          label="Priorité"
+          disabled={!canEdit}
+          value={task.priority}
+          items={TASK_PRIORITIES.map((priority) => ({
+            value: priority,
+            label: TASK_PRIORITY_LABELS[priority],
+          }))}
+          render={(value) => (
+            <span className={cn(value === 'none' && 'text-muted-foreground')}>
+              {TASK_PRIORITY_LABELS[value as TaskPriority]}
+            </span>
+          )}
+          onChange={(priority) => patch({ priority: priority as TaskPriority })}
+        />
+      </Row>
+      <Row label="Étape">
+        <FieldSelect
+          label="Étape"
+          disabled={!canEdit}
+          value={task.phaseId ?? NONE}
+          items={[
+            { value: NONE, label: 'Aucune étape' },
+            ...project.phases.map((p) => ({ value: p.id, label: p.name })),
+          ]}
+          render={(value) => {
+            const p = project.phases.find((item) => item.id === value)
+            return p ? (
+              <>
+                <span
+                  aria-hidden
+                  className="size-2 rounded-full"
+                  style={{ background: phaseColor(p.position) }}
+                />
+                {p.name}
+              </>
+            ) : (
+              <span className="text-muted-foreground">Aucune étape</span>
+            )
+          }}
+          // Another phase drops the criterion of the former one (the API does the same).
+          onChange={(value) => patch({ phaseId: value === NONE ? null : value, criterionId: null })}
+        />
+      </Row>
+      {withCriterion && phase ? (
+        <Row label="Critère lié">
+          <CriterionSelect task={task} project={project} canEdit={canEdit} patch={patch} />
+        </Row>
+      ) : null}
+      <Row label="Étiquettes">
+        <LabelsField
+          value={task.labels}
+          known={[...new Set(tasks.flatMap((t) => t.labels))].sort((a, b) =>
+            a.localeCompare(b, 'fr'),
+          )}
+          disabled={!canEdit}
+          onChange={(labels) => patch({ labels })}
+        />
+      </Row>
+    </dl>
+  )
+}
+
+function CriterionSelect({
+  task,
+  project,
+  canEdit,
+  patch,
+}: {
+  task: Detail
+  project: Project
+  canEdit: boolean
+  patch: (fields: Partial<Detail>) => void
+}) {
+  const criteria = project.phases.find((p) => p.id === task.phaseId)?.criteria ?? []
+  return (
+    <FieldSelect
+      label="Critère lié"
+      disabled={!canEdit || criteria.length === 0}
+      value={task.criterionId ?? NONE}
+      items={[
+        { value: NONE, label: criteria.length > 0 ? 'Aucun' : 'Aucun critère' },
+        ...criteria.map((c) => ({ value: c.id, label: c.label })),
+      ]}
+      render={(value) => {
+        const c = criteria.find((item) => item.id === value)
+        return c ? (
+          <>
+            <CheckDot done={c.status === 'checked'} />
+            <span className="truncate">{c.label}</span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">
+            {criteria.length > 0 ? 'Aucun' : 'Aucun critère dans cette étape'}
+          </span>
+        )
+      }}
+      onChange={(value) => patch({ criterionId: value === NONE ? null : value })}
+    />
+  )
+}
+
+/** The exit criterion the task proves, and what that means (Tâche — grande fenêtre mockup). */
+function CriterionCard({
+  task,
+  project,
+  canEdit,
+  patch,
+}: {
+  task: Detail
+  project: Project
+  canEdit: boolean
+  patch: (fields: Partial<Detail>) => void
+}) {
+  const phase = project.phases.find((p) => p.id === task.phaseId)
+  if (!phase) {
+    return (
+      <p className="text-[13px] text-muted-foreground">
+        Hors étape : elle ne compte pour aucune validation.
+      </p>
+    )
+  }
+  const criterion = phase.criteria.find((c) => c.id === task.criterionId)
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border bg-card p-2">
+      <CriterionSelect task={task} project={project} canEdit={canEdit} patch={patch} />
+      <p className="px-2 pb-1 text-xs text-muted-foreground">
+        {criterion
+          ? criterion.status === 'checked'
+            ? `Critère de sortie de ${phase.name}, coché.`
+            : `Critère de sortie de ${phase.name} · se cochera quand ses tâches seront terminées.`
+          : phase.criteria.length > 0
+            ? `Liée à un critère de ${phase.name}, elle le cochera une fois terminée.`
+            : `${phase.name} n’a pas de critère de sortie.`}
+      </p>
+    </div>
   )
 }
 
@@ -461,10 +862,13 @@ function CheckDot({ done }: { done: boolean }) {
 function TitleField({
   value,
   disabled,
+  large,
   onSave,
 }: {
   value: string
   disabled: boolean
+  /** In the large window. */
+  large?: boolean
   onSave: (title: string) => void
 }) {
   const [draft, setDraft] = useState(value)
@@ -474,7 +878,15 @@ function TitleField({
     else if (title !== value) onSave(title)
   }
   return (
-    <h2 id="task-detail-title" className="text-xl leading-[1.3] font-semibold tracking-[-0.01em]">
+    <h2
+      id="task-detail-title"
+      className={cn(
+        'font-semibold',
+        large
+          ? 'text-[26px] leading-[1.25] tracking-[-0.02em]'
+          : 'text-xl leading-[1.3] tracking-[-0.01em]',
+      )}
+    >
       {disabled ? (
         value
       ) : (
@@ -505,16 +917,20 @@ function TitleField({
 function DescriptionField({
   value,
   disabled,
+  large,
   onSave,
 }: {
   value: string
   disabled: boolean
+  large?: boolean
   onSave: (description: string) => void
 }) {
+  const text = large ? 'text-[15px] leading-[1.65]' : 'text-sm leading-[1.55]'
+
   const [draft, setDraft] = useState(value)
   if (disabled) {
     return value ? (
-      <p className="text-sm leading-[1.55] whitespace-pre-line text-foreground-2">{value}</p>
+      <p className={cn(text, 'whitespace-pre-line text-foreground-2')}>{value}</p>
     ) : null
   }
   return (
@@ -531,7 +947,10 @@ function DescriptionField({
           event.currentTarget.blur()
         }
       }}
-      className="field-sizing-content -mx-1.5 min-h-[44px] w-[calc(100%+12px)] resize-none rounded-md bg-transparent px-1.5 py-1 text-sm leading-[1.55] text-foreground-2 outline-none placeholder:text-subtle hover:bg-foreground/4 focus-visible:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className={cn(
+        text,
+        'field-sizing-content -mx-1.5 min-h-[44px] w-[calc(100%+12px)] resize-none rounded-md bg-transparent px-1.5 py-1 text-foreground-2 outline-none placeholder:text-subtle hover:bg-foreground/4 focus-visible:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+      )}
     />
   )
 }
@@ -670,11 +1089,14 @@ function Checklist({
   base,
   canEdit,
   projectId,
+  large,
 }: {
   task: Detail
   base: string
   canEdit: boolean
   projectId: string
+  /** In the large window: a progress bar beside the count. */
+  large?: boolean
 }) {
   const change = useTaskChange(projectId)
   const [label, setLabel] = useState('')
@@ -706,13 +1128,21 @@ function Checklist({
   if (!canEdit && items.length === 0) return null
   return (
     <section aria-labelledby="task-checklist" className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between">
+      <div className={cn('flex items-center', large ? 'gap-3' : 'justify-between')}>
         <h3 id="task-checklist" className="text-sm font-semibold">
           Sous-tâches
         </h3>
         {items.length > 0 ? (
           <span className="num text-xs text-muted-foreground">
             {done} sur {items.length}
+          </span>
+        ) : null}
+        {large && items.length > 0 ? (
+          <span aria-hidden className="h-1 w-20 overflow-hidden rounded-full bg-foreground/10">
+            <span
+              className="block h-full rounded-full bg-success transition-[width]"
+              style={{ width: `${(done / items.length) * 100}%` }}
+            />
           </span>
         ) : null}
       </div>
@@ -799,12 +1229,15 @@ function Dependencies({
   base,
   canEdit,
   projectId,
+  compact,
 }: {
   task: Detail
   tasks: TaskSummary[]
   base: string
   canEdit: boolean
   projectId: string
+  /** Under "Lien avec l'étape" in the large window: its title is the section's. */
+  compact?: boolean
 }) {
   const change = useTaskChange(projectId)
   const [adding, setAdding] = useState(false)
@@ -836,7 +1269,7 @@ function Dependencies({
   if (!canEdit && task.blockedBy.length === 0 && task.blocking.length === 0) return null
   return (
     <section aria-labelledby="task-dependencies" className="flex flex-col gap-1">
-      <h3 id="task-dependencies" className="text-sm font-semibold">
+      <h3 id="task-dependencies" className={cn('text-sm font-semibold', compact && 'sr-only')}>
         Dépendances
       </h3>
       {task.blockedBy.length > 0 || canEdit ? (
@@ -1008,24 +1441,46 @@ function eventText(event: TaskEvent, project: Project) {
 }
 
 /** Changes and comments, oldest first: what happened to the task. */
-function Activity({
-  task,
-  project,
-  meId,
-  base,
-  canComment,
-}: {
+function Activity(props: {
   task: Detail
   project: Project
   meId: string
   base: string
   canComment: boolean
 }) {
+  return (
+    <section aria-labelledby="task-activity" className="flex flex-col gap-3.5">
+      <h3 id="task-activity" className="text-sm font-semibold">
+        Activité
+      </h3>
+      <ActivityList {...props} />
+    </section>
+  )
+}
+
+/** Changes and comments, oldest first; or the comments alone. */
+function ActivityList({
+  task,
+  project,
+  meId,
+  base,
+  canComment,
+  commentsOnly,
+}: {
+  task: Detail
+  project: Project
+  meId: string
+  base: string
+  canComment: boolean
+  commentsOnly?: boolean
+}) {
   type Item =
     | { type: 'event'; at: string; event: TaskEvent }
     | { type: 'comment'; at: string; comment: TaskComment }
   const items: Item[] = [
-    ...task.events.map((event) => ({ type: 'event' as const, at: event.createdAt, event })),
+    ...(commentsOnly
+      ? []
+      : task.events.map((event) => ({ type: 'event' as const, at: event.createdAt, event }))),
     ...task.comments.map((comment) => ({
       type: 'comment' as const,
       at: comment.createdAt,
@@ -1033,40 +1488,38 @@ function Activity({
     })),
   ].sort((a, b) => a.at.localeCompare(b.at))
 
+  if (items.length === 0) {
+    return <p className="text-[13px] text-muted-foreground">Pas encore de commentaire.</p>
+  }
   return (
-    <section aria-labelledby="task-activity" className="flex flex-col gap-3.5">
-      <h3 id="task-activity" className="text-sm font-semibold">
-        Activité
-      </h3>
-      <ol className="flex flex-col gap-3.5">
-        {items.map((item) =>
-          item.type === 'event' ? (
-            <li
-              key={item.event.id}
-              className="flex items-baseline gap-2 text-xs text-muted-foreground"
-            >
-              <span
-                aria-hidden
-                className="size-1.5 flex-none translate-y-[-1px] rounded-full bg-subtle"
-              />
-              <span>
-                {eventText(item.event, project)} · {whenLabel(item.event.createdAt)}
-              </span>
-            </li>
-          ) : (
-            <Comment
-              key={item.comment.id}
-              comment={item.comment}
-              mine={item.comment.authorId === meId}
-              canEdit={canComment}
-              base={base}
-              taskId={task.id}
-              projectId={project.id}
+    <ol className="flex flex-col gap-3.5">
+      {items.map((item) =>
+        item.type === 'event' ? (
+          <li
+            key={item.event.id}
+            className="flex items-baseline gap-2 text-xs text-muted-foreground"
+          >
+            <span
+              aria-hidden
+              className="size-1.5 flex-none translate-y-[-1px] rounded-full bg-subtle"
             />
-          ),
-        )}
-      </ol>
-    </section>
+            <span>
+              {eventText(item.event, project)} · {whenLabel(item.event.createdAt)}
+            </span>
+          </li>
+        ) : (
+          <Comment
+            key={item.comment.id}
+            comment={item.comment}
+            mine={item.comment.authorId === meId}
+            canEdit={canComment}
+            base={base}
+            taskId={task.id}
+            projectId={project.id}
+          />
+        ),
+      )}
+    </ol>
   )
 }
 
@@ -1201,11 +1654,14 @@ function CommentComposer({
   taskId,
   base,
   me,
+  wide,
 }: {
   projectId: string
   taskId: string
   base: string
   me?: { name: string; image: string | null }
+  /** In the large window: the shortcut always shown. */
+  wide?: boolean
 }) {
   const change = useTaskChange(projectId)
   const [body, setBody] = useState('')
@@ -1232,9 +1688,16 @@ function CommentComposer({
   }
 
   return (
-    <div className="flex flex-none items-start gap-2.5 border-t px-5 py-3.5">
-      {me ? <UserAvatar name={me.name} image={me.image} size="sm" className="mt-2" /> : null}
-      <div className="min-w-0 flex-1">
+    <div
+      className={cn(
+        'flex flex-none gap-2.5 border-t px-5',
+        wide ? 'items-center py-3' : 'items-start py-3.5',
+      )}
+    >
+      {me ? (
+        <UserAvatar name={me.name} image={me.image} size="sm" className={cn(!wide && 'mt-2')} />
+      ) : null}
+      <div className={cn('min-w-0 flex-1', wide && 'flex items-center gap-3')}>
         <label htmlFor={id} className="sr-only">
           Commenter
         </label>
@@ -1254,14 +1717,14 @@ function CommentComposer({
               event.currentTarget.blur()
             }
           }}
-          className="max-h-40 min-h-[38px]"
+          className="max-h-40 min-h-[38px] flex-1"
         />
-        {body.trim() ? (
-          <div className="mt-2 flex items-center justify-end gap-2">
+        {body.trim() || wide ? (
+          <div className={cn('flex flex-none items-center justify-end gap-2', !wide && 'mt-2')}>
             <span className="text-xs text-muted-foreground">
               <Kbd>Ctrl Entrée</Kbd>
             </span>
-            <Button size="sm" onClick={send}>
+            <Button size="sm" onClick={send} disabled={!body.trim()}>
               Envoyer
             </Button>
           </div>

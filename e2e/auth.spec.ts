@@ -448,8 +448,17 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expect(detail.getByRole('region', { name: 'Activité' })).toContainText(
     'Premier jet demain.',
   )
-  // Esc leaves the comment field, then closes the task.
+  // Esc leaves the comment field; Space enlarges the task, "Réduire" brings the panel back.
   await page.keyboard.press('Escape')
+  await page.keyboard.press('Space')
+  const big = page.getByRole('dialog', { name: 'Rédiger le bilan' })
+  await expect(big).toBeVisible()
+  await expect(page).toHaveURL(/agrandie=true/)
+  await expect(big).toContainText('1 sur 1 dans En cours')
+  await expect(big.getByRole('button', { name: 'Tâche suivante (J)' })).toBeDisabled()
+  await big.getByRole('button', { name: 'Réduire en panneau' }).click()
+  await expect(big).toBeHidden()
+  await expect(detail).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(detail).toBeHidden()
 

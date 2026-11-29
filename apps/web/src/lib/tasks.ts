@@ -86,6 +86,7 @@ export interface TaskDetail {
   sourceGateId: string | null
   completedAt: string | null
   createdAt: string
+  updatedAt: string
   createdBy: string | null
   checklist: ChecklistItem[]
   blockedBy: LinkedTask[]

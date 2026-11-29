@@ -105,7 +105,7 @@ Décisions : `docs/adr/0005-taches.md`. Règles : `packages/core/src/tasks.ts` ;
 - Numéros par projet (RSW-12) donnés par `insertTasks` (`apps/api/src/http/tasks.ts`), jamais réutilisés. Toute l'équipe hors invités modifie les tâches.
 - Les réserves d'une validation sont des tâches « Réserve » de la phase suivante. Une tâche liée à un critère le coche quand toutes ses tâches sont terminées (`syncCriterion`, à appeler après tout changement de statut, de critère ou de suppression).
 - L'activité d'une tâche (`task_event`) n'est pas le journal d'audit ; seule la suppression y est inscrite.
-- Côté web : `lib/tasks.ts` (requêtes sous la clé du projet, `useTaskChange` optimiste sur le tableau et le détail) ; tableau : `routes/_app/projets/$projectId_.taches.tsx` (filtres et tâche ouverte dans l'URL, `?tache=RSW-12`), `components/task-board.tsx` (dnd-kit : M saisit une carte au clavier, Espace l'ouvre), `components/task-detail.tsx` (panneau de détail). Une page place son action principale dans la barre du haut avec `TopBarAction`.
+- Côté web : `lib/tasks.ts` (requêtes sous la clé du projet, `useTaskChange` optimiste sur le tableau et le détail) ; tableau : `routes/_app/projets/$projectId_.taches.tsx` (filtres et tâche ouverte dans l'URL, `?tache=RSW-12`), `components/task-board.tsx` (dnd-kit : M saisit une carte au clavier, Espace l'ouvre), `components/task-detail.tsx` (panneau de détail `TaskDetail`, et grande fenêtre `TaskWindow` ouverte par Espace ou « Agrandir », `?agrandie=true`, K et J pour la tâche précédente ou suivante de la colonne). Une page place son action principale dans la barre du haut avec `TopBarAction`.
 
 ## Branches et versions
 
