@@ -8,7 +8,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@repo/ui/components/alert-dialog'
-import { Avatar, AvatarFallback } from '@repo/ui/components/avatar'
 import { Button, buttonVariants } from '@repo/ui/components/button'
 import {
   Dialog,
@@ -27,6 +26,7 @@ import { cn } from '@repo/ui/lib/utils'
 import { Link } from '@tanstack/react-router'
 import { Check, Hourglass, Link2, Plus } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
+import { UserAvatar } from '#components/user-avatar'
 import { useGateActions } from '#lib/gate-actions'
 import {
   canDecideOn,
@@ -38,14 +38,7 @@ import {
   personName,
   type Viewer,
 } from '#lib/gates'
-import {
-  daysBetween,
-  formatDay,
-  initials,
-  type Criterion,
-  type Gate,
-  type Project,
-} from '#lib/projects'
+import { daysBetween, formatDay, type Criterion, type Gate, type Project } from '#lib/projects'
 
 const day = (iso: string) => formatDay(iso.slice(0, 10))
 
@@ -305,9 +298,13 @@ function Approvers({ project, ids, viewer }: { project: Project; ids: string[]; 
     <span className="mr-auto flex items-center gap-2 text-[13px] text-muted-foreground">
       <span className="flex">
         {ids.map((id) => (
-          <Avatar key={id} size="sm" className="-ml-1.5 ring-2 ring-card first:ml-0">
-            <AvatarFallback>{initials(personName(project, id, ''))}</AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            key={id}
+            size="sm"
+            name={personName(project, id, '')}
+            image={project.members.find((m) => m.userId === id)?.image}
+            className="-ml-1.5 ring-2 ring-card first:ml-0"
+          />
         ))}
       </span>
       Validée par {ids.map((id) => personName(project, id, viewer.userId)).join(', ')}

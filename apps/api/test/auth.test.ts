@@ -36,6 +36,7 @@ describe('first-run setup', () => {
       role: 'admin',
     })
     expect(me.body.organizations).toHaveLength(1)
+    expect(Number.isNaN(Date.parse(me.body.organization.memberSince))).toBe(false)
   })
 
   it('can only run once, even when two requests race', async () => {

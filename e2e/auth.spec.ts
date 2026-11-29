@@ -492,6 +492,10 @@ test('sign-in link: the emailed link opens a session, once', async ({ page }) =>
   )
 })
 
+/** A 1×1 PNG: enough for the browser to frame and redraw at 256 px. */
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
 let secret = ''
 let backupCodes: string[] = []
 
@@ -499,7 +503,40 @@ test('two-factor authentication: set up from the account page', async ({ page })
   await page.goto('/connexion')
   await signIn(page, admin.email, newPassword)
   await accountMenu(page, 'Mon compte')
-  await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: admin.name })).toBeVisible()
+
+  // The name is shown, then edited on demand; Escape cancels.
+  const editName = page.getByRole('button', { name: 'Modifier le nom' })
+  await editName.click()
+  await page.getByRole('textbox', { name: 'Nom' }).fill('Claire Dupont-Martin')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { level: 1, name: admin.name })).toBeVisible()
+  await editName.click()
+  await page.getByRole('textbox', { name: 'Nom' }).fill('Claire Dupont-Martin')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Claire Dupont-Martin' })).toBeVisible()
+  // Back to the name the next steps expect.
+  await editName.click()
+  await page.getByRole('textbox', { name: 'Nom' }).fill(admin.name)
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: admin.name })).toBeVisible()
+
+  // A profile photo: framed, then shown in the side menu at once; removable.
+  await page.getByLabel('Choisir une photo').setInputFiles({
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+  })
+  const frame = page.getByRole('dialog', { name: 'Cadrer votre photo' })
+  await expect(frame.getByRole('img', { name: 'Aperçu de votre photo' })).toBeVisible()
+  await frame.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(frame).toBeHidden()
+  const menuPhoto = page.getByRole('button', { name: `Compte de ${admin.name}` }).locator('img')
+  await expect(menuPhoto).toHaveAttribute('src', /\/api\/users\/.+\/avatar\?v=\d+/)
+  await page.getByRole('button', { name: 'Changer la photo de profil' }).click()
+  await page.getByRole('menuitem', { name: 'Retirer la photo' }).click()
+  await expect(menuPhoto).toBeHidden()
+
   await page.getByRole('link', { name: 'Connexion et sécurité' }).click()
   await expect(page.getByText('Désactivée')).toBeVisible()
 

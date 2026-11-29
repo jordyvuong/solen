@@ -1,5 +1,4 @@
 import type { Decision } from '@repo/core'
-import { Avatar, AvatarFallback } from '@repo/ui/components/avatar'
 import { Badge } from '@repo/ui/components/badge'
 import { Button } from '@repo/ui/components/button'
 import { Field, FieldLabel } from '@repo/ui/components/field'
@@ -12,6 +11,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, Check, Link2, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
+import { UserAvatar } from '#components/user-avatar'
 import { ApiError } from '#lib/api'
 import { useGateActions } from '#lib/gate-actions'
 import {
@@ -26,7 +26,6 @@ import {
 } from '#lib/gates'
 import {
   formatDay,
-  initials,
   PROJECT_ROLE_LABELS,
   projectQuery,
   type Criterion,
@@ -412,9 +411,10 @@ function Discussion({ project, gate, viewer }: { project: Project; gate: Gate; v
               key={`${entry.kind}-${entry.gate.id}-${entry.at}`}
               className={cn('flex gap-3', !current && 'opacity-80')}
             >
-              <Avatar>
-                <AvatarFallback>{initials(personName(project, who, ''))}</AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                name={personName(project, who, '')}
+                image={project.members.find((m) => m.userId === who)?.image}
+              />
               <div className="min-w-0">
                 <div className="text-[13px]">
                   <span className="font-semibold">{name}</span>
@@ -540,9 +540,10 @@ function Decisions({
           const v = gate.validations.find((x) => x.approverId === id)
           return (
             <div key={id} className="flex items-center gap-3">
-              <Avatar>
-                <AvatarFallback>{initials(personName(project, id, ''))}</AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                name={personName(project, id, '')}
+                image={project.members.find((m) => m.userId === id)?.image}
+              />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">
                   {personName(project, id, viewer.userId)}

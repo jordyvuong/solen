@@ -3,8 +3,14 @@ import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from './api'
 
 export interface Me {
-  user: { id: string; name: string; email: string }
-  organization: { id: string; name: string; slug: string; memberCount: number } | null
+  user: { id: string; name: string; email: string; image: string | null }
+  organization: {
+    id: string
+    name: string
+    slug: string
+    memberCount: number
+    memberSince: string
+  } | null
   role: OrgRole | null
   organizations: { id: string; name: string }[]
   security: {

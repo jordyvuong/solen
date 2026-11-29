@@ -8,3 +8,4 @@ export * from './projects'
 export const authTables = { user, session, account, organization, member, invitation, twoFactor }
 export * from './gates'
 export * from './settings'
+export * from './avatars'

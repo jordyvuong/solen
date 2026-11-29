@@ -7,6 +7,9 @@
 @source "../../../packages/ui/src";
 
 @custom-variant dark (&:is(.dark *));
+/* base-nova components (slider, separator) style their orientation with these; Base UI sets data-orientation. */
+@custom-variant data-horizontal (&[data-orientation='horizontal']);
+@custom-variant data-vertical (&[data-orientation='vertical']);
 
 :root {
   /* Thème clair : provisoire, à dériver avant la v1.0 */

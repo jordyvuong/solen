@@ -18,6 +18,7 @@ export function meRouter({ db }: { db: Database }) {
         slug: schema.organization.slug,
         role: schema.member.role,
         requireTwoFactor: schema.organization.requireTwoFactor,
+        memberSince: schema.member.createdAt,
       })
       .from(schema.member)
       .innerJoin(schema.organization, eq(schema.organization.id, schema.member.organizationId))
@@ -30,13 +31,15 @@ export function meRouter({ db }: { db: Database }) {
       null
 
     res.json({
-      user: { id: user.id, name: user.name, email: user.email },
+      user: { id: user.id, name: user.name, email: user.email, image: user.image ?? null },
       organization: active
         ? {
             id: active.organizationId,
             name: active.name,
             slug: active.slug,
             memberCount: await memberCount(db, active.organizationId),
+            /** When the user joined it ("membre depuis novembre 2026"). */
+            memberSince: active.memberSince,
           }
         : null,
       role: active && isOrgRole(active.role) ? active.role : null,

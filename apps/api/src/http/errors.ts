@@ -23,6 +23,16 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(err.status).json({ error: err.code })
     return
   }
+  // Body parser (express.json, express.raw): the client's mistake, not ours.
+  const type = (err as { type?: string }).type
+  if (type === 'entity.too.large') {
+    res.status(413).json({ error: 'too_large' })
+    return
+  }
+  if (type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'invalid_body' })
+    return
+  }
   console.error(err)
   res.status(500).json({ error: 'internal_error' })
 }

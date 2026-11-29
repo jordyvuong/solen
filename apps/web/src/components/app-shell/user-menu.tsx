@@ -11,27 +11,9 @@ import { cn } from '@repo/ui/lib/utils'
 import { Link } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { GearIcon, PersonIcon } from '#components/icons'
+import { UserAvatar } from '#components/user-avatar'
 import { ROLE_LABELS } from '#lib/messages'
 import type { Me } from '#lib/session'
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/)
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase()
-}
-
-export function Avatar({ name, className }: { name: string; className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'inline-flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[#E4E4E7] text-[11px] font-semibold text-[#111113]',
-        className,
-      )}
-    >
-      {initials(name)}
-    </span>
-  )
-}
 
 /** Profile at the bottom of the side menu; opens the account menu. */
 export function UserMenu({
@@ -53,7 +35,7 @@ export function UserMenu({
           compact ? 'size-10 justify-center' : 'h-11 w-full px-1.5',
         )}
       >
-        <Avatar name={me.user.name} />
+        <UserAvatar name={me.user.name} image={me.user.image} className="size-[30px]" />
         {compact ? null : (
           <>
             <span className="min-w-0 flex-1 leading-tight">

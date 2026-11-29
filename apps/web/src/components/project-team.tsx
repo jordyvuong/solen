@@ -1,5 +1,4 @@
 import { PROJECT_ROLES, type ProjectRole } from '@repo/core'
-import { Avatar, AvatarFallback } from '@repo/ui/components/avatar'
 import { Button } from '@repo/ui/components/button'
 import {
   Dialog,
@@ -33,10 +32,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormMessage } from '#components/auth-shell'
+import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
 import { errorMessage } from '#lib/messages'
 import {
-  initials,
   organizationMembersQuery,
   PROJECT_ROLE_HINTS,
   PROJECT_ROLE_LABELS,
@@ -132,9 +131,7 @@ export function ProjectTeam({
       <ul className="flex flex-col gap-3">
         {project.members.map((member) => (
           <li key={member.userId} className="flex items-center gap-3">
-            <Avatar>
-              <AvatarFallback>{initials(member.name)}</AvatarFallback>
-            </Avatar>
+            <UserAvatar name={member.name} image={member.image} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">
                 {member.name}

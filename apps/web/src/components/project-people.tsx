@@ -1,5 +1,4 @@
 import { canBeApprover, PROJECT_ROLES, type ProjectRole } from '@repo/core'
-import { Avatar, AvatarFallback } from '@repo/ui/components/avatar'
 import { Button } from '@repo/ui/components/button'
 import { Checkbox } from '@repo/ui/components/checkbox'
 import {
@@ -24,9 +23,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Pencil, X } from 'lucide-react'
 import { SoonTag } from '#components/app-shell/soon'
 import { FormMessage } from '#components/auth-shell'
+import { UserAvatar } from '#components/user-avatar'
 import { errorMessage } from '#lib/messages'
 import {
-  initials,
   organizationMembersQuery,
   phaseColor,
   PROJECT_ROLE_LABELS,
@@ -127,9 +126,7 @@ export function ProjectPeople({
                   key={member.userId}
                   className="flex flex-wrap items-center gap-3 border-t px-3.5 py-2.5"
                 >
-                  <Avatar>
-                    <AvatarFallback>{initials(member.name)}</AvatarFallback>
-                  </Avatar>
+                  <UserAvatar name={member.name} image={member.image} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">
                       {member.name}
@@ -238,11 +235,13 @@ export function ProjectPeople({
                   ) : (
                     <span className="flex">
                       {chosen.map((id) => (
-                        <Avatar key={id} size="sm" className="-ml-1.5 ring-2 ring-card first:ml-0">
-                          <AvatarFallback>
-                            {initials(members.find((m) => m.userId === id)?.name ?? '?')}
-                          </AvatarFallback>
-                        </Avatar>
+                        <UserAvatar
+                          key={id}
+                          size="sm"
+                          name={members.find((m) => m.userId === id)?.name ?? '?'}
+                          image={members.find((m) => m.userId === id)?.image}
+                          className="-ml-1.5 ring-2 ring-card first:ml-0"
+                        />
                       ))}
                     </span>
                   )}
