@@ -154,7 +154,7 @@ describe('working on a task', () => {
     await tom.post(url).send({ label: 'Export' }).expect(201)
     await tom.patch(`${url}/${a.id}`).send({ done: true }).expect(200)
     const [card] = await tasksOf(lea, project.id)
-    expect(card).toMatchObject({ checklist: { total: 2, done: 1 } })
+    expect(card).toMatchObject({ checklist: { total: 2, done: 1 }, description: null })
     await tom.delete(`${url}/${a.id}`).expect(204)
     expect((await tasksOf(lea, project.id))[0]).toMatchObject({ checklist: { total: 1, done: 0 } })
   })

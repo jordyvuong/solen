@@ -1,6 +1,6 @@
 import { canEditProject, isReadOnly, PROJECT_COVER_COUNT, type PhaseStatus } from '@repo/core'
 import { Badge } from '@repo/ui/components/badge'
-import { Button } from '@repo/ui/components/button'
+import { Button, buttonVariants } from '@repo/ui/components/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +44,7 @@ import {
   type Phase,
   type Project,
 } from '#lib/projects'
+import { tasksQuery } from '#lib/tasks'
 
 /** The edit panel open on the page, in the URL: the palette opens it, Back closes it. */
 type Panel = 'projet' | 'phases'
@@ -174,17 +175,7 @@ function ProjectPage() {
             />
             <GettingStarted project={project} />
             <div className="grid gap-5 sm:grid-cols-2">
-              <SoonCard
-                icon={<TasksDoneIcon />}
-                title="Aucune tâche en cours"
-                description="Elles arrivent avec la prochaine version."
-                action={
-                  <>
-                    <Plus aria-hidden />
-                    Nouvelle tâche
-                  </>
-                }
-              />
+              <TasksCard project={project} />
               <SoonCard
                 icon={<FilesFolderIcon />}
                 title="Aucun fichier"
@@ -498,6 +489,43 @@ function SoonCard({
             {action}
             <SoonTag className="ml-0" />
           </Button>
+        </EmptyContent>
+      </Empty>
+    </section>
+  )
+}
+
+/** The way to the board, with what is left to do. */
+function TasksCard({ project }: { project: Project }) {
+  const { data: tasks } = useQuery(tasksQuery(project.id))
+  const open = tasks?.filter((task) => task.status !== 'done').length ?? 0
+  const done = (tasks?.length ?? 0) - open
+  return (
+    <section className="flex rounded-xl border bg-card">
+      <Empty className="justify-start">
+        <EmptyHeader>
+          <EmptyMedia className="[&_svg]:size-[22px]">
+            <TasksDoneIcon />
+          </EmptyMedia>
+          <EmptyTitle>
+            {open === 0
+              ? 'Aucune tâche en cours'
+              : `${open} tâche${open > 1 ? 's' : ''} à terminer`}
+          </EmptyTitle>
+          <EmptyDescription>
+            {done > 0
+              ? `${done} terminée${done > 1 ? 's' : ''}. Le tableau de l’équipe, étape par étape.`
+              : 'Le tableau de l’équipe, étape par étape.'}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent className="mt-auto">
+          <Link
+            to="/projets/$projectId/taches"
+            params={{ projectId: project.id }}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            Ouvrir les tâches
+          </Link>
         </EmptyContent>
       </Empty>
     </section>

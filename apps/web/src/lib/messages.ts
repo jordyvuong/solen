@@ -72,6 +72,12 @@ const AUTH_MESSAGES: Record<string, string> = {
   code_taken: 'Un autre projet de l’organisation a déjà ce code. Choisissez-en un autre.',
   undo_expired: 'Ce projet ne peut plus être annulé : il a été créé il y a plus de dix minutes.',
   too_many_phases: 'Un projet compte au plus 30 phases.',
+  assignee_not_in_project: 'Le responsable d’une tâche doit faire partie du projet.',
+  phase_not_in_project: 'Cette étape n’appartient pas au projet.',
+  criterion_not_in_phase: 'Une tâche ne peut prouver qu’un critère de son étape.',
+  blocker_not_in_project: 'Une tâche ne peut attendre qu’une tâche du même projet.',
+  dependency_cycle: 'Ces tâches s’attendraient l’une l’autre : choisissez-en une autre.',
+  too_many_items: 'Une tâche compte au plus 50 sous-tâches.',
 }
 
 /**

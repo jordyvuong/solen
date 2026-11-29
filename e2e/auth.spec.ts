@@ -386,6 +386,98 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     page.getByRole('region', { name: 'Pour sortir de Retour d’expérience' }),
   ).toBeVisible()
 
+  // The tasks: the board opens on the phase in progress.
+  await page.getByRole('link', { name: 'Ouvrir les tâches' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Tâches' })).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText('Refonte du site web / Tâches')
+  await expect(page.getByRole('button', { name: /Étape : Retour d’expérience/ })).toBeVisible()
+  await expect(page.getByText('Aucune tâche pour l’instant')).toBeVisible()
+
+  // C types a task in "À faire"; Enter makes room for the next one.
+  await page.keyboard.press('c')
+  const newTask = page.getByLabel('Titre de la nouvelle tâche')
+  await newTask.fill('Rédiger le bilan')
+  await newTask.press('Enter')
+  await newTask.fill('Envoyer le questionnaire')
+  await newTask.press('Enter')
+  await newTask.press('Escape')
+  const todo = page.getByRole('region', { name: 'À faire' })
+  await expect(todo.getByRole('button', { name: /^RSW-\d, / })).toHaveText([
+    /Envoyer le questionnaire/,
+    /Rédiger le bilan/,
+  ])
+
+  // A card opens its detail beside the board, its link in the URL.
+  await todo.getByRole('button', { name: 'RSW-1, Rédiger le bilan' }).click()
+  await expect(page).toHaveURL(/tache=RSW-1/)
+  const detail = page.getByRole('complementary', { name: 'Rédiger le bilan' })
+  await detail.getByRole('combobox', { name: 'Statut' }).click()
+  await page.getByRole('option', { name: 'En cours' }).click()
+  const inProgress = page.getByRole('region', { name: 'En cours' })
+  await expect(inProgress).toContainText('Rédiger le bilan')
+  await detail.getByLabel('Ajouter une sous-tâche').fill('Recueillir les retours')
+  await detail.getByLabel('Ajouter une sous-tâche').press('Enter')
+  await expect(detail).toContainText('0 sur 1')
+  await detail.getByText('Recueillir les retours').click()
+  await expect(detail.getByRole('checkbox', { name: 'Recueillir les retours' })).toBeChecked()
+  await expect(detail).toContainText('1 sur 1')
+  await expect(inProgress).toContainText('1/1')
+  await detail
+    .getByLabel('Description')
+    .fill('Synthèse des retours des participants et des prestataires.')
+  await detail.getByRole('combobox', { name: 'Responsable' }).click()
+  await page.getByRole('option', { name: admin.name }).click()
+  await detail.getByRole('combobox', { name: 'Priorité' }).click()
+  await page.getByRole('option', { name: 'Haute' }).click()
+  await detail.getByRole('button', { name: 'Ajouter' }).click()
+  await page.getByLabel('Chercher ou créer une étiquette').fill('Bilan')
+  await page.getByLabel('Chercher ou créer une étiquette').press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(inProgress).toContainText('Synthèse des retours')
+  await expect(inProgress).toContainText('Bilan')
+  await detail.getByRole('button', { name: 'Attendre une autre tâche' }).click()
+  await page.getByLabel('Chercher une tâche').fill('quest')
+  await page.getByRole('dialog').getByRole('button', { name: /RSW-2/ }).click()
+  await expect(detail.getByRole('region', { name: 'Dépendances' })).toContainText('RSW-2')
+  await expect(inProgress).toContainText('Bloquée')
+  await page.getByLabel('Commenter').fill('Premier jet demain.')
+  await page.getByLabel('Commenter').press('Control+Enter')
+  await expect(detail.getByRole('region', { name: 'Activité' })).toContainText(
+    `${admin.name} a déplacé la tâche en En cours`,
+  )
+  await expect(detail.getByRole('region', { name: 'Activité' })).toContainText(
+    'Premier jet demain.',
+  )
+  // Esc leaves the comment field, then closes the task.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(detail).toBeHidden()
+
+  // Dragged to another column.
+  const card = todo.getByRole('button', { name: 'RSW-2, Envoyer le questionnaire' })
+  const review = page.getByRole('region', { name: 'En revue' })
+  const from = await card.boundingBox()
+  const to = await review.boundingBox()
+  if (!from || !to) throw new Error('board not laid out')
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 12 })
+  await page.mouse.up()
+  await expect(review).toContainText('Envoyer le questionnaire')
+  await page.reload()
+  await expect(review).toContainText('Envoyer le questionnaire')
+
+  // Deleted at once, back with Ctrl Z.
+  await review.getByRole('button', { name: /Envoyer le questionnaire/ }).click()
+  await page.getByRole('complementary').getByRole('button', { name: 'Plus d’actions' }).click()
+  await page.getByRole('menuitem', { name: 'Supprimer la tâche' }).click()
+  await expect(review).not.toContainText('Envoyer le questionnaire')
+  await expect(page.getByText('Tâche supprimée')).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(review).toContainText('Envoyer le questionnaire')
+  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await expect(page.getByText('2 tâches à terminer')).toBeVisible()
+
   // A right click on the project in the menu offers the same actions.
   await page
     .getByRole('navigation', { name: 'Navigation principale' })

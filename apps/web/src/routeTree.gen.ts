@@ -26,6 +26,7 @@ import { Route as AppParametresValidationsRouteImport } from './routes/_app/para
 import { Route as AppProjetsProjectIdRouteImport } from './routes/_app/projets/$projectId'
 import { Route as AppProjetsCorbeilleRouteImport } from './routes/_app/projets/corbeille'
 import { Route as AppProjetsNouveauRouteImport } from './routes/_app/projets/nouveau'
+import { Route as AppProjetsProjectIdTachesRouteImport } from './routes/_app/projets/$projectId_.taches'
 import { Route as AppProjetsProjectIdValidationsGateIdRouteImport } from './routes/_app/projets/$projectId_.validations.$gateId'
 
 const AppRoute = AppRouteImport.update({
@@ -112,6 +113,12 @@ const AppProjetsNouveauRoute = AppProjetsNouveauRouteImport.update({
   path: '/projets/nouveau',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjetsProjectIdTachesRoute =
+  AppProjetsProjectIdTachesRouteImport.update({
+    id: '/projets/$projectId_/taches',
+    path: '/projets/$projectId/taches',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjetsProjectIdValidationsGateIdRoute =
   AppProjetsProjectIdValidationsGateIdRouteImport.update({
     id: '/projets/$projectId_/validations/$gateId',
@@ -135,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte/': typeof AppCompteIndexRoute
+  '/projets/$projectId/taches': typeof AppProjetsProjectIdTachesRoute
   '/projets/$projectId/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
 export interface FileRoutesByTo {
@@ -152,6 +160,7 @@ export interface FileRoutesByTo {
   '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte': typeof AppCompteIndexRoute
+  '/projets/$projectId/taches': typeof AppProjetsProjectIdTachesRoute
   '/projets/$projectId/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
 export interface FileRoutesById {
@@ -173,6 +182,7 @@ export interface FileRoutesById {
   '/_app/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/_app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/_app/compte/': typeof AppCompteIndexRoute
+  '/_app/projets/$projectId_/taches': typeof AppProjetsProjectIdTachesRoute
   '/_app/projets/$projectId_/validations/$gateId': typeof AppProjetsProjectIdValidationsGateIdRoute
 }
 export interface FileRouteTypes {
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte/'
+    | '/projets/$projectId/taches'
     | '/projets/$projectId/validations/$gateId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte'
+    | '/projets/$projectId/taches'
     | '/projets/$projectId/validations/$gateId'
   id:
     | '__root__'
@@ -230,6 +242,7 @@ export interface FileRouteTypes {
     | '/_app/projets/corbeille'
     | '/_app/projets/nouveau'
     | '/_app/compte/'
+    | '/_app/projets/$projectId_/taches'
     | '/_app/projets/$projectId_/validations/$gateId'
   fileRoutesById: FileRoutesById
 }
@@ -360,6 +373,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjetsNouveauRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projets/$projectId_/taches': {
+      id: '/_app/projets/$projectId_/taches'
+      path: '/projets/$projectId/taches'
+      fullPath: '/projets/$projectId/taches'
+      preLoaderRoute: typeof AppProjetsProjectIdTachesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projets/$projectId_/validations/$gateId': {
       id: '/_app/projets/$projectId_/validations/$gateId'
       path: '/projets/$projectId/validations/$gateId'
@@ -392,6 +412,7 @@ interface AppRouteChildren {
   AppProjetsProjectIdRoute: typeof AppProjetsProjectIdRoute
   AppProjetsCorbeilleRoute: typeof AppProjetsCorbeilleRoute
   AppProjetsNouveauRoute: typeof AppProjetsNouveauRoute
+  AppProjetsProjectIdTachesRoute: typeof AppProjetsProjectIdTachesRoute
   AppProjetsProjectIdValidationsGateIdRoute: typeof AppProjetsProjectIdValidationsGateIdRoute
 }
 
@@ -403,6 +424,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjetsProjectIdRoute: AppProjetsProjectIdRoute,
   AppProjetsCorbeilleRoute: AppProjetsCorbeilleRoute,
   AppProjetsNouveauRoute: AppProjetsNouveauRoute,
+  AppProjetsProjectIdTachesRoute: AppProjetsProjectIdTachesRoute,
   AppProjetsProjectIdValidationsGateIdRoute:
     AppProjetsProjectIdValidationsGateIdRoute,
 }

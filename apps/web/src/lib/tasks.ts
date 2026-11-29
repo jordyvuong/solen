@@ -1,0 +1,239 @@
+import { RESERVATION_LABEL, type TaskPriority, type TaskStatus } from '@repo/core'
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { api } from './api'
+import { errorMessage } from './messages'
+import { PROJECTS_KEY } from './projects'
+
+// Shapes of /api/projects/:id/tasks (apps/api/src/routes/tasks.ts).
+
+/** A card of the board. */
+export interface TaskSummary {
+  id: string
+  /** "RSW-12". */
+  key: string
+  number: number
+  title: string
+  /** Its first 200 characters. */
+  description: string | null
+  status: TaskStatus
+  priority: TaskPriority
+  assigneeId: string | null
+  dueDate: string | null
+  phaseId: string | null
+  labels: string[]
+  rank: number
+  criterionId: string | null
+  sourceGateId: string | null
+  completedAt: string | null
+  createdAt: string
+  checklist: { total: number; done: number }
+  comments: number
+  blockedBy: string[]
+  /** Waits on a task still open. */
+  blocked: boolean
+}
+
+export interface ChecklistItem {
+  id: string
+  label: string
+  done: boolean
+  position: number
+}
+
+export interface LinkedTask {
+  id: string
+  key: string
+  number: number
+  title: string
+  status: TaskStatus
+}
+
+export interface TaskComment {
+  id: string
+  authorId: string | null
+  authorName: string | null
+  authorImage: string | null
+  body: string
+  createdAt: string
+  editedAt: string | null
+}
+
+export interface TaskEvent {
+  id: string
+  actorId: string | null
+  actorName: string | null
+  kind: string
+  data: { from?: unknown; to?: unknown }
+  createdAt: string
+}
+
+/** A task as its detail panel shows it. */
+export interface TaskDetail {
+  id: string
+  key: string
+  number: number
+  title: string
+  description: string | null
+  status: TaskStatus
+  priority: TaskPriority
+  assigneeId: string | null
+  dueDate: string | null
+  phaseId: string | null
+  labels: string[]
+  rank: number
+  criterionId: string | null
+  sourceGateId: string | null
+  completedAt: string | null
+  createdAt: string
+  createdBy: string | null
+  checklist: ChecklistItem[]
+  blockedBy: LinkedTask[]
+  blocking: LinkedTask[]
+  comments: TaskComment[]
+  /** Oldest first. */
+  events: TaskEvent[]
+}
+
+/** Under the project's key: a project change (realtime.ts) refreshes its tasks too. */
+export const tasksKey = (projectId: string) => [...PROJECTS_KEY, projectId, 'tasks'] as const
+
+export const tasksQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: tasksKey(projectId),
+    queryFn: async () =>
+      (await api<{ tasks: TaskSummary[] }>(`/projects/${projectId}/tasks`)).tasks,
+  })
+
+export const taskQuery = (projectId: string, taskId: string) =>
+  queryOptions({
+    queryKey: [...tasksKey(projectId), taskId],
+    queryFn: () => api<TaskDetail>(`/projects/${projectId}/tasks/${taskId}`),
+  })
+
+/** A task shown before the API answers: no link, no detail until it has its real id. */
+export const isPendingTask = (task: { id: string }) => task.id.startsWith('pending-')
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: 'À faire',
+  in_progress: 'En cours',
+  in_review: 'En revue',
+  done: 'Terminé',
+}
+
+export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
+  none: 'Aucune',
+  low: 'Basse',
+  medium: 'Moyenne',
+  high: 'Haute',
+  urgent: 'Urgente',
+}
+
+// Label colours (Tâches mockup): a few tints, picked from the label's text so a
+// label keeps its colour everywhere. Reservations stand out in amber.
+const LABEL_TINTS = [
+  'bg-violet-500/16 text-violet-300',
+  'bg-sky-400/14 text-sky-300',
+  'bg-emerald-500/14 text-emerald-300',
+  'bg-pink-500/14 text-pink-300',
+  'bg-orange-500/14 text-orange-300',
+  'bg-teal-400/14 text-teal-300',
+] as const
+
+export function labelTint(label: string) {
+  if (label === RESERVATION_LABEL) return 'bg-warning/16 text-warning'
+  let hash = 0
+  for (const char of label.toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) | 0
+  return LABEL_TINTS[Math.abs(hash) % LABEL_TINTS.length]
+}
+
+const todayIso = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T12:00:00Z`) / 86_400_000)
+
+const shortDay = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
+
+/**
+ * A due date as a card tells it: "Aujourd'hui", "Demain", "Hier", else "2 déc.".
+ * `late`: past, and the task still open.
+ */
+export function dueLabel(dueDate: string, status: TaskStatus, today = todayIso()) {
+  const days = dayNumber(dueDate) - dayNumber(today)
+  const text =
+    days === 0
+      ? 'Aujourd’hui'
+      : days === 1
+        ? 'Demain'
+        : days === -1
+          ? 'Hier'
+          : shortDay.format(new Date(`${dueDate}T12:00:00Z`))
+  return { text, late: days < 0 && status !== 'done', soon: days >= 0 && days <= 1 }
+}
+
+const dateTime = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
+
+/** "à l'instant", "il y a 5 min", "hier", "21 nov.": when something happened. */
+export function whenLabel(iso: string, now = Date.now()) {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000)
+  if (minutes < 1) return 'à l’instant'
+  if (minutes < 60) return `il y a ${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `il y a ${hours} h`
+  if (hours < 48) return 'hier'
+  return dateTime.format(new Date(iso))
+}
+
+/** A change to the board: what the screen shows at once, and the request that makes it real. */
+export interface TaskChange {
+  /** Applied to the board's cards. */
+  board?: (tasks: TaskSummary[]) => TaskSummary[]
+  /** Applied to the open detail, if it is this task's. */
+  detail?: { taskId: string; apply: (task: TaskDetail) => TaskDetail }
+  request: () => Promise<unknown>
+}
+
+/**
+ * Applies a task change at once (optimistic, CLAUDE.md), sends it, and rolls
+ * back with the API's reason if it is refused. Then the project refetches: its
+ * tasks, and its criteria a task may have checked.
+ */
+export function useTaskChange(projectId: string) {
+  const queryClient = useQueryClient()
+  const boardKey = tasksQuery(projectId).queryKey
+
+  return useMutation({
+    mutationFn: (change: TaskChange) => change.request(),
+    onMutate: async (change) => {
+      const detailKey = change.detail
+        ? taskQuery(projectId, change.detail.taskId).queryKey
+        : undefined
+      await queryClient.cancelQueries({ queryKey: boardKey })
+      const board = queryClient.getQueryData(boardKey)
+      const detail = detailKey ? queryClient.getQueryData(detailKey) : undefined
+      if (change.board) {
+        const apply = change.board
+        queryClient.setQueryData(boardKey, (current) => (current ? apply(current) : current))
+      }
+      if (detailKey && change.detail) {
+        const apply = change.detail.apply
+        queryClient.setQueryData(detailKey, (current) => (current ? apply(current) : current))
+      }
+      return { board, detail, detailKey }
+    },
+    onError: (error, _change, context) => {
+      if (context?.board) queryClient.setQueryData(boardKey, context.board)
+      if (context?.detailKey && context.detail) {
+        queryClient.setQueryData(context.detailKey, context.detail)
+      }
+      toast.error(errorMessage(error))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, projectId] }),
+  })
+}

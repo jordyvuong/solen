@@ -554,6 +554,9 @@ export function registerTaskRoutes(router: Router, { db, scope, audited, notify 
   })
 }
 
+/** What a card carries of a description: enough for its two lines. */
+const CARD_DESCRIPTION_MAX = 200
+
 /** The cards of a project's board. */
 async function summaries(db: Database, project: Project) {
   const tasks = await db
@@ -592,6 +595,8 @@ async function summaries(db: Database, project: Project) {
       key: taskKey(project.code, task.number),
       number: task.number,
       title: task.title,
+      /** Its start: the card shows two lines. */
+      description: task.description ? task.description.slice(0, CARD_DESCRIPTION_MAX) : null,
       status: task.status,
       priority: task.priority,
       assigneeId: task.assigneeId,

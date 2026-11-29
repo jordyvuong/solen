@@ -10,6 +10,7 @@ import { NewProjectProvider } from '#components/new-project-dialog'
 import type { Me } from '#lib/session'
 import { CommandPalette } from './command-palette'
 import { Sidebar } from './sidebar'
+import { TopBarSlotContext } from './top-bar-context'
 
 const SIDEBAR_KEY = 'ariane.sidebar'
 
@@ -23,15 +24,17 @@ function readSidebarPreference() {
 
 /**
  * Breadcrumb of the deepest route that declares a page name (`staticData.title`),
- * followed by the item it shows when its loader returns one (`{ crumb }`, a project).
+ * followed by the item it shows when its loader returns one (`{ crumb }`, a project),
+ * and the part of that item it shows (`{ section }`: "Vincennes / Tâches").
  */
 function usePageCrumbs() {
   const matches = useMatches()
   const match = matches.findLast((m) => m.staticData.title)
-  const crumb = (match?.loaderData as { crumb?: string } | undefined)?.crumb
+  const data = match?.loaderData as { crumb?: string; section?: string } | undefined
   return {
     title: match?.staticData.title ?? 'Accueil',
-    crumb,
+    crumb: data?.crumb,
+    section: data?.section,
     focus: match?.staticData.focus ?? false,
   }
 }
@@ -57,11 +60,12 @@ export function AppShell({
   onSignOut: () => void
   children: ReactNode
 }) {
-  const { title, crumb, focus } = usePageCrumbs()
+  const { title, crumb, section, focus } = usePageCrumbs()
   const close = useClose()
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarPreference)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null)
 
   function toggleSidebar() {
     setSidebarOpen((open) => {
@@ -141,14 +145,21 @@ export function AppShell({
                     <Menu aria-hidden />
                   </Button>
                 )}
-                <p className="min-w-0 truncate text-[15px]">
+                <p className={`min-w-0 truncate text-[15px] ${section ? 'flex' : ''}`}>
                   {/* Beside a project name, the organization (also atop the menu) waits for wide screens. */}
                   <span
                     className={`hidden text-muted-foreground ${crumb ? '2xl:inline' : 'sm:inline'}`}
                   >
                     {me.organization?.name ?? 'Ariane'} /{' '}
                   </span>
-                  {crumb ? (
+                  {crumb && section ? (
+                    // The project's name gives way first: the section stays whole.
+                    <span className="flex min-w-0">
+                      <span className="min-w-0 truncate text-muted-foreground">{crumb}</span>
+                      <span className="flex-none whitespace-pre text-muted-foreground"> / </span>
+                      <span className="flex-none font-medium">{section}</span>
+                    </span>
+                  ) : crumb ? (
                     <>
                       <span className="hidden text-muted-foreground sm:inline">{title} / </span>
                       <span className="font-medium">{crumb}</span>
@@ -188,11 +199,14 @@ export function AppShell({
                     </Button>
                   </span>
                 ) : null}
-                {/* "Nouvelle tâche" (T) joins the bar with tasks. */}
+                {/* The page's main action ("Nouvelle tâche" on the board): TopBarAction. */}
+                <div ref={setTopBarSlot} className="contents" />
               </div>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+            <TopBarSlotContext value={topBarSlot}>
+              <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+            </TopBarSlotContext>
           </div>
         </div>
 
