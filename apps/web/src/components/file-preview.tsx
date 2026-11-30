@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui/components/too
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Download, RotateCcw, Upload } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { FileIcon } from '#components/project-files'
 import { Shortcut } from '#components/shortcut'
@@ -60,18 +60,57 @@ export function FilePreview({
   const [last, setLast] = useState(file)
   if (file && file !== last) setLast(file)
   const shown = file ?? last
+  const popup = useRef<HTMLDivElement>(null)
+  const index = shown ? siblings.findIndex((sibling) => sibling.id === shown.id) : -1
+  const previous = index > 0 ? siblings[index - 1] : undefined
+  const next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : undefined
+
+  /**
+   * Goes to another file. Its preview replaces this one, and the button that had
+   * the focus goes with it: the focus comes back to the dialog, so the next
+   * arrow still reaches it.
+   */
+  function go(fileId: string) {
+    onOpen(fileId)
+    requestAnimationFrame(() => {
+      if (!popup.current?.contains(document.activeElement)) popup.current?.focus()
+    })
+  }
+
+  /** ← and → for the neighbouring files, V for a new version (not while typing). */
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (!shown || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
+    if ((event.target as HTMLElement).closest('input, textarea, [role="menu"]')) return
+    if (event.key === 'ArrowLeft' && previous) {
+      event.preventDefault()
+      go(previous.id)
+    } else if (event.key === 'ArrowRight' && next) {
+      event.preventDefault()
+      go(next.id)
+    } else if (event.key.toLowerCase() === 'v' && canEdit) {
+      event.preventDefault()
+      onNewVersion(shown.id)
+    }
+  }
+
   return (
     <Dialog open={file !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex h-[min(88vh,900px)] w-[min(96vw,1200px)] max-w-none flex-col gap-0 p-0 sm:max-w-none">
+      {/* Keys are handled here: the dialog stays while the file inside it changes. */}
+      <DialogContent
+        ref={popup}
+        onKeyDown={onKeyDown}
+        className="flex h-[min(88vh,900px)] w-[min(96vw,1200px)] max-w-none flex-col gap-0 p-0 sm:max-w-none"
+      >
         {shown ? (
           <Preview
             key={shown.id}
             projectId={projectId}
             file={shown}
-            siblings={siblings}
+            previous={previous}
+            next={next}
             showVersions={showVersions}
             canEdit={canEdit}
-            onOpen={onOpen}
+            onOpen={go}
             onNewVersion={onNewVersion}
           />
         ) : null}
@@ -83,7 +122,8 @@ export function FilePreview({
 function Preview({
   projectId,
   file,
-  siblings,
+  previous,
+  next,
   showVersions,
   canEdit,
   onOpen,
@@ -91,7 +131,8 @@ function Preview({
 }: {
   projectId: string
   file: ProjectFile
-  siblings: ProjectFile[]
+  previous: ProjectFile | undefined
+  next: ProjectFile | undefined
   showVersions: boolean
   canEdit: boolean
   onOpen: (fileId: string) => void
@@ -103,10 +144,6 @@ function Preview({
     ...versionsQuery(projectId, file.id),
     enabled: showVersions,
   })
-  const index = siblings.findIndex((sibling) => sibling.id === file.id)
-  const previous = index > 0 ? siblings[index - 1] : undefined
-  const next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : undefined
-
   const restore = useFilesChange(
     projectId,
     (number: number) =>
@@ -123,22 +160,6 @@ function Preview({
     setShown(file.version)
   }
 
-  /** ← and → for the neighbouring files, V for a new version (not while typing). */
-  function onKeyDown(event: React.KeyboardEvent) {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
-    if ((event.target as HTMLElement).closest('input, textarea, [role="menu"]')) return
-    if (event.key === 'ArrowLeft' && previous) {
-      event.preventDefault()
-      onOpen(previous.id)
-    } else if (event.key === 'ArrowRight' && next) {
-      event.preventDefault()
-      onOpen(next.id)
-    } else if (event.key.toLowerCase() === 'v' && canEdit) {
-      event.preventDefault()
-      onNewVersion(file.id)
-    }
-  }
-
   const version = versions?.find((v) => v.number === shown)
   const current = shown === file.version
   const contentType = version?.contentType ?? file.contentType
@@ -148,8 +169,7 @@ function Preview({
     : versionUrl(projectId, file.id, shown, { download: true })
 
   return (
-    // Keys are handled here, on the dialog itself: they reach it from any of its buttons.
-    <div className="contents" onKeyDown={onKeyDown}>
+    <>
       <DialogHeader className="flex-none flex-row items-center gap-3 border-b px-4 py-3 pr-14">
         <FileIcon file={file} />
         <div className="min-w-0 flex-1">
@@ -305,7 +325,7 @@ function Preview({
           </aside>
         ) : null}
       </div>
-    </div>
+    </>
   )
 }
 

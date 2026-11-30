@@ -843,6 +843,11 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   await page.keyboard.press('ArrowRight')
   const image = page.getByRole('dialog', { name: 'maquette.png' })
   await expect(image.getByRole('img', { name: 'Aperçu de maquette.png' })).toBeVisible()
+  // Back and forth, as many times as wanted: the arrows keep working.
+  for (const name of ['brief.txt', 'maquette.png', 'brief.txt', 'maquette.png']) {
+    await page.keyboard.press(name === 'brief.txt' ? 'ArrowLeft' : 'ArrowRight')
+    await expect(page.getByRole('dialog', { name })).toBeVisible()
+  }
   await page.keyboard.press('Escape')
   await expect(image).toBeHidden()
   await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toContainText('v4')
