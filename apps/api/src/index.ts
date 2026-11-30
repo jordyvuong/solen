@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { createDb } from '@repo/db'
-import { createClamavScanner, createLocalStorage, noScanner } from '@repo/storage'
+import { createClamavScanner, createStorageFromConfig, noScanner } from '@repo/storage'
 import { Redis } from 'ioredis'
 import { createApp } from './app'
 import { createAuditLogger } from './audit'
@@ -50,7 +50,7 @@ const app = createApp({
     publish: (organizationId, message) => realtime.publish(organizationId, message),
     enqueueEmail: emails.enqueueEmail,
     appUrl: env.APP_URL,
-    storage: createLocalStorage(env.STORAGE_DIR),
+    storage: createStorageFromConfig(env.STORAGE),
     scanner,
     fileMaxBytes: env.FILE_MAX_MB * 1024 * 1024,
   },

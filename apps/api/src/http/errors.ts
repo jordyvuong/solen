@@ -1,4 +1,4 @@
-import { InvalidKeyError } from '@repo/storage'
+import { InvalidKeyError, StorageNotFoundError } from '@repo/storage'
 import type { ErrorRequestHandler, RequestHandler } from 'express'
 import { z } from 'zod'
 
@@ -27,6 +27,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   // A path the storage refuses (too long for the disk): the request asked for it.
   if (err instanceof InvalidKeyError) {
     res.status(400).json({ error: 'path_too_long' })
+    return
+  }
+  // The database knows a file the storage no longer holds.
+  if (err instanceof StorageNotFoundError) {
+    res.status(404).json({ error: 'not_found' })
     return
   }
   // Body parser (express.json, express.raw): the client's mistake, not ours.

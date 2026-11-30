@@ -7,6 +7,14 @@ export class FileTooLargeError extends Error {
   }
 }
 
+/** Nothing is stored under this key. Every driver raises it from `read`. */
+export class StorageNotFoundError extends Error {
+  constructor(key: string) {
+    super(`Nothing stored at ${JSON.stringify(key)}`)
+    this.name = 'StorageNotFoundError'
+  }
+}
+
 export class InvalidKeyError extends Error {
   constructor(key: string) {
     super(`Invalid storage key: ${JSON.stringify(key)}`)

@@ -1,7 +1,12 @@
 import type { Readable } from 'node:stream'
 
 export { createLocalStorage } from './local'
-export { assertKey, FileTooLargeError, InvalidKeyError } from './keys'
+export { createS3Storage, type S3Config } from './s3'
+export { createWebdavStorage, type WebdavConfig } from './webdav'
+export { createStorageFromConfig, type StorageConfig } from './factory'
+export { storageConfigFromEnv, StorageEnvError, type StorageEnv } from './env'
+export { guardedLookup } from './network'
+export { assertKey, FileTooLargeError, InvalidKeyError, StorageNotFoundError } from './keys'
 export {
   createClamavScanner,
   noScanner,
@@ -26,8 +31,12 @@ export interface Storage {
    * `FileTooLargeError` past `maxBytes`. Returns its size and SHA-256.
    */
   write(key: string, content: Readable, options?: { maxBytes?: number }): Promise<WrittenFile>
+  /** Raises `StorageNotFoundError` when nothing is stored there. */
   read(key: string): Promise<Readable>
-  /** Its size, or null if nothing is stored there. */
+  /**
+   * Its size, or null if nothing is stored there. A folder that holds something
+   * answers `{ size: 0 }`: the callers only ask whether there is anything.
+   */
   stat(key: string): Promise<{ size: number } | null>
   /** Moves a file, or a folder with everything under it. Creates the parents. */
   move(from: string, to: string): Promise<void>

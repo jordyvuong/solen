@@ -1,8 +1,8 @@
-import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import { request as httpRequest, type IncomingMessage } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import type { LookupFunction } from 'node:net'
 import { isBlockedHost, isPublicAddress, pageTitle } from '@repo/core'
+import { guardedLookup } from '@repo/storage'
 
 /** What the check found: the page answers, it exists but is private, or nothing answers. */
 export type LinkStatus = 'ok' | 'restricted' | 'unreachable'
@@ -41,26 +41,6 @@ export function checkLinkUrl(
   if (isLiteral(host)) return isAllowed(host) ? url : null
   if (isBlockedHost(host)) return null
   return url
-}
-
-/**
- * Resolves the name, and refuses it when any of its addresses is not public:
- * the connection is made to the address checked here, so a name cannot point to
- * a private server between the check and the request (DNS rebinding).
- */
-function guardedLookup(isAllowed: (address: string) => boolean): LookupFunction {
-  return (hostname, options, callback) => {
-    dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
-      if (error) return callback(error, '', 0)
-      const list = addresses as unknown as LookupAddress[]
-      if (list.length === 0 || list.some((entry) => !isAllowed(entry.address))) {
-        return callback(Object.assign(new Error('blocked address'), { code: 'EBLOCKED' }), '', 0)
-      }
-      if (options.all)
-        return (callback as unknown as (e: null, a: LookupAddress[]) => void)(null, list)
-      callback(null, list[0]!.address, list[0]!.family)
-    })
-  }
 }
 
 function get(

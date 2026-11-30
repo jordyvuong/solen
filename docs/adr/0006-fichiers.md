@@ -42,4 +42,5 @@ Les fichiers ouvrent la v0.2. Le cahier des charges veut une arborescence par pr
 - L'hébergeur fait tourner ClamAV à côté d'Ariane (service `clamav` du docker compose, image `clamav/clamav-debian`, signatures mises à jour chaque jour par freshclam) et règle sa taille maximale d'analyse sur `FILE_MAX_MB`.
 - L'hébergeur sauvegarde le dossier `STORAGE_DIR` (volume `/data/storage` dans l'image) avec la base.
 - S3 et WebDAV n'auront qu'à implémenter l'interface ; le déplacement d'un dossier y coûtera une copie par fichier.
-- À venir : S3 et WebDAV, page Paramètres → Stockage.
+- Pilotes S3 et WebDAV (2026-11-30) : même interface, même arborescence lisible (`STORAGE_DRIVER`, `S3_*`, `WEBDAV_*` dans le `.env`). Sur S3 un dossier n'existe pas : le déplacer ou le supprimer agit sur tous les objets dessous (copie, puis suppression des sources ; en cas d'échec les copies sont défaites). Sur WebDAV, un dépôt est écrit dans `.tmp/` puis déplacé. `STORAGE_PRIVATE_NETWORK=deny` refuse un serveur de stockage sur un réseau privé (autorisé par défaut : un NAS ou un MinIO local).
+- À venir : page Paramètres → Stockage, un stockage par organisation et la migration des fichiers.

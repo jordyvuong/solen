@@ -6,7 +6,7 @@ import type { Readable } from 'node:stream'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { Storage } from './index'
-import { assertKey, FileTooLargeError, InvalidKeyError } from './keys'
+import { assertKey, FileTooLargeError, InvalidKeyError, StorageNotFoundError } from './keys'
 
 /** Temporary files, beside the others so the final rename stays on one disk. */
 const TEMP_DIR = '.tmp'
@@ -58,14 +58,19 @@ export function createLocalStorage(root: string): Storage {
     async read(key) {
       const path = pathOf(key)
       // Fails here, not later in the stream, when there is no such file.
-      await stat(path)
+      try {
+        await stat(path)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new StorageNotFoundError(key)
+        throw error
+      }
       return createReadStream(path) as Readable
     },
 
     async stat(key) {
       try {
         const info = await stat(pathOf(key))
-        return { size: info.size }
+        return { size: info.isDirectory() ? 0 : info.size }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
         throw error

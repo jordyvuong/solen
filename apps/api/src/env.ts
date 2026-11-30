@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_FILE_MAX_MB } from '@repo/core'
+import { storageConfigFromEnv, StorageEnvError, type StorageConfig } from '@repo/storage'
 import { z } from 'zod'
 
 try {
@@ -55,7 +56,10 @@ const envSchema = z.object({
   OIDC_NAME: z.string().default("SSO de l'entreprise"),
 })
 
-export type Env = z.infer<typeof envSchema>
+export type Env = z.infer<typeof envSchema> & {
+  /** Where the files go: what the host set in STORAGE_DRIVER, else the disk (STORAGE_DIR). */
+  STORAGE: StorageConfig
+}
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = envSchema.safeParse(source)
@@ -63,5 +67,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     console.error('Invalid environment variables:\n' + z.prettifyError(result.error))
     process.exit(1)
   }
-  return result.data
+  try {
+    const { STORAGE_DIR } = result.data
+    const STORAGE = storageConfigFromEnv(source, STORAGE_DIR) ?? {
+      driver: 'local',
+      root: STORAGE_DIR,
+    }
+    return { ...result.data, STORAGE }
+  } catch (error) {
+    if (!(error instanceof StorageEnvError)) throw error
+    console.error('Invalid environment variables:\n' + error.message)
+    process.exit(1)
+  }
 }

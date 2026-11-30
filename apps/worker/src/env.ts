@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { storageConfigFromEnv, StorageEnvError } from '@repo/storage'
 import { z } from 'zod'
 
 try {
@@ -26,5 +27,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env) {
     console.error('Invalid environment variables:\n' + z.prettifyError(result.error))
     process.exit(1)
   }
-  return result.data
+  try {
+    const { STORAGE_DIR } = result.data
+    const STORAGE = storageConfigFromEnv(source, STORAGE_DIR) ?? {
+      driver: 'local' as const,
+      root: STORAGE_DIR,
+    }
+    return { ...result.data, STORAGE }
+  } catch (error) {
+    if (!(error instanceof StorageEnvError)) throw error
+    console.error('Invalid environment variables:\n' + error.message)
+    process.exit(1)
+  }
 }

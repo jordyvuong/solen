@@ -1,5 +1,5 @@
 import { createDb, purgeTrashedFiles, purgeTrashedProjects, purgeTrashedTasks } from '@repo/db'
-import { createLocalStorage } from '@repo/storage'
+import { createStorageFromConfig } from '@repo/storage'
 import { QUEUES, redisConnection } from '@repo/queue'
 import { Queue, Worker } from 'bullmq'
 import { createEmailProcessor } from './email/transport'
@@ -8,7 +8,7 @@ import { loadEnv } from './env'
 const env = loadEnv()
 const connection = redisConnection(env.REDIS_URL)
 const { db, client: sql } = createDb(env.DATABASE_URL)
-const storage = createLocalStorage(env.STORAGE_DIR)
+const storage = createStorageFromConfig(env.STORAGE)
 
 const workers = [
   // Maintenance jobs.
