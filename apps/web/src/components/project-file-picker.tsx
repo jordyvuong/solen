@@ -4,10 +4,11 @@ import {
   CommandGroup,
   CommandItem,
   CommandList,
+  CommandShortcut,
 } from '@repo/ui/components/command'
 import { useQuery } from '@tanstack/react-query'
 import { Command as CommandPrimitive } from 'cmdk'
-import { Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, CornerDownLeft, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { FileBadge } from '#components/project-files'
 import { ago, filesQuery, fileWhere, formatSize, type ProjectFile } from '#lib/files'
@@ -62,7 +63,7 @@ export function ProjectFilePicker({
                   key={file.id}
                   value={`${file.name} ${where} ${file.id}`}
                   onSelect={() => onPick(file)}
-                  className="group/item gap-3 rounded-[9px] px-2.5 py-2"
+                  className="gap-3 rounded-[9px] px-2.5 py-2"
                 >
                   <FileBadge file={file} />
                   <span className="min-w-0 flex-1">
@@ -71,12 +72,14 @@ export function ProjectFilePicker({
                       {where} · {ago(file.updatedAt)} · {formatSize(file.size)}
                     </span>
                   </span>
-                  <kbd
+                  {/* A shortcut slot: shadcn then drops the item's check mark, and the key sits
+                      at the right edge, centred, on the active line only. */}
+                  <CommandShortcut
                     aria-hidden
-                    className="hidden min-w-[18px] place-items-center rounded-[5px] bg-foreground/8 px-1 text-[11px] text-foreground-2 group-data-[selected=true]/item:grid"
+                    className="invisible flex size-[18px] items-center justify-center self-center rounded-[5px] bg-foreground/8 tracking-normal text-foreground-2 group-data-[selected=true]/command-item:visible"
                   >
-                    ↵
-                  </kbd>
+                    <CornerDownLeft className="size-3" />
+                  </CommandShortcut>
                 </CommandItem>
               )
             })}
@@ -92,18 +95,28 @@ export function ProjectFilePicker({
   )
 }
 
-/** "↑ ↓  ↵ ajouter": the keys of the list, for the footer. */
+/**
+ * "↑ ↓  ↵ ajouter": the keys of the list, for the footer. Drawn as icons: the
+ * arrow characters sit high in Inter and look off-centre in their box.
+ */
 export function PickerKeys({ action }: { action: string }) {
   const key =
-    'inline-grid min-w-[18px] place-items-center rounded-[5px] bg-foreground/8 px-1 text-[11px] text-foreground-2'
+    'flex size-[18px] items-center justify-center rounded-[5px] bg-foreground/8 text-foreground-2 [&_svg]:size-3'
   return (
     <span aria-hidden className="ml-auto flex items-center gap-2.5 text-xs text-muted-foreground">
       <span className="flex gap-1">
-        <kbd className={key}>↑</kbd>
-        <kbd className={key}>↓</kbd>
+        <kbd className={key}>
+          <ArrowUp />
+        </kbd>
+        <kbd className={key}>
+          <ArrowDown />
+        </kbd>
       </span>
       <span className="flex items-center gap-1">
-        <kbd className={key}>↵</kbd> {action}
+        <kbd className={key}>
+          <CornerDownLeft />
+        </kbd>{' '}
+        {action}
       </span>
     </span>
   )

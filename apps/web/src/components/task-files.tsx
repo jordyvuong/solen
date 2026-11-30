@@ -1,3 +1,14 @@
+import { canPreview } from '@repo/core'
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+  AttachmentTrigger,
+} from '@repo/ui/components/attachment'
 import { Button } from '@repo/ui/components/button'
 import {
   Dialog,
@@ -18,6 +29,7 @@ import { UploadRefusals } from '#components/upload-refusals'
 import { api, ApiError } from '#lib/api'
 import {
   fileLink,
+  fileUrl,
   filesQuery,
   formatSize,
   refusalBeforeUpload,
@@ -124,67 +136,80 @@ export function TaskFiles({
     <div className="flex flex-col gap-2">
       {files.length > 0 ? (
         <ul aria-label="Fichiers de la tâche" className="flex flex-col gap-1.5">
-          {files.map((file) => (
-            <li
-              key={file.id}
-              className="group/file flex items-center gap-2.5 rounded-[10px] border px-2.5 py-2"
-            >
-              <FileIcon file={file} />
-              <Link
-                {...fileLink(projectId, file)}
-                className="min-w-0 flex-1 outline-none hover:underline focus-visible:underline"
-              >
-                <span className="block truncate text-[13px] font-medium">{file.name}</span>
-                <span className="num block truncate text-xs text-muted-foreground">
-                  {formatSize(file.size)}
-                  {file.version > 1 ? ` · v${file.version}` : ''} · serveur du client
-                </span>
-              </Link>
-              {canEdit ? (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Retirer ${file.name} de la tâche`}
-                  title="Retirer de la tâche (le fichier reste dans le projet)"
-                  className="text-muted-foreground opacity-0 group-hover/file:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
-                  onClick={() => change.mutate({ file, linked: false })}
-                >
-                  <X aria-hidden />
-                </Button>
-              ) : null}
-            </li>
-          ))}
+          {files.map((file) => {
+            const image = file.contentType.startsWith('image/') && canPreview(file.contentType)
+            return (
+              <li key={file.id}>
+                <Attachment size="sm" className="w-full">
+                  <AttachmentMedia variant={image ? 'image' : 'icon'}>
+                    {image ? (
+                      <img src={fileUrl(projectId, file.id)} alt="" loading="lazy" />
+                    ) : (
+                      <FileIcon file={file} />
+                    )}
+                  </AttachmentMedia>
+                  <AttachmentContent>
+                    <AttachmentTitle>{file.name}</AttachmentTitle>
+                    <AttachmentDescription className="num">
+                      {formatSize(file.size)}
+                      {file.version > 1 ? ` · v${file.version}` : ''} · serveur du client
+                    </AttachmentDescription>
+                  </AttachmentContent>
+                  {/* The whole row opens it, in its folder, in the preview. */}
+                  <AttachmentTrigger
+                    render={
+                      <Link {...fileLink(projectId, file)} aria-label={`Ouvrir ${file.name}`} />
+                    }
+                  />
+                  {canEdit ? (
+                    <AttachmentActions>
+                      <AttachmentAction
+                        aria-label={`Retirer ${file.name} de la tâche`}
+                        title="Retirer de la tâche (le fichier reste dans le projet)"
+                        className="text-muted-foreground"
+                        onClick={() => change.mutate({ file, linked: false })}
+                      >
+                        <X aria-hidden />
+                      </AttachmentAction>
+                    </AttachmentActions>
+                  ) : null}
+                </Attachment>
+              </li>
+            )
+          })}
         </ul>
       ) : null}
 
       {sending.map((item) => (
-        <div
-          key={item.name}
-          className="flex items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-[13px] text-muted-foreground"
-        >
-          <FileIcon file={{ name: item.name, contentType: '' }} className="opacity-60" />
-          <span className="min-w-0 flex-1 truncate">{item.name}</span>
-          <span
-            role="progressbar"
-            aria-label={`${item.name} : envoi`}
-            aria-valuenow={Math.round(item.progress * 100)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="h-1 w-16 overflow-hidden rounded-full bg-secondary"
-          >
-            <span
-              className="block h-full bg-primary"
-              style={{ width: `${Math.max(4, item.progress * 100)}%` }}
-            />
-          </span>
-        </div>
+        <Attachment key={item.name} state="uploading" size="sm" className="w-full">
+          <AttachmentMedia>
+            <FileIcon file={{ name: item.name, contentType: '' }} />
+          </AttachmentMedia>
+          <AttachmentContent>
+            <AttachmentTitle>{item.name}</AttachmentTitle>
+            <AttachmentDescription
+              role="progressbar"
+              aria-label={`${item.name} : envoi`}
+              aria-valuenow={Math.round(item.progress * 100)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="num"
+            >
+              Envoi… {Math.round(item.progress * 100)} %
+            </AttachmentDescription>
+          </AttachmentContent>
+        </Attachment>
       ))}
 
       {canEdit ? (
         <>
-          <button
-            type="button"
-            onClick={() => picker.current?.click()}
+          <Attachment
+            state="idle"
+            size="sm"
+            className={cn(
+              'w-full justify-center text-muted-foreground',
+              over && 'border-info bg-info/8 text-foreground',
+            )}
             onDragOver={(event) => {
               if (!hasFiles(event)) return
               event.preventDefault()
@@ -197,13 +222,15 @@ export function TaskFiles({
               setOver(false)
               void send([...event.dataTransfer.files])
             }}
-            className={cn(
-              'rounded-[10px] border border-dashed p-2 text-center text-xs text-muted-foreground outline-none hover:border-input hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-              over && 'border-primary bg-primary/5 text-foreground',
-            )}
           >
-            Déposez un fichier ici
-          </button>
+            <AttachmentContent className="flex-none text-center text-xs">
+              Déposez un fichier ici
+            </AttachmentContent>
+            <AttachmentTrigger
+              aria-label="Déposer un fichier dans la tâche"
+              onClick={() => picker.current?.click()}
+            />
+          </Attachment>
           <Button
             variant="ghost"
             size="sm"

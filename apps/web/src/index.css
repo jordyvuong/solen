@@ -187,6 +187,57 @@
   animation-play-state: paused;
 }
 
+/* Utilitaires dont se sert le composant Attachment de shadcn (packages/ui). */
+
+/* Texte qui « brille » pendant un envoi : un reflet passe sur le nom du fichier. */
+@utility shimmer {
+  background-image: linear-gradient(
+    90deg,
+    currentColor 0%,
+    currentColor 40%,
+    color-mix(in oklch, currentColor 35%, transparent) 50%,
+    currentColor 60%,
+    currentColor 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 1.6s linear infinite;
+  /* Without motion: plain text (a 120 ms loop would flicker). */
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* Bords d'une rangée qui défile, estompés : on devine la suite. */
+@utility scroll-fade-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 12px,
+    black calc(100% - 12px),
+    transparent
+  );
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Accessibilité (DESIGN.md) : sans déplacement ni changement d'échelle, seul le fondu reste. */
 @media (prefers-reduced-motion: reduce) {
   *,

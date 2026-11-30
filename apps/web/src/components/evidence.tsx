@@ -1,3 +1,10 @@
+import {
+  Attachment,
+  AttachmentContent,
+  AttachmentMedia,
+  AttachmentTitle,
+  AttachmentTrigger,
+} from '@repo/ui/components/attachment'
 import { Button } from '@repo/ui/components/button'
 import { Input } from '@repo/ui/components/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
@@ -14,6 +21,7 @@ import {
   Plus,
   TriangleAlert,
   Upload,
+  CornerDownLeft,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
@@ -27,7 +35,10 @@ import { errorMessage } from '#lib/messages'
 import { PROJECTS_KEY, type Criterion, type Evidence } from '#lib/projects'
 import { toast } from 'sonner'
 
-/** A criterion's proof, one click away: the link's title (or site), or the file in its folder. */
+/**
+ * A criterion's proof, one click away (shadcn Attachment, small): the file, opened
+ * in its folder, or the link by its title (else its site).
+ */
 export function EvidenceChip({
   projectId,
   criterion,
@@ -37,42 +48,41 @@ export function EvidenceChip({
   criterion: Criterion
   className?: string
 }) {
-  const chip = cn(
-    'flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs text-foreground-2 hover:border-input',
-    className,
-  )
-  if (criterion.evidenceFile) {
-    return (
-      <Link
-        {...fileLink(projectId, criterion.evidenceFile)}
-        aria-label={`Preuve : ${criterion.evidenceFile.name}`}
-        className={chip}
-      >
-        <FileIcon
-          file={{ name: criterion.evidenceFile.name, contentType: '' }}
-          className="size-3.5"
+  const file = criterion.evidenceFile
+  const url = criterion.evidenceUrl
+  if (!file && !url) return null
+  const name = file ? file.name : (criterion.evidenceTitle ?? new URL(url!).host)
+  return (
+    <Attachment size="xs" className={cn('min-w-0', className)}>
+      <AttachmentMedia>
+        {file ? (
+          <FileIcon file={{ name: file.name, contentType: '' }} className="size-3.5" />
+        ) : (
+          <Link2 aria-hidden />
+        )}
+      </AttachmentMedia>
+      <AttachmentContent>
+        <AttachmentTitle className="font-normal">{name}</AttachmentTitle>
+      </AttachmentContent>
+      {file ? (
+        <AttachmentTrigger
+          render={<Link {...fileLink(projectId, file)} aria-label={`Preuve : ${file.name}`} />}
         />
-        <span className="truncate">{criterion.evidenceFile.name}</span>
-      </Link>
-    )
-  }
-  if (criterion.evidenceUrl) {
-    return (
-      <a
-        href={criterion.evidenceUrl}
-        target="_blank"
-        rel="noreferrer"
-        title={criterion.evidenceUrl}
-        className={chip}
-      >
-        <Link2 aria-hidden className="size-3.5 flex-none" />
-        <span className="truncate">
-          {criterion.evidenceTitle ?? new URL(criterion.evidenceUrl).host}
-        </span>
-      </a>
-    )
-  }
-  return null
+      ) : (
+        <AttachmentTrigger
+          render={
+            <a
+              href={url!}
+              target="_blank"
+              rel="noreferrer"
+              title={url!}
+              aria-label={`Preuve : ${name}`}
+            />
+          }
+        />
+      )}
+    </Attachment>
+  )
 }
 
 type Tab = 'file' | 'link'
@@ -345,9 +355,7 @@ function LinkTab({ onAdd }: { onAdd: (evidence: Evidence) => void }) {
         <span className="text-xs text-muted-foreground">Le lien est vérifié avant l’ajout.</span>
         <Button type="submit" size="sm" className="ml-auto" disabled={!url}>
           Ajouter
-          <kbd aria-hidden className="text-[11px] opacity-55">
-            ↵
-          </kbd>
+          <CornerDownLeft aria-hidden className="size-3 opacity-55" />
         </Button>
       </div>
     </form>
