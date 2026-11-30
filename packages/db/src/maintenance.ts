@@ -1,6 +1,6 @@
 import { projectKey, subtreeIds, TRASH_RETENTION_DAYS, trashItemKey, versionsKey } from '@repo/core'
 import type { Storage } from '@repo/storage'
-import { and, eq, inArray, isNotNull, lte } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, lte, sql, type SQL } from 'drizzle-orm'
 import type { Database } from './index'
 import * as schema from './schema/index'
 
@@ -8,6 +8,28 @@ interface PurgeOptions {
   /** The file storage: the purged items' files go too. */
   storage?: Storage
   now?: Date
+}
+
+/** Who deletes for good, now, from the trash (the nightly purge has no one). */
+export interface Deleter {
+  organizationId: string
+  userId: string
+  email: string
+  ipAddress?: string | null
+  userAgent?: string | null
+}
+
+/** The audit fields of a deletion: the person, or the system when the retention ran out. */
+function by(deleter: Deleter | undefined) {
+  return deleter
+    ? {
+        actorId: deleter.userId,
+        actorEmail: deleter.email.toLowerCase(),
+        ipAddress: deleter.ipAddress ?? null,
+        userAgent: deleter.userAgent ?? null,
+      }
+    : // The system, not a person: the retention period ran out.
+      { actorId: null }
 }
 
 const retentionLimit = (now: Date) => new Date(now.getTime() - TRASH_RETENTION_DAYS * 86_400_000)
@@ -32,11 +54,39 @@ async function removeAll(storage: Storage | undefined, keys: string[]) {
  * without its trace. Run every night by the worker. Returns how many projects
  * were deleted.
  */
-export async function purgeTrashedProjects(
+export function purgeTrashedProjects(
   db: Database,
   { storage, now = new Date() }: PurgeOptions = {},
 ) {
-  const limit = retentionLimit(now)
+  return deleteTrashedProjects(db, {
+    storage,
+    where: lte(schema.project.deletedAt, retentionLimit(now)),
+  })
+}
+
+/**
+ * Deletes for good, now, projects of the trash that a person picked: logged as
+ * `project.erased` with who did it.
+ */
+export function deleteProjectsNow(
+  db: Database,
+  { storage, ids, deleter }: { storage?: Storage; ids: string[]; deleter: Deleter },
+) {
+  if (ids.length === 0) return Promise.resolve(0)
+  return deleteTrashedProjects(db, {
+    storage,
+    deleter,
+    where: and(
+      inArray(schema.project.id, ids),
+      eq(schema.project.organizationId, deleter.organizationId),
+    ),
+  })
+}
+
+async function deleteTrashedProjects(
+  db: Database,
+  { storage, where, deleter }: { storage?: Storage; where: SQL | undefined; deleter?: Deleter },
+) {
   const keys: string[] = []
   const count = await db.transaction(async (tx) => {
     const due = await tx
@@ -50,16 +100,15 @@ export async function purgeTrashedProjects(
         filesDir: schema.project.filesDir,
       })
       .from(schema.project)
-      .where(and(isNotNull(schema.project.deletedAt), lte(schema.project.deletedAt, limit)))
+      .where(and(isNotNull(schema.project.deletedAt), where))
       .for('update')
     if (due.length === 0) return 0
 
     await tx.insert(schema.auditLog).values(
       due.map((project) => ({
-        action: 'project.purged' as const,
+        action: deleter ? ('project.erased' as const) : ('project.purged' as const),
         organizationId: project.organizationId,
-        // The system, not a person: the retention period ran out.
-        actorId: null,
+        ...by(deleter),
         targetType: 'project',
         targetId: project.id,
         metadata: {
@@ -88,11 +137,72 @@ export async function purgeTrashedProjects(
  * TRASH_RETENTION_DAYS, with their versions; a folder takes what it holds. Each
  * one leaves an audit entry in the same transaction. Returns how many items went.
  */
-export async function purgeTrashedFiles(
-  db: Database,
-  { storage, now = new Date() }: PurgeOptions = {},
-) {
+export function purgeTrashedFiles(db: Database, { storage, now = new Date() }: PurgeOptions = {}) {
   const limit = retentionLimit(now)
+  return deleteTrashedFiles(db, {
+    storage,
+    files: lte(schema.projectFile.deletedAt, limit),
+    folders: lte(schema.projectFolder.deletedAt, limit),
+  })
+}
+
+/**
+ * Deletes for good, now, files and folders of a project's trash that a person
+ * picked (or all of it): logged as `file.erased` / `folder.erased` with who
+ * did it. Only what is in the trash itself can go, never a live item.
+ */
+export function deleteFilesNow(
+  db: Database,
+  {
+    storage,
+    projectId,
+    fileIds,
+    folderIds,
+    deleter,
+  }: {
+    storage?: Storage
+    projectId: string
+    /** Null: everything in the project's trash. */
+    fileIds: string[] | null
+    folderIds: string[] | null
+    deleter: Deleter
+  },
+) {
+  const inProject = (
+    column: typeof schema.projectFile.projectId | typeof schema.projectFolder.projectId,
+  ) => eq(column, projectId)
+  const none = sql`false`
+  return deleteTrashedFiles(db, {
+    storage,
+    deleter,
+    files: and(
+      inProject(schema.projectFile.projectId),
+      fileIds === null
+        ? undefined
+        : fileIds.length
+          ? inArray(schema.projectFile.id, fileIds)
+          : none,
+    ),
+    folders: and(
+      inProject(schema.projectFolder.projectId),
+      folderIds === null
+        ? undefined
+        : folderIds.length
+          ? inArray(schema.projectFolder.id, folderIds)
+          : none,
+    ),
+  })
+}
+
+async function deleteTrashedFiles(
+  db: Database,
+  {
+    storage,
+    files: whereFiles,
+    folders: whereFolders,
+    deleter,
+  }: { storage?: Storage; files: SQL | undefined; folders: SQL | undefined; deleter?: Deleter },
+) {
   const keys: string[] = []
   const count = await db.transaction(async (tx) => {
     const [files, folders] = await Promise.all([
@@ -100,20 +210,13 @@ export async function purgeTrashedFiles(
         .select({ file: schema.projectFile, dir: schema.project.filesDir })
         .from(schema.projectFile)
         .innerJoin(schema.project, eq(schema.project.id, schema.projectFile.projectId))
-        .where(
-          and(isNotNull(schema.projectFile.deletedAt), lte(schema.projectFile.deletedAt, limit)),
-        )
+        .where(and(isNotNull(schema.projectFile.deletedAt), whereFiles))
         .for('update'),
       tx
         .select({ folder: schema.projectFolder, dir: schema.project.filesDir })
         .from(schema.projectFolder)
         .innerJoin(schema.project, eq(schema.project.id, schema.projectFolder.projectId))
-        .where(
-          and(
-            isNotNull(schema.projectFolder.deletedAt),
-            lte(schema.projectFolder.deletedAt, limit),
-          ),
-        )
+        .where(and(isNotNull(schema.projectFolder.deletedAt), whereFolders))
         .for('update'),
     ])
     if (files.length === 0 && folders.length === 0) return 0
@@ -144,17 +247,17 @@ export async function purgeTrashedFiles(
 
     await tx.insert(schema.auditLog).values([
       ...files.map(({ file }) => ({
-        action: 'file.purged' as const,
+        action: deleter ? ('file.erased' as const) : ('file.purged' as const),
         organizationId: file.organizationId,
-        actorId: null,
+        ...by(deleter),
         targetType: 'project',
         targetId: file.projectId,
         metadata: { fileId: file.id, name: file.name, deletedAt: file.deletedAt?.toISOString() },
       })),
       ...folders.map(({ folder }) => ({
-        action: 'folder.purged' as const,
+        action: deleter ? ('folder.erased' as const) : ('folder.purged' as const),
         organizationId: folder.organizationId,
-        actorId: null,
+        ...by(deleter),
         targetType: 'project',
         targetId: folder.projectId,
         metadata: {
@@ -184,4 +287,70 @@ export async function purgeTrashedFiles(
   })
   await removeAll(storage, keys)
   return count
+}
+
+/** Tasks left in the trash longer than TRASH_RETENTION_DAYS, deleted for good every night. */
+export function purgeTrashedTasks(db: Database, { now = new Date() }: { now?: Date } = {}) {
+  return deleteTrashedTasks(db, { where: lte(schema.task.deletedAt, retentionLimit(now)) })
+}
+
+/** Tasks of the trash a person picked, deleted for good now: logged as `task.erased`. */
+export function deleteTasksNow(
+  db: Database,
+  { ids, deleter }: { ids: string[]; deleter: Deleter },
+) {
+  if (ids.length === 0) return Promise.resolve(0)
+  return deleteTrashedTasks(db, {
+    deleter,
+    where: and(
+      inArray(schema.task.id, ids),
+      eq(schema.task.organizationId, deleter.organizationId),
+    ),
+  })
+}
+
+async function deleteTrashedTasks(
+  db: Database,
+  { where, deleter }: { where: SQL | undefined; deleter?: Deleter },
+) {
+  return db.transaction(async (tx) => {
+    const due = await tx
+      .select({
+        id: schema.task.id,
+        organizationId: schema.task.organizationId,
+        projectId: schema.task.projectId,
+        number: schema.task.number,
+        title: schema.task.title,
+        deletedAt: schema.task.deletedAt,
+        code: schema.project.code,
+      })
+      .from(schema.task)
+      .innerJoin(schema.project, eq(schema.project.id, schema.task.projectId))
+      .where(and(isNotNull(schema.task.deletedAt), where))
+      .for('update', { of: schema.task })
+    if (due.length === 0) return 0
+    await tx.insert(schema.auditLog).values(
+      due.map((task) => ({
+        action: deleter ? ('task.erased' as const) : ('task.purged' as const),
+        organizationId: task.organizationId,
+        ...by(deleter),
+        targetType: 'task',
+        targetId: task.id,
+        metadata: {
+          projectId: task.projectId,
+          key: `${task.code}-${task.number}`,
+          title: task.title,
+          deletedAt: task.deletedAt?.toISOString(),
+        },
+      })),
+    )
+    // Its sub-tasks, comments, activity and links go with it (cascade); its number stays used.
+    await tx.delete(schema.task).where(
+      inArray(
+        schema.task.id,
+        due.map((task) => task.id),
+      ),
+    )
+    return due.length
+  })
 }

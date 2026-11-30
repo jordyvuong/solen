@@ -1,6 +1,6 @@
 import { Kbd, KbdGroup } from '@repo/ui/components/kbd'
 import { cn } from '@repo/ui/lib/utils'
-import { SYMBOLS, type ShortcutKey } from '#lib/shortcuts'
+import { keyLabel, type ShortcutKey } from '#lib/shortcuts'
 
 /**
  * A shortcut shown in its button, right of the label (DESIGN.md, Comportements):
@@ -19,7 +19,7 @@ export function Shortcut({
     <KbdGroup aria-hidden className={cn('ml-0.5 opacity-55', className)}>
       {keys.map((key) => (
         <Kbd key={key} className="h-auto min-w-0 bg-transparent px-0 text-[11px] text-current">
-          {SYMBOLS[key] ?? key.toUpperCase()}
+          {keyLabel(key)}
         </Kbd>
       ))}
     </KbdGroup>

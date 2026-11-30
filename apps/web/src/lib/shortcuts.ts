@@ -6,14 +6,19 @@ const isMac =
   /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
 export const SYMBOLS: Record<string, string> = isMac
-  ? { Mod: '⌘', Alt: '⌥', Shift: '⇧', Enter: '↵' }
-  : { Mod: 'Ctrl', Alt: 'Alt', Shift: '⇧', Enter: '↵' }
+  ? { Mod: '⌘', Alt: '⌥', Shift: '⇧', Enter: '↵', Delete: '⌫' }
+  : { Mod: 'Ctrl', Alt: 'Alt', Shift: '⇧', Enter: '↵', Delete: 'Suppr' }
 
 const ARIA: Record<string, string> = { Mod: isMac ? 'Meta' : 'Control' }
 
+/** One key as the system writes it: a letter in capitals, a named key as is. */
+export function keyLabel(key: string) {
+  return SYMBOLS[key] ?? (key.length === 1 ? key.toUpperCase() : key)
+}
+
 /** The keys as the system writes them: "⌘ K" on a Mac, "Ctrl K" elsewhere. */
 export function shortcutLabel(keys: readonly ShortcutKey[]) {
-  return keys.map((key) => SYMBOLS[key] ?? key.toUpperCase()).join(' ')
+  return keys.map(keyLabel).join(' ')
 }
 
 /** The value of `aria-keyshortcuts` for these keys: "Control+Enter", "Meta+Enter", "I". */

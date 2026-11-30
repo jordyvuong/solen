@@ -1,4 +1,4 @@
-import { createDb, purgeTrashedFiles, purgeTrashedProjects } from '@repo/db'
+import { createDb, purgeTrashedFiles, purgeTrashedProjects, purgeTrashedTasks } from '@repo/db'
 import { createLocalStorage } from '@repo/storage'
 import { QUEUES, redisConnection } from '@repo/queue'
 import { Queue, Worker } from 'bullmq'
@@ -20,6 +20,7 @@ const workers = [
         return {
           purged: await purgeTrashedProjects(db, { storage }),
           files: await purgeTrashedFiles(db, { storage }),
+          tasks: await purgeTrashedTasks(db),
         }
       }
       throw new Error(`Unknown job: ${job.name}`)
@@ -43,7 +44,7 @@ for (const worker of workers) {
 }
 
 // After the listeners above, so no 'ready' event is missed.
-// Every night at 3:00: projects, files and folders left in the trash past their retention period.
+// Every night at 3:00: projects, files, folders and tasks left in the trash past their retention period.
 // Idempotent: restarting the worker updates the schedule instead of adding one.
 const system = new Queue(QUEUES.system, { connection })
 await system.upsertJobScheduler(

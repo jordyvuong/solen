@@ -295,18 +295,3 @@ export function clientSuggestions(projects: { client: string | null }[]) {
 }
 
 /** A project in the trash (GET /api/projects/trash), restorable until `purgeAt`. */
-export interface TrashedProject {
-  id: string
-  name: string
-  code: string
-  icon: ProjectIcon
-  client: string | null
-  deletedAt: string
-  deletedByName: string | null
-  purgeAt: string
-}
-
-export const trashQuery = queryOptions({
-  queryKey: [...PROJECTS_KEY, 'trash'],
-  queryFn: async () => (await api<{ projects: TrashedProject[] }>('/projects/trash')).projects,
-})

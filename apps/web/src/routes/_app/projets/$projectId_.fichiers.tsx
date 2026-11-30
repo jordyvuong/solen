@@ -1,5 +1,6 @@
-import { canEditFiles, seesAllFiles, subtreeIds, TRASH_RETENTION_DAYS } from '@repo/core'
+import { canEditFiles, seesAllFiles, subtreeIds } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
+import { Checkbox } from '@repo/ui/components/checkbox'
 import {
   Empty,
   EmptyContent,
@@ -11,7 +12,15 @@ import {
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { ChevronRight, FolderPlus, RotateCcw, Trash2, Upload as UploadIcon } from 'lucide-react'
+import {
+  ChevronRight,
+  Download,
+  FolderInput,
+  FolderPlus,
+  Trash2,
+  Upload as UploadIcon,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { toast } from 'sonner'
 import { FilePreview } from '#components/file-preview'
@@ -42,7 +51,6 @@ import {
   type ProjectFile,
   type ProjectFolder,
   type Upload,
-  when,
 } from '#lib/files'
 import { errorMessage } from '#lib/messages'
 import { PROJECTS_KEY, projectQuery } from '#lib/projects'
@@ -51,7 +59,6 @@ import { shortcutAria } from '#lib/shortcuts'
 interface FilesSearch {
   /** The open folder; the project's root by default. */
   dossier?: string
-  corbeille?: true
   /** The file open in the preview. */
   fichier?: string
 }
@@ -61,9 +68,6 @@ export const Route = createFileRoute('/_app/projets/$projectId_/fichiers')({
   validateSearch: (search: Record<string, unknown>): FilesSearch => ({
     ...(typeof search.dossier === 'string' && search.dossier ? { dossier: search.dossier } : {}),
     ...(typeof search.fichier === 'string' && search.fichier ? { fichier: search.fichier } : {}),
-    ...(search.corbeille === true || search.corbeille === 'true'
-      ? { corbeille: true as const }
-      : {}),
   }),
   loader: async ({ context, params }) => {
     try {
@@ -105,7 +109,8 @@ const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files'
 
 /**
  * The files of a project (cahier des charges, module 6): its folders, a drop
- * anywhere to upload, versions when a name comes back, and a trash. Guests see
+ * anywhere to upload, versions when a name comes back, several items at once,
+ * and the project's trash in the Corbeille page. Guests see
  * Livrables only, read-only (docs/adr/0006-fichiers.md).
  */
 function FilesPage() {
@@ -116,16 +121,14 @@ function FilesPage() {
   const queryClient = useQueryClient()
   const { data: project } = useQuery(projectQuery(projectId))
   const { data: tree } = useQuery(filesQuery(projectId))
-  const { data: trash } = useQuery({
-    ...filesQuery(projectId, true),
-    enabled: Boolean(search.corbeille),
-  })
 
   const picker = useRef<HTMLInputElement>(null)
   const [uploads, setUploads] = useState<Upload[]>([])
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [moving, setMoving] = useState<{ kind: 'file' | 'folder'; id: string } | null>(null)
+  const [moving, setMoving] = useState<
+    { kind: 'file' | 'folder'; id: string; name: string }[] | null
+  >(null)
   /** Files dragged from the computer: over the page (null) or over one folder. */
   const [dropOn, setDropOn] = useState<string | null | undefined>(undefined)
   const dragDepth = useRef(0)
@@ -155,42 +158,51 @@ function FilesPage() {
         ? { ...current, files: current.files.map((f) => (f.id === id ? { ...f, name } : f)) }
         : { ...current, folders: current.folders.map((f) => (f.id === id ? { ...f, name } : f)) },
   )
+  type Ref = { kind: 'file' | 'folder'; id: string; name: string }
+  /** One request per item, in turn: each takes the project's lock. */
+  async function each(items: Ref[], request: (item: Ref) => Promise<unknown>) {
+    for (const item of items) await request(item)
+  }
+  const itemPath = (item: Ref) =>
+    `/projects/${projectId}/${item.kind === 'file' ? 'files' : 'folders'}/${item.id}`
+  const keysOf = (items: Ref[]) => new Set(items.map((item) => `${item.kind}:${item.id}`))
+
   const move = useFilesChange(
     projectId,
-    ({ kind, id, to }: { kind: 'file' | 'folder'; id: string; to: string | null }) =>
-      api(`/projects/${projectId}/${kind === 'file' ? 'files' : 'folders'}/${id}`, {
-        method: 'PATCH',
-        body: kind === 'file' ? { folderId: to } : { parentId: to },
-      }),
-    (current, { kind, id, to }) =>
-      kind === 'file'
-        ? {
-            ...current,
-            files: current.files.map((f) => (f.id === id ? { ...f, folderId: to } : f)),
-          }
-        : {
-            ...current,
-            folders: current.folders.map((f) => (f.id === id ? { ...f, parentId: to } : f)),
-          },
+    ({ items, to }: { items: Ref[]; to: string | null }) =>
+      each(items, (item) =>
+        api(itemPath(item), {
+          method: 'PATCH',
+          body: item.kind === 'file' ? { folderId: to } : { parentId: to },
+        }),
+      ),
+    (current, { items, to }) => {
+      const keys = keysOf(items)
+      return {
+        ...current,
+        files: current.files.map((f) => (keys.has(`file:${f.id}`) ? { ...f, folderId: to } : f)),
+        folders: current.folders.map((f) =>
+          keys.has(`folder:${f.id}`) ? { ...f, parentId: to } : f,
+        ),
+      }
+    },
   )
   const restore = useFilesChange(
     projectId,
-    ({ kind, id }: { kind: 'file' | 'folder'; id: string }) =>
-      api(`/projects/${projectId}/${kind === 'file' ? 'files' : 'folders'}/${id}/restore`, {
-        method: 'POST',
-      }),
+    (items: Ref[]) => each(items, (item) => api(`${itemPath(item)}/restore`, { method: 'POST' })),
     (current) => current,
   )
-  const trashItem = useFilesChange(
+  const trashMany = useFilesChange(
     projectId,
-    ({ kind, id }: { kind: 'file' | 'folder'; id: string; name: string }) =>
-      api(`/projects/${projectId}/${kind === 'file' ? 'files' : 'folders'}/${id}`, {
-        method: 'DELETE',
-      }),
-    (current, { kind, id }) =>
-      kind === 'file'
-        ? { ...current, files: current.files.filter((f) => f.id !== id) }
-        : { ...current, folders: current.folders.filter((f) => f.id !== id) },
+    (items: Ref[]) => each(items, (item) => api(itemPath(item), { method: 'DELETE' })),
+    (current, items) => {
+      const keys = keysOf(items)
+      return {
+        ...current,
+        files: current.files.filter((f) => !keys.has(`file:${f.id}`)),
+        folders: current.folders.filter((f) => !keys.has(`folder:${f.id}`)),
+      }
+    },
   )
   const createFolder = useFilesChange(
     projectId,
@@ -214,18 +226,37 @@ function FilesPage() {
     }),
   )
 
-  function putInTrash(kind: 'file' | 'folder', item: { id: string; name: string }) {
-    trashItem.mutate(
-      { kind, id: item.id, name: item.name },
-      {
-        onSuccess: () =>
-          showUndoToast({
-            title: kind === 'file' ? 'Fichier mis à la corbeille' : 'Dossier mis à la corbeille',
-            description: item.name,
-            onUndo: () => restore.mutate({ kind, id: item.id }),
-          }),
-      },
+  /** To the trash, one item or a selection; one toast undoes them all (Ctrl Z). */
+  function putInTrash(items: Ref[]) {
+    const kept = items.filter(
+      (item) => item.kind === 'file' || !tree?.folders.find((f) => f.id === item.id)?.kind,
     )
+    if (kept.length < items.length)
+      toast.error('Les dossiers par défaut du projet restent en place.')
+    if (kept.length === 0) return
+    setSelected(new Set())
+    trashMany.mutate(kept, {
+      onSuccess: () =>
+        showUndoToast({
+          title:
+            kept.length > 1
+              ? `${kept.length} éléments mis à la corbeille`
+              : kept[0]!.kind === 'file'
+                ? 'Fichier mis à la corbeille'
+                : 'Dossier mis à la corbeille',
+          description: kept.length > 1 ? 'Ils restent 30 jours dans la corbeille.' : kept[0]!.name,
+          onUndo: () => restore.mutate(kept),
+        }),
+    })
+  }
+
+  // Selection, by "file:<id>" / "folder:<id>", in the open folder only.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const anchor = useRef<string | null>(null)
+  const [selectionFolder, setSelectionFolder] = useState(search.dossier)
+  if (selectionFolder !== search.dossier) {
+    setSelectionFolder(search.dossier)
+    setSelected(new Set())
   }
 
   /** Uploads one after the other; each row shows its progress, then becomes the file. */
@@ -287,13 +318,67 @@ function FilesPage() {
     versionPicker.current?.click()
   }
 
-  // D: upload files, N: new folder (DESIGN.md: each common action has its key).
+  const folders = (tree?.folders ?? [])
+    .filter((f) => f.parentId === folderId)
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  const files = (tree?.files ?? [])
+    .filter((f) => f.folderId === folderId)
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  const pending = uploads.filter((u) => u.folderId === folderId)
+  const order: Ref[] = [
+    ...folders.map((f) => ({ kind: 'folder' as const, id: f.id, name: f.name })),
+    ...files.map((f) => ({ kind: 'file' as const, id: f.id, name: f.name })),
+  ]
+  const chosen = order.filter((item) => selected.has(`${item.kind}:${item.id}`))
+  const chosenFiles = chosen.filter((item) => item.kind === 'file')
+
+  function toggle(item: Ref, range: boolean) {
+    const key = `${item.kind}:${item.id}`
+    const from = anchor.current
+      ? order.findIndex((i) => `${i.kind}:${i.id}` === anchor.current)
+      : -1
+    const to = order.findIndex((i) => `${i.kind}:${i.id}` === key)
+    const span =
+      range && from >= 0 ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : [item]
+    setSelected((current) => {
+      const next = new Set(current)
+      const on = !current.has(key)
+      for (const one of span) {
+        if (on) next.add(`${one.kind}:${one.id}`)
+        else next.delete(`${one.kind}:${one.id}`)
+      }
+      return next
+    })
+    anchor.current = key
+  }
+  const selectFor = (kind: 'file' | 'folder', item: { id: string; name: string }) => ({
+    checked: selected.has(`${kind}:${item.id}`),
+    onToggle: (range: boolean) => toggle({ kind, id: item.id, name: item.name }, range),
+  })
+
+  // D: upload files, N: new folder; Ctrl A selects the folder's items, Échap clears,
+  // Suppr puts the selection in the trash (DESIGN.md: each common action has its key).
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
-      if (typing(event.target) || !canEdit || search.corbeille) return
+      if (event.defaultPrevented || typing(event.target) || !tree) return
       const key = event.key.toLowerCase()
-      if (key === 'd') {
+      if ((event.ctrlKey || event.metaKey) && key === 'a') {
+        event.preventDefault()
+        setSelected(new Set(order.map((item) => `${item.kind}:${item.id}`)))
+        return
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.key === 'Escape' && selected.size > 0) {
+        event.preventDefault()
+        setSelected(new Set())
+        return
+      }
+      if (!canEdit) return
+      // Suppr, or ⌫ on a Mac keyboard (its "delete" key is Backspace).
+      if ((event.key === 'Delete' || event.key === 'Backspace') && chosen.length > 0) {
+        event.preventDefault()
+        putInTrash(chosen)
+      } else if (key === 'd') {
         event.preventDefault()
         picker.current?.click()
       } else if (key === 'n') {
@@ -309,13 +394,6 @@ function FilesPage() {
 
   const path = folderPath(tree.folders, folderId)
   const here = path.at(-1)
-  const folders = tree.folders
-    .filter((f) => f.parentId === folderId)
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-  const files = tree.files
-    .filter((f) => f.folderId === folderId)
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-  const pending = uploads.filter((u) => u.folderId === folderId)
   const countIn = (id: string) =>
     tree.folders.filter((f) => f.parentId === id).length +
     tree.files.filter((f) => f.folderId === id).length
@@ -365,21 +443,15 @@ function FilesPage() {
       kind === 'file' ? () => download(fileUrl(projectId, item.id, { download: true })) : undefined,
     newVersion: kind === 'file' ? () => pickVersionFor(item.id) : undefined,
     rename: () => setRenaming(item.id),
-    move: () => setMoving({ kind, id: item.id }),
-    trash: () => {
-      if (kind === 'folder' && (item as ProjectFolder).kind) {
-        toast.error('Les dossiers par défaut du projet restent en place.')
-        return
-      }
-      putInTrash(kind, item)
-    },
+    move: () => setMoving([{ kind, id: item.id, name: item.name }]),
+    // Suppr on a row of the selection takes the whole selection.
+    trash: () =>
+      putInTrash(
+        selected.has(`${kind}:${item.id}`) && chosen.length > 1
+          ? chosen
+          : [{ kind, id: item.id, name: item.name }],
+      ),
   })
-
-  const movingItem = moving
-    ? moving.kind === 'file'
-      ? tree.files.find((f) => f.id === moving.id)
-      : tree.folders.find((f) => f.id === moving.id)
-    : undefined
 
   return (
     <main
@@ -387,7 +459,7 @@ function FilesPage() {
       aria-labelledby="files-title"
       {...dropHandlers}
     >
-      {canEdit && !search.corbeille ? (
+      {canEdit ? (
         <TopBarAction>
           <Button
             aria-keyshortcuts={shortcutAria(['D'])}
@@ -429,61 +501,45 @@ function FilesPage() {
       <div className="flex min-h-16 flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6">
         <h1 id="files-title" className="flex min-w-0 items-center gap-1.5 text-lg font-semibold">
           <FilesFolderIcon className="mr-1 size-5 flex-none" />
-          {search.corbeille ? (
-            <>
+          <nav aria-label="Dossier ouvert" className="flex min-w-0 items-center gap-1.5">
+            {path.length === 0 ? (
+              <span>Fichiers</span>
+            ) : (
               <button
                 type="button"
-                onClick={() => navigate({ search: {} })}
+                onClick={() => open(null)}
                 className="rounded-md px-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 Fichiers
               </button>
-              <ChevronRight aria-hidden className="size-4 flex-none text-subtle" />
-              <span>Corbeille</span>
-            </>
-          ) : (
-            <nav aria-label="Dossier ouvert" className="flex min-w-0 items-center gap-1.5">
-              {path.length === 0 ? (
-                <span>Fichiers</span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => open(null)}
-                  className="rounded-md px-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  Fichiers
-                </button>
-              )}
-              {path.map((folder, index) => (
-                <span key={folder.id} className="flex min-w-0 items-center gap-1.5">
-                  <ChevronRight aria-hidden className="size-4 flex-none text-subtle" />
-                  {index === path.length - 1 ? (
-                    <span aria-current="location" className="truncate">
-                      {folder.name}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => open(folder.id)}
-                      className="truncate rounded-md px-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    >
-                      {folder.name}
-                    </button>
-                  )}
-                </span>
-              ))}
-            </nav>
-          )}
+            )}
+            {path.map((folder, index) => (
+              <span key={folder.id} className="flex min-w-0 items-center gap-1.5">
+                <ChevronRight aria-hidden className="size-4 flex-none text-subtle" />
+                {index === path.length - 1 ? (
+                  <span aria-current="location" className="truncate">
+                    {folder.name}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => open(folder.id)}
+                    className="truncate rounded-md px-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    {folder.name}
+                  </button>
+                )}
+              </span>
+            ))}
+          </nav>
         </h1>
-        {!search.corbeille ? (
-          <span className="num text-[13px] text-muted-foreground">
-            {counted.length} fichier{counted.length > 1 ? 's' : ''}
-            {counted.length > 0 ? ` · ${formatSize(countedSize)}` : ''}
-            {here ? '' : ' dans le projet'}
-          </span>
-        ) : null}
+        <span className="num text-[13px] text-muted-foreground">
+          {counted.length} fichier{counted.length > 1 ? 's' : ''}
+          {counted.length > 0 ? ` · ${formatSize(countedSize)}` : ''}
+          {here ? '' : ' dans le projet'}
+        </span>
         <div className="ml-auto flex items-center gap-2">
-          {canEdit && !search.corbeille ? (
+          {canEdit ? (
             <Button
               variant="outline"
               size="sm"
@@ -497,10 +553,12 @@ function FilesPage() {
           ) : null}
           {canEdit ? (
             <Button
-              variant={search.corbeille ? 'secondary' : 'ghost'}
+              variant="ghost"
               size="sm"
-              aria-pressed={Boolean(search.corbeille)}
-              onClick={() => navigate({ search: search.corbeille ? {} : { corbeille: true } })}
+              nativeButton={false}
+              render={
+                <Link to="/projets/corbeille" search={{ type: 'fichiers', projet: projectId }} />
+              }
             >
               <Trash2 aria-hidden />
               Corbeille
@@ -510,9 +568,7 @@ function FilesPage() {
       </div>
 
       <div className="@container flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 pb-6 sm:px-6">
-        {search.corbeille ? (
-          <TrashList trash={trash} onRestore={(kind, id) => restore.mutate({ kind, id })} />
-        ) : folders.length + files.length + pending.length === 0 && !creatingFolder ? (
+        {folders.length + files.length + pending.length === 0 && !creatingFolder ? (
           <Empty
             className={cn('border border-dashed', dropOn === null && 'border-primary bg-primary/5')}
           >
@@ -540,8 +596,17 @@ function FilesPage() {
               dropOn === null && 'border-primary bg-primary/5',
             )}
           >
-            <div className="flex h-9 items-center gap-3 border-b px-3 pr-12 text-xs text-muted-foreground">
-              <span className="flex-1 pl-[30px]">Nom</span>
+            <div className="flex h-9 items-center gap-3 border-b pr-12 pl-3 text-xs text-muted-foreground">
+              <Checkbox
+                aria-label="Tout sélectionner"
+                checked={order.length > 0 && chosen.length === order.length}
+                indeterminate={chosen.length > 0 && chosen.length < order.length}
+                disabled={order.length === 0}
+                onCheckedChange={(checked) =>
+                  setSelected(checked ? new Set(order.map((i) => `${i.kind}:${i.id}`)) : new Set())
+                }
+              />
+              <span className="flex-1 pl-[42px]">Nom</span>
               <span className="hidden w-40 @2xl:block">Modifié par</span>
               <span className="hidden w-20 @xl:block">Modifié</span>
               <span className="w-16 text-right">Taille</span>
@@ -583,6 +648,7 @@ function FilesPage() {
                   }}
                   onCancelRename={() => setRenaming(null)}
                   dropTarget={dropOn === folder.id}
+                  select={selectFor('folder', folder)}
                 />
               ))}
               {files.map((file, index) => (
@@ -599,6 +665,7 @@ function FilesPage() {
                     rename.mutate({ kind: 'file', id: file.id, name })
                   }}
                   onCancelRename={() => setRenaming(null)}
+                  select={selectFor('file', file)}
                 />
               ))}
               {pending.map((upload, index) => (
@@ -611,7 +678,7 @@ function FilesPage() {
             </ul>
           </div>
         )}
-        {canEdit && !search.corbeille && folders.length + files.length > 0 ? (
+        {canEdit && folders.length + files.length > 0 ? (
           <p className="mt-3 text-center text-xs text-subtle">
             Glissez des fichiers depuis votre ordinateur pour les déposer ici, ou sur un dossier.
           </p>
@@ -629,6 +696,61 @@ function FilesPage() {
               ? tree.folders.find((f) => f.id === dropOn)?.name
               : (here?.name ?? 'les fichiers du projet')}
           </span>
+        </div>
+      ) : null}
+
+      {chosen.length > 0 ? (
+        <div
+          role="toolbar"
+          aria-label="Actions sur la sélection"
+          className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-input bg-secondary py-2 pr-2 pl-4 text-sm whitespace-nowrap shadow-lg md:left-[calc(50%+132px)]"
+        >
+          <span className="num">
+            {chosen.length} sélectionné{chosen.length > 1 ? 's' : ''}
+          </span>
+          <span aria-hidden className="mx-1 h-5 w-px bg-input" />
+          {canEdit ? (
+            <Button variant="outline" onClick={() => setMoving(chosen)}>
+              <FolderInput aria-hidden />
+              Déplacer vers…
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            disabled={chosenFiles.length === 0}
+            onClick={() =>
+              // One after the other: browsers drop downloads started at the same instant.
+              chosenFiles.forEach((item, index) =>
+                setTimeout(
+                  () => download(fileUrl(projectId, item.id, { download: true })),
+                  index * 400,
+                ),
+              )
+            }
+          >
+            <Download aria-hidden />
+            Télécharger{chosenFiles.length > 1 ? ` (${chosenFiles.length})` : ''}
+          </Button>
+          {canEdit ? (
+            <Button
+              variant="outline"
+              className="text-destructive-soft"
+              aria-keyshortcuts="Delete"
+              onClick={() => putInTrash(chosen)}
+            >
+              <Trash2 aria-hidden />
+              Mettre à la corbeille
+              <Shortcut keys={['Delete']} />
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Annuler la sélection (Échap)"
+            onClick={() => setSelected(new Set())}
+          >
+            <X aria-hidden />
+          </Button>
         </div>
       ) : null}
 
@@ -650,89 +772,32 @@ function FilesPage() {
 
       <MoveDialog
         item={
-          moving && movingItem
+          moving
             ? {
-                name: movingItem.name,
-                currentFolderId:
-                  moving.kind === 'file'
-                    ? (movingItem as ProjectFile).folderId
-                    : (movingItem as ProjectFolder).parentId,
-                excluded:
-                  moving.kind === 'folder'
-                    ? subtreeIds(
+                name: moving.length === 1 ? moving[0]!.name : `${moving.length} éléments`,
+                currentFolderId: folderId,
+                // Never a folder into itself or one of its own.
+                excluded: new Set(
+                  moving
+                    .filter((item) => item.kind === 'folder')
+                    .flatMap((item) => [
+                      ...subtreeIds(
                         tree.folders.map((f) => ({ ...f, deletedAt: null })),
-                        moving.id,
-                      )
-                    : new Set(),
+                        item.id,
+                      ),
+                    ]),
+                ),
               }
             : null
         }
         folders={tree.folders}
-        onMove={(to) => moving && move.mutate({ kind: moving.kind, id: moving.id, to })}
+        onMove={(to) => {
+          if (!moving) return
+          setSelected(new Set())
+          move.mutate({ items: moving, to })
+        }}
         onClose={() => setMoving(null)}
       />
     </main>
-  )
-}
-
-/** What is in the trash, restorable for TRASH_RETENTION_DAYS. */
-function TrashList({
-  trash,
-  onRestore,
-}: {
-  trash: FilesTree | undefined
-  onRestore: (kind: 'file' | 'folder', id: string) => void
-}) {
-  if (!trash) return null
-  const items = [
-    ...trash.folders.map((folder) => ({ kind: 'folder' as const, item: folder })),
-    ...trash.files.map((file) => ({ kind: 'file' as const, item: file })),
-  ].sort((a, b) => (b.item.deletedAt ?? '').localeCompare(a.item.deletedAt ?? ''))
-  if (items.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Trash2 />
-          </EmptyMedia>
-          <EmptyTitle>La corbeille est vide</EmptyTitle>
-          <EmptyDescription>
-            Un fichier mis à la corbeille y reste {TRASH_RETENTION_DAYS} jours avant d’être supprimé
-            définitivement.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
-  return (
-    <div className="overflow-hidden rounded-2xl border bg-background/70">
-      <ul aria-label="Corbeille">
-        {items.map(({ kind, item }, index) => (
-          <li
-            key={item.id}
-            className={cn('flex min-h-12 items-center gap-3 px-3 py-1.5', index > 0 && 'border-t')}
-          >
-            {kind === 'folder' ? (
-              <FolderIcon folder={item as ProjectFolder} />
-            ) : (
-              <FileIcon file={item as ProjectFile} />
-            )}
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm">{item.name}</div>
-              <div className="text-xs text-muted-foreground">
-                Mis à la corbeille
-                {item.deletedByName ? ` par ${item.deletedByName}` : ''}
-                {item.deletedAt ? ` · ${when(item.deletedAt)}` : ''}
-                {item.purgeAt ? ` · supprimé définitivement le ${when(item.purgeAt)}` : ''}
-              </div>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => onRestore(kind, item.id)}>
-              <RotateCcw aria-hidden />
-              Restaurer
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </div>
   )
 }

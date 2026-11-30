@@ -1,4 +1,5 @@
 import { Button } from '@repo/ui/components/button'
+import { Checkbox } from '@repo/ui/components/checkbox'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -156,6 +157,7 @@ export function ItemRow({
   dropTarget,
   folderId,
   first,
+  select,
 }: {
   icon: ReactNode
   name: string
@@ -169,25 +171,45 @@ export function ItemRow({
   /** A folder's row: files dropped on it go into it. */
   folderId?: string
   first: boolean
+  /** Its box in a multiple selection (Maj + clic takes a range). */
+  select: { checked: boolean; onToggle: (range: boolean) => void }
 }) {
+  const box = (
+    <span className="flex flex-none pl-3">
+      <Checkbox
+        checked={select.checked}
+        aria-label={`Sélectionner ${name}`}
+        onClick={(event) => {
+          event.preventDefault()
+          select.onToggle(event.shiftKey)
+        }}
+      />
+    </span>
+  )
   return (
     <li
       data-folder-id={folderId}
+      aria-selected={select.checked}
       className={cn(
         !first && 'border-t',
+        select.checked && 'bg-primary/6',
         dropTarget && 'bg-primary/8 ring-2 ring-primary/40 ring-inset',
       )}
     >
       {renaming ? (
-        <div className={cn(ROW, 'hover:bg-transparent')}>
-          {icon}
-          <RenameField name={name} onDone={onRenamed} onCancel={onCancelRename} />
+        <div className="flex items-center">
+          {box}
+          <div className={cn(ROW, 'hover:bg-transparent')}>
+            {icon}
+            <RenameField name={name} onDone={onRenamed} onCancel={onCancelRename} />
+          </div>
         </div>
       ) : (
         <ContextMenu>
           <ContextMenuTrigger
             render={
               <div className="flex items-center pr-2">
+                {box}
                 <button
                   type="button"
                   className={ROW}

@@ -59,8 +59,9 @@ export const task = pgTable(
     sourceGateId: uuid('source_gate_id').references(() => gate.id, { onDelete: 'set null' }),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
-    /** Deleted: hidden, restorable from the toast; the project's purge removes it. */
+    /** In the trash: hidden, restorable for TRASH_RETENTION_DAYS, then purged. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

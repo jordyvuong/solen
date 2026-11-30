@@ -16,6 +16,7 @@ import { membersRouter } from './routes/members'
 import { organizationRouter } from './routes/organization'
 import { projectsRouter, type Publish } from './routes/projects'
 import { setupRouter } from './routes/setup'
+import { trashRouter } from './routes/trash'
 import { usersRouter } from './routes/users'
 
 export type HealthCheck = () => Promise<void>
@@ -100,6 +101,7 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     api.use('/me', meRouter(auth))
     api.use('/organization', organizationRouter(auth))
     api.use('/members', membersRouter(auth))
+    api.use('/trash', trashRouter(auth))
     api.use('/projects', projectsRouter(auth))
     api.use('/users', usersRouter(auth))
   }

@@ -301,12 +301,15 @@ export function registerTaskRoutes(router: Router, { db, scope, audited, notify 
     res.json({ ...updated, key: taskKey(project.code, updated.number) })
   })
 
-  /** Deleted (hidden), restorable from the toast; journalised, as every deletion. */
+  /** To the trash: hidden, restorable (toast, Corbeille) for TRASH_RETENTION_DAYS; journalised. */
   router.delete('/:projectId/tasks/:taskId', async (req, res) => {
     const { s, project } = await projectFor(res, req.params.projectId, true)
     const task = await loadTask(project.id, req.params.taskId)
     await audited(req, res, s, async (tx) => {
-      await tx.update(schema.task).set({ deletedAt: new Date() }).where(eq(schema.task.id, task.id))
+      await tx
+        .update(schema.task)
+        .set({ deletedAt: new Date(), deletedBy: s.userId })
+        .where(eq(schema.task.id, task.id))
       await syncCriterion(tx, task.criterionId, s.userId)
       return {
         result: undefined,
@@ -329,9 +332,25 @@ export function registerTaskRoutes(router: Router, { db, scope, audited, notify 
   router.post('/:projectId/tasks/:taskId/restore', async (req, res) => {
     const { s, project } = await projectFor(res, req.params.projectId, true)
     const task = await loadTask(project.id, req.params.taskId, { deleted: true })
-    await db.transaction(async (tx) => {
-      await tx.update(schema.task).set({ deletedAt: null }).where(eq(schema.task.id, task.id))
+    await audited(req, res, s, async (tx) => {
+      await tx
+        .update(schema.task)
+        .set({ deletedAt: null, deletedBy: null })
+        .where(eq(schema.task.id, task.id))
       await syncCriterion(tx, task.criterionId, s.userId)
+      return {
+        result: undefined,
+        entry: {
+          action: 'task.restored',
+          targetType: 'task',
+          targetId: task.id,
+          metadata: {
+            projectId: project.id,
+            key: taskKey(project.code, task.number),
+            title: task.title,
+          },
+        },
+      }
     })
     notify(s, project.id)
     res.status(204).end()

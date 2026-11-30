@@ -48,6 +48,13 @@ export const AUDIT_ACTIONS = [
   'folder.trashed',
   'folder.restored',
   'folder.purged',
+  // Deleted for good, now, by a person from the trash (`*.purged`: by the retention).
+  'file.erased',
+  'folder.erased',
+  'project.erased',
+  'task.erased',
+  'task.purged',
+  'task.restored',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
