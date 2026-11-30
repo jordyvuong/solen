@@ -115,8 +115,16 @@ export interface Upload {
 export function uploadFile(
   projectId: string,
   file: File,
-  /** A folder to put it in, or `{ version: fileId }` for a new version of that file. */
-  target: string | null | { version: string },
+  /**
+   * A folder to put it in, `{ version: fileId }` for a new version of that file,
+   * or `{ task: taskId }` to drop it in a task (kept under Tâches, linked to it).
+   */
+  target:
+    | string
+    | null
+    | { version: string }
+    | { task: string }
+    | { evidence: { phaseId: string; criterionId: string } },
   onProgress: (progress: number) => void,
 ): Promise<ProjectFile & { replaced: boolean }> {
   const query = new URLSearchParams({
@@ -126,7 +134,11 @@ export function uploadFile(
   if (typeof target === 'string') query.set('folderId', target)
   const path =
     target && typeof target === 'object'
-      ? `/api/projects/${projectId}/files/${target.version}/versions`
+      ? 'task' in target
+        ? `/api/projects/${projectId}/tasks/${target.task}/files/upload`
+        : 'evidence' in target
+          ? `/api/projects/${projectId}/phases/${target.evidence.phaseId}/criteria/${target.evidence.criterionId}/evidence`
+          : `/api/projects/${projectId}/files/${target.version}/versions`
       : `/api/projects/${projectId}/files`
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
@@ -288,4 +300,43 @@ export function refusalText(refusal: Refusal, maxFileBytes: number | undefined) 
     default:
       return { reason: 'Dépôt impossible', help: errorMessage(new ApiError(0, refusal.code)) }
   }
+}
+
+/** The files linked to a task (under the project's files key: any file change refreshes it). */
+export const taskFilesQuery = (projectId: string, taskId: string) =>
+  queryOptions({
+    queryKey: [...PROJECTS_KEY, projectId, 'files', 'task', taskId],
+    queryFn: async () =>
+      (await api<{ files: ProjectFile[] }>(`/projects/${projectId}/tasks/${taskId}/files`)).files,
+  })
+
+/** Where a file opens: its folder in the Fichiers page, with its preview. */
+export const fileLink = (projectId: string, file: { id: string; folderId: string | null }) => ({
+  to: '/projets/$projectId/fichiers' as const,
+  params: { projectId },
+  search: { ...(file.folderId ? { dossier: file.folderId } : {}), fichier: file.id },
+})
+
+/** "à l’instant", "il y a 12 min", "il y a 3 h", "il y a 2 j", "1 sem.", then the date. */
+export function ago(iso: string, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000))
+  if (minutes < 1) return 'à l’instant'
+  if (minutes < 60) return `il y a ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `il y a ${hours} h`
+  const days = Math.round(hours / 24)
+  if (days < 7) return `il y a ${days} j`
+  if (days < 30) return `${Math.round(days / 7)} sem.`
+  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(new Date(iso))
+}
+
+/**
+ * Where a file is, in a few words (mockup "Preuve"): the task's number for a file
+ * kept under Tâches, else its folder's name, else the project's root.
+ */
+export function fileWhere(folders: ProjectFolder[], folderId: string | null) {
+  const path = folderPath(folders, folderId)
+  if (path.length === 0) return 'Racine du projet'
+  if (path[0]!.kind === 'tasks' && path[1]) return path[1].name.split(' ')[0]!
+  return path.at(-1)!.name
 }

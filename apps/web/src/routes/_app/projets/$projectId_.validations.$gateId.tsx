@@ -1,13 +1,14 @@
 import type { Decision } from '@repo/core'
 import { Badge } from '@repo/ui/components/badge'
 import { Button } from '@repo/ui/components/button'
+import { EvidenceChip } from '#components/evidence'
 import { Field, FieldLabel } from '@repo/ui/components/field'
 import { Input } from '@repo/ui/components/input'
 import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
 import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, Check, Link2, Minus, Plus, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
 import { UserAvatar } from '#components/user-avatar'
@@ -222,17 +223,7 @@ function CriteriaReview({
                   : `${criterion.status === 'waived' ? 'Levé par ' : ''}${personName(project, criterion.resolvedBy, viewer.userId)} · ${criterion.resolvedAt ? formatDay(criterion.resolvedAt.slice(0, 10)) : ''}${criterion.waivedReason ? ` · ${criterion.waivedReason}` : ''}`}
               </div>
             </div>
-            {criterion.evidenceUrl ? (
-              <a
-                href={criterion.evidenceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex max-w-[240px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs text-foreground-2 hover:border-input"
-              >
-                <Link2 aria-hidden className="size-3.5 flex-none" />
-                <span className="truncate">{new URL(criterion.evidenceUrl).host}</span>
-              </a>
-            ) : null}
+            <EvidenceChip projectId={project.id} criterion={criterion} className="max-w-[240px]" />
             {deciding && gate.status === 'pending' && criterion.status === 'unchecked' ? (
               <WaivePopover
                 label={criterion.label}

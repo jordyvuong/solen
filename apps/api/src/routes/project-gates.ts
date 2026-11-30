@@ -1,4 +1,5 @@
 import {
+  EVIDENCE_TITLE_MAX,
   canBeApprover,
   canDecide,
   canEditProject,
@@ -86,11 +87,23 @@ export async function gateDetails(db: Database, projectId: string) {
         label: schema.phaseCriterion.label,
         status: schema.phaseCriterion.status,
         evidenceUrl: schema.phaseCriterion.evidenceUrl,
+        evidenceTitle: schema.phaseCriterion.evidenceTitle,
+        evidenceFileId: schema.projectFile.id,
+        evidenceFileName: schema.projectFile.name,
+        evidenceFolderId: schema.projectFile.folderId,
         waivedReason: schema.phaseCriterion.waivedReason,
         resolvedBy: schema.phaseCriterion.resolvedBy,
         resolvedAt: schema.phaseCriterion.resolvedAt,
       })
       .from(schema.phaseCriterion)
+      // A proof file in the trash is no proof: it shows again if restored.
+      .leftJoin(
+        schema.projectFile,
+        and(
+          eq(schema.projectFile.id, schema.phaseCriterion.evidenceFileId),
+          isNull(schema.projectFile.deletedAt),
+        ),
+      )
       .where(eq(schema.phaseCriterion.projectId, projectId))
       .orderBy(asc(schema.phaseCriterion.position)),
     db
@@ -361,7 +374,14 @@ export function registerGateRoutes(
 
   /** Checked by someone of the team, with its proof if any; a phase done stays as it was. */
   router.post('/:projectId/phases/:phaseId/criteria/:criterionId/check', async (req, res) => {
-    const body = parseBody(z.object({ evidenceUrl: evidence.optional() }), req.body ?? {})
+    const body = parseBody(
+      z.object({
+        evidenceUrl: evidence.optional(),
+        evidenceTitle: optionalText(EVIDENCE_TITLE_MAX),
+        evidenceFileId: z.uuid().nullable().optional(),
+      }),
+      req.body ?? {},
+    )
     const s = await scope(res)
     const { project, access } = await loadProject(db, s, req.params.projectId)
     if (!canCheck(s, access.projectRole)) throw new HttpError(403, 'forbidden')
@@ -369,6 +389,21 @@ export function registerGateRoutes(
     const phase = await loadPhase(project.id, req.params.phaseId)
     if (phase.status === 'done') throw new HttpError(409, 'phase_locked')
     const criterion = await loadCriterion(phase.id, req.params.criterionId)
+    if (body.evidenceFileId) {
+      // A file of this project, not in the trash.
+      const [file] = await db
+        .select({ id: schema.projectFile.id })
+        .from(schema.projectFile)
+        .where(
+          and(
+            eq(schema.projectFile.id, body.evidenceFileId),
+            eq(schema.projectFile.projectId, project.id),
+            isNull(schema.projectFile.deletedAt),
+          ),
+        )
+        .limit(1)
+      if (!file) throw new HttpError(400, 'file_not_found')
+    }
     const [updated] = await db
       .update(schema.phaseCriterion)
       .set({
@@ -377,7 +412,17 @@ export function registerGateRoutes(
         waivedReason: null,
         resolvedBy: s.userId,
         resolvedAt: new Date(),
-        ...(body.evidenceUrl !== undefined && { evidenceUrl: body.evidenceUrl }),
+        // One proof: a link, or a file of the project.
+        ...(body.evidenceUrl !== undefined && {
+          evidenceUrl: body.evidenceUrl,
+          evidenceTitle: body.evidenceTitle ?? null,
+          evidenceFileId: null,
+        }),
+        ...(body.evidenceFileId !== undefined && {
+          evidenceFileId: body.evidenceFileId,
+          evidenceUrl: null,
+          evidenceTitle: null,
+        }),
       })
       .where(eq(schema.phaseCriterion.id, criterion.id))
       .returning()

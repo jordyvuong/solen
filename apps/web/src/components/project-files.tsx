@@ -76,6 +76,41 @@ const FAMILY_COLOR: Record<FileFamily, string> = {
 
 const fullFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' })
 
+const BADGE_COLOR: Record<FileFamily, string> = {
+  image: 'bg-module-minutes/16 text-module-minutes',
+  pdf: 'bg-destructive/16 text-destructive-soft',
+  video: 'bg-module-files/14 text-module-files',
+  audio: 'bg-module-files/14 text-module-files',
+  sheet: 'bg-success/16 text-success-soft',
+  slides: 'bg-module-overview/16 text-module-overview',
+  text: 'bg-info/16 text-info-soft',
+  archive: 'bg-foreground/8 text-foreground-2',
+  other: 'bg-foreground/8 text-foreground-2',
+}
+
+/** A file's type as a small coloured square with its extension (PDF, PPTX), as in the mockup. */
+export function FileBadge({ file }: { file: { name: string; contentType: string } }) {
+  const dot = file.name.lastIndexOf('.')
+  const extension =
+    dot > 0
+      ? file.name
+          .slice(dot + 1)
+          .slice(0, 4)
+          .toUpperCase()
+      : '—'
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex size-8 flex-none items-center justify-center rounded-lg text-[9px] font-bold tracking-[0.02em]',
+        BADGE_COLOR[fileFamily(file)],
+      )}
+    >
+      {extension}
+    </span>
+  )
+}
+
 export function FileIcon({
   file,
   className,

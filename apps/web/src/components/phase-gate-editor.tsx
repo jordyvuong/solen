@@ -35,6 +35,8 @@ export function PhaseGateEditor({ project, phase }: { project: Project; phase: P
       label: text,
       status: 'unchecked',
       evidenceUrl: null,
+      evidenceTitle: null,
+      evidenceFile: null,
       waivedReason: null,
       resolvedBy: null,
       resolvedAt: null,

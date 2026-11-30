@@ -3,6 +3,8 @@ import type { Scanner, Storage } from '@repo/storage'
 import { registerFileRoutes } from './files'
 import {
   canBeApprover,
+  guestFolderIds,
+  seesAllFiles,
   canCreateProject,
   CRITERION_LABEL_MAX,
   MAX_CRITERIA,
@@ -192,6 +194,21 @@ export function projectsRouter({
       gateDetails(db, project.id),
       validationSettings(db, project.organizationId),
     ])
+    // A proof file a guest may not open is not named to them (outside Livrables).
+    const guestFolders = seesAllFiles(access)
+      ? null
+      : guestFolderIds(
+          await db
+            .select()
+            .from(schema.projectFolder)
+            .where(eq(schema.projectFolder.projectId, project.id)),
+        )
+    const evidenceFile = (c: (typeof gates.criteria)[number]) =>
+      c.evidenceFileId &&
+      c.evidenceFileName &&
+      (!guestFolders || (c.evidenceFolderId !== null && guestFolders.has(c.evidenceFolderId)))
+        ? { id: c.evidenceFileId, name: c.evidenceFileName, folderId: c.evidenceFolderId }
+        : null
     return {
       id: project.id,
       name: project.name,
@@ -216,7 +233,16 @@ export function projectsRouter({
         ...phase,
         criteria: gates.criteria
           .filter((c) => c.phaseId === phase.id)
-          .map(({ phaseId: _, ...c }) => c),
+          .map((c) => {
+            const {
+              phaseId: _phase,
+              evidenceFileId: _id,
+              evidenceFileName: _name,
+              evidenceFolderId: _folder,
+              ...rest
+            } = c
+            return { ...rest, evidenceFile: evidenceFile(c) }
+          }),
         approverIds: gates.approvers.filter((a) => a.phaseId === phase.id).map((a) => a.userId),
       })),
       members,

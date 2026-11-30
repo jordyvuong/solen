@@ -2,7 +2,7 @@ import type { Decision } from '@repo/core'
 import { api } from './api'
 import { currentPhase } from './gates'
 import { useProjectChange } from './project-change'
-import type { Criterion, Gate, Phase, Project } from './projects'
+import type { Criterion, Evidence, Gate, Phase, Project } from './projects'
 
 const now = () => new Date().toISOString()
 
@@ -169,7 +169,7 @@ export function useGateActions(project: Project, viewerId: string) {
         request: () => api(`${base}/close`, { method: 'POST' }),
       }),
 
-    check: (phase: Phase, criterion: Criterion, evidenceUrl?: string | null) =>
+    check: (phase: Phase, criterion: Criterion, evidence?: Evidence) =>
       change.mutate({
         apply: (p) =>
           mapCriterion(p, phase.id, criterion.id, {
@@ -177,12 +177,27 @@ export function useGateActions(project: Project, viewerId: string) {
             waivedReason: null,
             resolvedBy: viewerId,
             resolvedAt: now(),
-            ...(evidenceUrl !== undefined && { evidenceUrl }),
+            ...(evidence &&
+              'url' in evidence && {
+                evidenceUrl: evidence.url,
+                evidenceTitle: evidence.title ?? null,
+                evidenceFile: null,
+              }),
+            ...(evidence &&
+              'file' in evidence && {
+                evidenceFile: evidence.file,
+                evidenceUrl: null,
+                evidenceTitle: null,
+              }),
           }),
         request: () =>
           api(`${base}/phases/${phase.id}/criteria/${criterion.id}/check`, {
             method: 'POST',
-            body: evidenceUrl !== undefined ? { evidenceUrl } : {},
+            body: !evidence
+              ? {}
+              : 'url' in evidence
+                ? { evidenceUrl: evidence.url, evidenceTitle: evidence.title ?? null }
+                : { evidenceFileId: evidence.file.id },
           }),
       }),
 

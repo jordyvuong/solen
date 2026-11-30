@@ -10,6 +10,7 @@ import {
   AlertDialogTitle,
 } from '@repo/ui/components/alert-dialog'
 import { Button, buttonVariants } from '@repo/ui/components/button'
+import { EvidenceChip, EvidencePopover } from '#components/evidence'
 import {
   Dialog,
   DialogClose,
@@ -19,14 +20,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@repo/ui/components/dialog'
-import { Field, FieldDescription, FieldLabel } from '@repo/ui/components/field'
-import { Input } from '@repo/ui/components/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
+import { Field, FieldLabel } from '@repo/ui/components/field'
 import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Check, Hourglass, Link2, ListChecks, Plus } from 'lucide-react'
+import { Check, Hourglass, ListChecks, Plus } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { UserAvatar } from '#components/user-avatar'
 import { WaivePopover } from '#components/waive-popover'
@@ -44,7 +43,14 @@ import {
   personName,
   type Viewer,
 } from '#lib/gates'
-import { daysBetween, formatDay, type Criterion, type Gate, type Project } from '#lib/projects'
+import {
+  daysBetween,
+  formatDay,
+  type Criterion,
+  type Evidence,
+  type Gate,
+  type Project,
+} from '#lib/projects'
 import { tasksQuery } from '#lib/tasks'
 
 const day = (iso: string) => formatDay(iso.slice(0, 10))
@@ -229,10 +235,11 @@ export function ProjectProgress({
             <CriterionRow
               key={criterion.id}
               project={project}
+              phaseId={phase.id}
               criterion={criterion}
               viewer={viewer}
               editable={canCheck && !deciding}
-              onCheck={(evidenceUrl) => actions.check(phase, criterion, evidenceUrl)}
+              onCheck={(evidence) => actions.check(phase, criterion, evidence)}
               onUncheck={() => actions.uncheck(phase, criterion)}
               // Validating directly, the manager lifts what will not be checked.
               onWaive={
@@ -384,6 +391,7 @@ function Approvers({
 
 function CriterionRow({
   project,
+  phaseId,
   criterion,
   viewer,
   editable,
@@ -392,10 +400,11 @@ function CriterionRow({
   onWaive,
 }: {
   project: Project
+  phaseId: string
   criterion: Criterion
   viewer: Viewer
   editable: boolean
-  onCheck: (evidenceUrl?: string | null) => void
+  onCheck: (evidence?: Evidence) => void
   onUncheck: () => void
   /** Lifts it with a reason (the manager validating directly). */
   onWaive?: (reason: string) => void
@@ -447,78 +456,20 @@ function CriterionRow({
           {linkedDone}/{linked.length} tâche{linked.length > 1 ? 's' : ''}
         </Link>
       ) : null}
-      {criterion.evidenceUrl ? (
-        <a
-          href={criterion.evidenceUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="flex max-w-[220px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs text-foreground-2 hover:border-input"
-        >
-          <Link2 aria-hidden className="size-3.5 flex-none" />
-          <span className="truncate">{new URL(criterion.evidenceUrl).host}</span>
-        </a>
+      {criterion.evidenceUrl || criterion.evidenceFile ? (
+        <EvidenceChip projectId={project.id} criterion={criterion} />
       ) : editable && criterion.status !== 'waived' ? (
-        <EvidencePopover onSave={(url) => onCheck(url)} />
+        <EvidencePopover
+          projectId={project.id}
+          phaseId={phaseId}
+          criterionId={criterion.id}
+          onSave={onCheck}
+        />
       ) : null}
       {onWaive && criterion.status === 'unchecked' ? (
         <WaivePopover label={criterion.label} onWaive={onWaive} />
       ) : null}
     </li>
-  )
-}
-
-/** "Ajouter une preuve": a link to the render, the pull request, the file. Checks the criterion. */
-function EvidencePopover({ onSave }: { onSave: (url: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const [url, setUrl] = useState('')
-  const [error, setError] = useState<string>()
-  const id = useId()
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={<Button variant="ghost" size="sm" className="text-muted-foreground" />}
-      >
-        <Link2 aria-hidden />
-        Ajouter une preuve
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
-        <form
-          className="grid gap-2.5"
-          onSubmit={(event) => {
-            event.preventDefault()
-            try {
-              const parsed = new URL(url.trim())
-              if (!/^https?:$/.test(parsed.protocol)) throw new Error('protocol')
-            } catch {
-              setError('Un lien commençant par https:// ou http://')
-              return
-            }
-            onSave(url.trim())
-            setOpen(false)
-            setUrl('')
-            setError(undefined)
-          }}
-        >
-          <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={id}>Lien vers la preuve</FieldLabel>
-            <Input
-              id={id}
-              autoFocus
-              placeholder="https://…"
-              value={url}
-              aria-invalid={error ? true : undefined}
-              onChange={(event) => setUrl(event.target.value)}
-            />
-            <FieldDescription>
-              {error ?? 'Une pull request, un rendu, un fichier partagé.'}
-            </FieldDescription>
-          </Field>
-          <Button type="submit" size="sm" className="justify-self-end">
-            Cocher avec cette preuve
-          </Button>
-        </form>
-      </PopoverContent>
-    </Popover>
   )
 }
 

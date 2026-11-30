@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { organization, user } from './auth'
 import { gate, phaseCriterion } from './gates'
+import { projectFile, projectFolder } from './files'
 import { project, projectPhase } from './projects'
 
 // Tasks (docs/adr/0005-taches.md). Every table carries organization_id and
@@ -62,6 +63,8 @@ export const task = pgTable(
     /** In the trash: hidden, restorable for TRASH_RETENTION_DAYS, then purged. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
+    /** Its folder under "Tâches", where files dropped in the task go; made when first needed. */
+    folderId: uuid('folder_id').references(() => projectFolder.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -143,4 +146,24 @@ export const taskEvent = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index('task_event_task_id_idx').on(table.taskId, table.createdAt)],
+)
+
+/** A project file linked to a task: dropped in it, or picked among the project's files. */
+export const taskFile = pgTable(
+  'task_file',
+  {
+    ...owners,
+    taskId: uuid('task_id')
+      .notNull()
+      .references(() => task.id, { onDelete: 'cascade' }),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => projectFile.id, { onDelete: 'cascade' }),
+    addedBy: text('added_by').references(() => user.id, { onDelete: 'set null' }),
+    addedAt: timestamp('added_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.fileId] }),
+    index('task_file_file_id_idx').on(table.fileId),
+  ],
 )

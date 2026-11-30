@@ -16,6 +16,7 @@ import { membersRouter } from './routes/members'
 import { organizationRouter } from './routes/organization'
 import { projectsRouter, type Publish } from './routes/projects'
 import { setupRouter } from './routes/setup'
+import { linksRouter } from './routes/links'
 import { trashRouter } from './routes/trash'
 import { usersRouter } from './routes/users'
 
@@ -39,6 +40,8 @@ export interface AppDeps {
     storage?: Storage
     scanner?: Scanner
     fileMaxBytes?: number
+    /** Tests only: lets the link check reach a local server. */
+    linkAddressAllowed?: (address: string) => boolean
   }
   /** Built web app (apps/web/dist) served on the same origin in production. */
   webDir?: string
@@ -102,6 +105,7 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     api.use('/organization', organizationRouter(auth))
     api.use('/members', membersRouter(auth))
     api.use('/trash', trashRouter(auth))
+    api.use('/links', linksRouter({ isAllowed: auth.linkAddressAllowed }))
     api.use('/projects', projectsRouter(auth))
     api.use('/users', usersRouter(auth))
   }

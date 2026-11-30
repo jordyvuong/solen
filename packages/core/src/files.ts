@@ -7,7 +7,14 @@ import type { OrgRole, ProjectRole } from './roles'
 /** Default limit per file; the host changes it with FILE_MAX_MB. */
 export const DEFAULT_FILE_MAX_MB = 500
 
-export const FOLDER_KINDS = ['spec', 'deliverables', 'invoices', 'minutes'] as const
+export const FOLDER_KINDS = [
+  'spec',
+  'deliverables',
+  'invoices',
+  'minutes',
+  'tasks',
+  'proofs',
+] as const
 export type FolderKind = (typeof FOLDER_KINDS)[number]
 
 /** The folders every project starts with. Guests see Livrables only. */
@@ -17,6 +24,21 @@ export const DEFAULT_FOLDERS: readonly { kind: FolderKind; name: string }[] = [
   { kind: 'invoices', name: 'Factures' },
   { kind: 'minutes', name: 'Comptes rendus' },
 ]
+
+/**
+ * Files dropped in a task go to "Tâches/<RSW-12 Titre>", created when first
+ * needed (not a default folder, but kept out of the trash like one).
+ */
+export const TASKS_FOLDER = { kind: 'tasks' as const, name: 'Tâches' }
+
+/** Files dropped as the proof of a criterion: "Preuves/<phase>", made when first needed. */
+export const PROOFS_FOLDER = { kind: 'proofs' as const, name: 'Preuves' }
+
+/** "RSW-12 Maquette accueil", short enough for a folder name. */
+export function taskFolderName(key: string, title: string) {
+  const name = cleanFileName(`${key} ${title}`) ?? key
+  return name.length > 60 ? name.slice(0, 60).trimEnd() : name
+}
 
 export const FILE_NAME_MAX = 180
 /** Disks count bytes, not characters: 255 at most per name, with room for a version number. */

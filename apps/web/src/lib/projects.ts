@@ -39,10 +39,23 @@ export interface Criterion {
   label: string
   status: CriterionStatus
   evidenceUrl: string | null
+  /** The link's title (read from the page, or typed); null shows its host. */
+  evidenceTitle: string | null
+  /** Or a file of the project as the proof (null for a guest outside Livrables). */
+  evidenceFile: EvidenceFile | null
   waivedReason: string | null
   resolvedBy: string | null
   resolvedAt: string | null
 }
+
+export interface EvidenceFile {
+  id: string
+  name: string
+  folderId: string | null
+}
+
+/** A criterion's proof: a link, or a file of the project. */
+export type Evidence = { url: string; title?: string | null } | { file: EvidenceFile }
 
 export interface Phase {
   id: string

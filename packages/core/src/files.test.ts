@@ -6,6 +6,7 @@ import {
   cleanFileName,
   FILE_NAME_MAX,
   freeName,
+  taskFolderName,
   isBlockedFileName,
   storedContentType,
   guestFolderIds,
@@ -82,6 +83,13 @@ describe('blocked and sniffed files', () => {
     expect(storedContentType('application/pdf', pdf)).toBe('application/pdf')
     expect(storedContentType('text/html', html)).toBe('text/html')
     expect(canPreview(storedContentType('image/svg+xml', html))).toBe(false)
+  })
+})
+
+describe('taskFolderName', () => {
+  it('names a task’s folder by its number and title, briefly and safely', () => {
+    expect(taskFolderName('RSW-12', 'Maquette : accueil')).toBe('RSW-12 Maquette - accueil')
+    expect(taskFolderName('RSW-1', 'x'.repeat(200))).toHaveLength(60)
   })
 })
 

@@ -33,9 +33,13 @@ Les fichiers ouvrent la v0.2. Le cahier des charges veut une arborescence par pr
 
 17. **Un dépôt refusé s'explique dans une fenêtre** (2026-11-30), pas dans un message fugace : chaque fichier refusé avec sa raison et ce qu'il faut faire. Les programmes et les fichiers trop gros sont refusés avant l'envoi (la limite vient de la liste des fichiers, `limits.maxFileBytes`) ; le serveur refait tous les contrôles. **Les archives ne sont contrôlées que par l'antivirus** (choix du 2026-11-30) : une app macOS ou un `.exe` compressés dans un `.zip` passent s'ils ne sont pas reconnus comme malveillants ; ils ne s'exécutent jamais dans Ariane, qui les sert en téléchargement.
 
+18. **Les fichiers d'une tâche** (2026-11-30) sont des liens vers des fichiers du projet (`task_file`) : un fichier déposé dans la tâche est rangé dans « Tâches/<RSW-12 Titre> » (le dossier « Tâches » est créé au besoin et reste hors de la corbeille ; le dossier de la tâche est recréé s'il est parti à la corbeille), un fichier déjà dans le projet peut être lié, et retirer le lien laisse le fichier en place. **Un critère de sortie se prouve par un lien ou par un fichier du projet** (`evidence_file_id`), qui s'ouvre d'un clic dans l'aperçu ; un invité ne voit le nom de la preuve que s'il peut ouvrir le fichier (Livrables).
+
+19. **« Ajouter une preuve »** suit la maquette « Preuve » : onglets Fichier, Lien et Pull request (avec le connecteur GitHub, v0.3). Un fichier se cherche parmi ceux du projet ou se dépose ; déposé comme preuve, il est rangé dans « Preuves/<phase> » (créé au besoin, hors corbeille comme « Tâches »). Un lien est **vérifié par le serveur** : il ouvre la page comme un visiteur, en lit le titre (gardé avec la preuve, modifiable) et dit s'il est accessible, à accès restreint ou injoignable, sans bloquer l'ajout. Le serveur ne joint **jamais une adresse interne** (réseau privé, boucle locale, service de métadonnées du cloud) : contrôle sur l'adresse résolue au moment de la connexion et à chaque redirection (au plus 3), 5 secondes et 256 Ko au plus.
+
 ## Conséquences
 
 - L'hébergeur fait tourner ClamAV à côté d'Ariane (service `clamav` du docker compose, image `clamav/clamav-debian`, signatures mises à jour chaque jour par freshclam) et règle sa taille maximale d'analyse sur `FILE_MAX_MB`.
 - L'hébergeur sauvegarde le dossier `STORAGE_DIR` (volume `/data/storage` dans l'image) avec la base.
 - S3 et WebDAV n'auront qu'à implémenter l'interface ; le déplacement d'un dossier y coûtera une copie par fichier.
-- À venir : fichiers liés à une tâche et preuve choisie parmi les fichiers du projet, page Paramètres → Stockage.
+- À venir : S3 et WebDAV, page Paramètres → Stockage.

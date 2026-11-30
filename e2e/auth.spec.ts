@@ -370,7 +370,24 @@ test('projects: created in three steps, then the team changes live', async ({ pa
 
   // A criterion checked. No one but the manager decides: she would validate directly,
   // once each criterion is checked or lifted; she does not ask herself.
-  await exit.getByRole('checkbox', { name: 'Lieu réservé' }).click()
+  // Checked with its proof: a file dropped from the "Ajouter une preuve" window.
+  await exit
+    .getByRole('listitem')
+    .filter({ hasText: 'Lieu réservé' })
+    .getByRole('button', { name: 'Ajouter une preuve' })
+    .click()
+  const proof = page.getByRole('dialog')
+  await expect(proof.getByRole('tab', { name: 'Fichier' })).toHaveAttribute('aria-selected', 'true')
+  const chooser = page.waitForEvent('filechooser')
+  await proof.getByRole('button', { name: 'Déposer un fichier' }).click()
+  await (
+    await chooser
+  ).setFiles({
+    name: 'reservation-salle.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7'),
+  })
+  await expect(exit.getByRole('link', { name: 'Preuve : reservation-salle.pdf' })).toBeVisible()
   await expect(exit).toContainText('1 sur 2')
   await expect(exit.getByRole('button', { name: 'Demander la validation' })).toBeHidden()
   await expect(exit.getByRole('button', { name: 'Valider la phase' })).toBeDisabled()
@@ -927,6 +944,29 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   await expect(page.getByText('Rien ne correspond')).toBeVisible()
   await page.reload()
   await expect(page.getByText('Rien ne correspond')).toBeVisible()
+
+  // A task keeps its files: one dropped in it (under Tâches), one linked from the project.
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('bilan')
+  await page.getByRole('option', { name: /RSW-1.*Rédiger le bilan/ }).click()
+  const task = page.getByRole('complementary', { name: 'Rédiger le bilan' })
+  await task.locator('input[type=file]').setInputFiles({
+    name: 'bilan-v1.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('bilan'),
+  })
+  const taskFiles = task.getByRole('list', { name: 'Fichiers de la tâche' })
+  await expect(taskFiles).toContainText('bilan-v1.txt')
+  await task.getByRole('button', { name: 'Lier un fichier du projet' }).click()
+  const linking = page.getByRole('dialog', { name: 'Lier un fichier du projet' })
+  await linking.getByPlaceholder('Chercher dans les fichiers du projet').fill('notes')
+  await linking.getByRole('option', { name: /notes\.txt/ }).click()
+  await expect(taskFiles).toContainText('notes.txt')
+  // A click opens it in its folder, in the preview.
+  await taskFiles.getByRole('link', { name: /bilan-v1\.txt/ }).click()
+  await expect(page.getByRole('dialog', { name: 'bilan-v1.txt' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('navigation', { name: 'Dossier ouvert' })).toContainText('Tâches')
   await signOut(page)
 })
 

@@ -12,6 +12,7 @@ import {
 } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
 import { shortcutLabel } from '#lib/shortcuts'
+import { TaskFiles } from '#components/task-files'
 import { Checkbox } from '@repo/ui/components/checkbox'
 import { DateField } from '@repo/ui/components/date-field'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@repo/ui/components/dialog'
@@ -45,8 +46,6 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { SoonTag } from '#components/app-shell/soon'
-import { FilesFolderIcon } from '#components/icons'
 import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
 import { formatDay, phaseColor, type Project } from '#lib/projects'
@@ -216,14 +215,10 @@ export function TaskDetail({
         />
 
         <section aria-labelledby="task-files" className="flex flex-col gap-2">
-          <h3 id="task-files" className="flex items-center gap-2 text-sm font-semibold">
+          <h3 id="task-files" className="text-sm font-semibold">
             Fichiers
-            <SoonTag className="ml-0" />
           </h3>
-          <p className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
-            <FilesFolderIcon className="size-5 opacity-60" />
-            Les fichiers du projet arrivent avec la prochaine version.
-          </p>
+          <TaskFiles projectId={project.id} taskId={task.id} canEdit={canEdit} />
         </section>
 
         <Activity task={task} project={project} meId={meId} base={base} canComment={canComment} />
@@ -480,13 +475,10 @@ export function TaskWindow({
                   />
                 </div>
                 <div className="flex flex-col gap-2.5 border-t pt-[18px]">
-                  <h3 className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.06em] text-subtle uppercase">
+                  <h3 className="text-[11px] font-semibold tracking-[0.06em] text-subtle uppercase">
                     Fichiers
-                    <SoonTag className="ml-0 normal-case" />
                   </h3>
-                  <p className="rounded-[10px] border border-dashed p-2 text-center text-xs text-muted-foreground">
-                    Déposez un fichier ici
-                  </p>
+                  <TaskFiles projectId={project.id} taskId={task.id} canEdit={canEdit} />
                 </div>
                 <p className="num border-t pt-[18px] text-xs leading-relaxed text-muted-foreground">
                   Créée{author ? ` par ${author.name}` : ''} le{' '}

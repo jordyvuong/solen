@@ -4,6 +4,10 @@ import {
   canPreview,
   cleanFileName,
   DEFAULT_FOLDERS,
+  PROOFS_FOLDER,
+  TASKS_FOLDER,
+  taskFolderName,
+  taskKey,
   folderDepth,
   isBlockedFileName,
   MAX_FOLDER_DEPTH,
@@ -50,6 +54,7 @@ export interface FileContext {
 type Project = typeof schema.project.$inferSelect
 type FileRow = typeof schema.projectFile.$inferSelect
 type FolderRow = typeof schema.projectFolder.$inferSelect
+type TaskRow = typeof schema.task.$inferSelect
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const id = z.string().regex(UUID)
@@ -506,6 +511,100 @@ export function registerFileRoutes(
   })
 
   /**
+   * Puts an upload in place in a folder, under the project's lock: a new file, or
+   * a new version of the file of that name already there.
+   */
+  async function place(
+    tx: Tx,
+    m: ReturnType<typeof moves>,
+    {
+      project,
+      dir,
+      folderId,
+      fileName,
+      upload,
+      written,
+      contentType,
+      userId,
+    }: {
+      project: Project
+      dir: string
+      folderId: string | null
+      fileName: string
+      upload: string
+      written: { size: number; sha256: string }
+      contentType: string
+      userId: string
+    },
+  ): Promise<{ file: FileRow; replaced: boolean }> {
+    const tree = treeOf(await folderRows(tx, project.id))
+    checkPlace(tree, folderId)
+    const [existing] = await tx
+      .select()
+      .from(schema.projectFile)
+      .where(
+        and(
+          eq(schema.projectFile.projectId, project.id),
+          folderId
+            ? eq(schema.projectFile.folderId, folderId)
+            : isNull(schema.projectFile.folderId),
+          isNull(schema.projectFile.deletedAt),
+          sql`lower(${schema.projectFile.name}) = lower(${fileName})`,
+        ),
+      )
+      .limit(1)
+
+    if (existing) {
+      const file = await newVersion(tx, m, {
+        dir,
+        tree,
+        file: existing,
+        upload,
+        written,
+        contentType,
+        userId,
+      })
+      return { file, replaced: true }
+    }
+
+    const folderNames = (await namesAt(tx, project.id, folderId)).filter((taken) =>
+      sameName(taken, fileName),
+    )
+    if (folderNames.length > 0) throw new HttpError(409, 'name_taken')
+    const fileId = randomUUID()
+    await m.move(
+      upload,
+      storageKey(dir, tree, { id: fileId, folderId, name: fileName, deletedAt: null }),
+    )
+    const [file] = await tx
+      .insert(schema.projectFile)
+      .values({
+        id: fileId,
+        organizationId: project.organizationId,
+        projectId: project.id,
+        folderId,
+        name: fileName,
+        size: written.size,
+        contentType,
+        createdBy: userId,
+        updatedBy: userId,
+      })
+      .returning()
+    await tx.insert(schema.fileVersion).values({
+      organizationId: project.organizationId,
+      projectId: project.id,
+      fileId,
+      number: 1,
+      name: fileName,
+      size: written.size,
+      contentType,
+      sha256: written.sha256,
+      uploadedBy: userId,
+    })
+    return { file: file!, replaced: false }
+  }
+
+  /**
    * Upload: the raw bytes in the body (sent as application/octet-stream, so no
    * body parser touches them), the name, folder and type in the query. A file of
    * the same name at that place gets a new version; the previous one is kept.
@@ -531,71 +630,16 @@ export function registerFileRoutes(
       const result = await withMoves((m) =>
         db.transaction(async (tx) => {
           await lockProject(tx, project.id)
-          const tree = treeOf(await folderRows(tx, project.id))
-          checkPlace(tree, folderId)
-          const [existing] = await tx
-            .select()
-            .from(schema.projectFile)
-            .where(
-              and(
-                eq(schema.projectFile.projectId, project.id),
-                folderId
-                  ? eq(schema.projectFile.folderId, folderId)
-                  : isNull(schema.projectFile.folderId),
-                isNull(schema.projectFile.deletedAt),
-                sql`lower(${schema.projectFile.name}) = lower(${fileName})`,
-              ),
-            )
-            .limit(1)
-
-          if (existing) {
-            const file = await newVersion(tx, m, {
-              dir,
-              tree,
-              file: existing,
-              upload,
-              written,
-              contentType,
-              userId: s.userId,
-            })
-            return { file, replaced: true }
-          }
-
-          const folderNames = (await namesAt(tx, project.id, folderId)).filter((taken) =>
-            sameName(taken, fileName),
-          )
-          if (folderNames.length > 0) throw new HttpError(409, 'name_taken')
-          const fileId = randomUUID()
-          await m.move(
+          return place(tx, m, {
+            project,
+            dir,
+            folderId,
+            fileName,
             upload,
-            storageKey(dir, tree, { id: fileId, folderId, name: fileName, deletedAt: null }),
-          )
-          const [file] = await tx
-            .insert(schema.projectFile)
-            .values({
-              id: fileId,
-              organizationId: project.organizationId,
-              projectId: project.id,
-              folderId,
-              name: fileName,
-              size: written.size,
-              contentType,
-              createdBy: s.userId,
-              updatedBy: s.userId,
-            })
-            .returning()
-          await tx.insert(schema.fileVersion).values({
-            organizationId: project.organizationId,
-            projectId: project.id,
-            fileId,
-            number: 1,
-            name: fileName,
-            size: written.size,
+            written,
             contentType,
-            sha256: written.sha256,
-            uploadedBy: s.userId,
+            userId: s.userId,
           })
-          return { file: file!, replaced: false }
         }),
       )
       notify(s, project.id)
@@ -872,6 +916,281 @@ export function registerFileRoutes(
     notify(s, project.id)
     res.json(fileView(restored, await names(s.organizationId)))
   })
+
+  // Files of a task (ADR 0006, decision 18): links to project files.
+
+  async function loadTask(projectId: string, taskId: string) {
+    if (!UUID.test(taskId)) throw new HttpError(404, 'not_found')
+    const [task] = await db
+      .select()
+      .from(schema.task)
+      .where(
+        and(
+          eq(schema.task.id, taskId),
+          eq(schema.task.projectId, projectId),
+          isNull(schema.task.deletedAt),
+        ),
+      )
+      .limit(1)
+    if (!task) throw new HttpError(404, 'not_found')
+    return task
+  }
+
+  /** The files linked to a task that the caller sees (a guest: those in Livrables). */
+  router.get('/:projectId/tasks/:taskId/files', async (req, res) => {
+    const { s, project, access } = await projectFor(res, req.params.projectId, false)
+    const task = await loadTask(project.id, req.params.taskId)
+    const [rows, folders, people] = await Promise.all([
+      db
+        .select({ file: schema.projectFile })
+        .from(schema.taskFile)
+        .innerJoin(schema.projectFile, eq(schema.projectFile.id, schema.taskFile.fileId))
+        .where(and(eq(schema.taskFile.taskId, task.id), isNull(schema.projectFile.deletedAt)))
+        .orderBy(asc(schema.taskFile.addedAt)),
+      folderRows(db, project.id),
+      names(s.organizationId),
+    ])
+    const tree = treeOf(folders)
+    const visible = visibleTo(access, tree)
+    res.json({
+      files: rows
+        .map((row) => row.file)
+        .filter((file) => isLive(tree, file.folderId) && visible(file.folderId))
+        .map((file) => fileView(file, people)),
+    })
+  })
+
+  /** Links a file of the project to the task (it stays where it is). */
+  router.post('/:projectId/tasks/:taskId/files', async (req, res) => {
+    const body = parseBody(z.object({ fileId: id }), req.body)
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const task = await loadTask(project.id, req.params.taskId)
+    const file = await loadFile(project.id, body.fileId)
+    if (file.deletedAt) throw new HttpError(404, 'not_found')
+    await db
+      .insert(schema.taskFile)
+      .values({
+        organizationId: project.organizationId,
+        projectId: project.id,
+        taskId: task.id,
+        fileId: file.id,
+        addedBy: s.userId,
+      })
+      .onConflictDoNothing()
+    notify(s, project.id)
+    res.status(201).json(fileView(file, await names(s.organizationId)))
+  })
+
+  /** Unlinks a file from the task; the file stays in the project. */
+  router.delete('/:projectId/tasks/:taskId/files/:fileId', async (req, res) => {
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const task = await loadTask(project.id, req.params.taskId)
+    if (!UUID.test(req.params.fileId)) throw new HttpError(404, 'not_found')
+    await db
+      .delete(schema.taskFile)
+      .where(
+        and(eq(schema.taskFile.taskId, task.id), eq(schema.taskFile.fileId, req.params.fileId)),
+      )
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  /**
+   * A file dropped in the task: kept in "Tâches/<RSW-12 Titre>" (made when first
+   * needed, again if it went to the trash), linked to the task. Same checks as
+   * any upload; a file of that name already there gets a new version.
+   */
+  router.post('/:projectId/tasks/:taskId/files/upload', async (req, res) => {
+    const query = parseBody(z.object({ name, type: z.string().max(200).optional() }), req.query)
+    if (!req.is('application/octet-stream')) throw new HttpError(415, 'unsupported_media_type')
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const task = await loadTask(project.id, req.params.taskId)
+    const fileName = cleanName(query.name)
+    if (isBlockedFileName(fileName)) throw new HttpError(400, 'blocked_file_type')
+    await ensureDefaultFolders(project)
+    const { dir, upload, written, contentType } = await receive(req, res, s, project, {
+      name: fileName,
+      type: query.type,
+    })
+    try {
+      const result = await withMoves((m) =>
+        db.transaction(async (tx) => {
+          await lockProject(tx, project.id)
+          const folderId = await taskFolder(tx, project, task, s.userId)
+          const placed = await place(tx, m, {
+            project,
+            dir,
+            folderId,
+            fileName,
+            upload,
+            written,
+            contentType,
+            userId: s.userId,
+          })
+          await tx
+            .insert(schema.taskFile)
+            .values({
+              organizationId: project.organizationId,
+              projectId: project.id,
+              taskId: task.id,
+              fileId: placed.file.id,
+              addedBy: s.userId,
+            })
+            .onConflictDoNothing()
+          return placed
+        }),
+      )
+      notify(s, project.id)
+      res.status(201).json({
+        ...fileView(result.file, await names(s.organizationId)),
+        replaced: result.replaced,
+      })
+    } finally {
+      await storage.remove(upload)
+    }
+  })
+
+  /** The task's own folder under "Tâches", made when first needed (under the project's lock). */
+  async function taskFolder(tx: Tx, project: Project, task: TaskRow, userId: string) {
+    const tree = treeOf(await folderRows(tx, project.id))
+    if (task.folderId && isLive(tree, task.folderId)) return task.folderId
+    let root = [...tree.values()].find((folder) => folder.kind === TASKS_FOLDER.kind)
+    if (!root) {
+      const [created] = await tx
+        .insert(schema.projectFolder)
+        .values({
+          organizationId: project.organizationId,
+          projectId: project.id,
+          name: freeName(TASKS_FOLDER.name, await namesAt(tx, project.id, null)),
+          kind: TASKS_FOLDER.kind,
+          createdBy: userId,
+        })
+        .returning()
+      root = created!
+    }
+    const [folder] = await tx
+      .insert(schema.projectFolder)
+      .values({
+        organizationId: project.organizationId,
+        projectId: project.id,
+        parentId: root.id,
+        name: freeName(
+          taskFolderName(taskKey(project.code, task.number), task.title),
+          await namesAt(tx, project.id, root.id),
+        ),
+        createdBy: userId,
+      })
+      .returning()
+    await tx.update(schema.task).set({ folderId: folder!.id }).where(eq(schema.task.id, task.id))
+    return folder!.id
+  }
+
+  /**
+   * A file dropped as the proof of a criterion ("Ajouter une preuve" → "Déposer
+   * un fichier"): kept in "Preuves/<phase>" (made when first needed), then the
+   * criterion is checked with it. Same checks as any upload.
+   */
+  router.post('/:projectId/phases/:phaseId/criteria/:criterionId/evidence', async (req, res) => {
+    const query = parseBody(z.object({ name, type: z.string().max(200).optional() }), req.query)
+    if (!req.is('application/octet-stream')) throw new HttpError(415, 'unsupported_media_type')
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    if (!UUID.test(req.params.phaseId) || !UUID.test(req.params.criterionId)) {
+      throw new HttpError(404, 'not_found')
+    }
+    const [found] = await db
+      .select({ phase: schema.projectPhase, criterion: schema.phaseCriterion })
+      .from(schema.phaseCriterion)
+      .innerJoin(schema.projectPhase, eq(schema.projectPhase.id, schema.phaseCriterion.phaseId))
+      .where(
+        and(
+          eq(schema.phaseCriterion.id, req.params.criterionId),
+          eq(schema.phaseCriterion.phaseId, req.params.phaseId),
+          eq(schema.projectPhase.projectId, project.id),
+        ),
+      )
+      .limit(1)
+    if (!found) throw new HttpError(404, 'not_found')
+    if (found.phase.status === 'done') throw new HttpError(409, 'phase_locked')
+    const fileName = cleanName(query.name)
+    if (isBlockedFileName(fileName)) throw new HttpError(400, 'blocked_file_type')
+    await ensureDefaultFolders(project)
+    const { dir, upload, written, contentType } = await receive(req, res, s, project, {
+      name: fileName,
+      type: query.type,
+    })
+    try {
+      const file = await withMoves((m) =>
+        db.transaction(async (tx) => {
+          await lockProject(tx, project.id)
+          const folderId = await proofsFolder(tx, project, found.phase.name, s.userId)
+          const placed = await place(tx, m, {
+            project,
+            dir,
+            folderId,
+            fileName,
+            upload,
+            written,
+            contentType,
+            userId: s.userId,
+          })
+          await tx
+            .update(schema.phaseCriterion)
+            .set({
+              status: 'checked',
+              checkedByTasks: false,
+              waivedReason: null,
+              resolvedBy: s.userId,
+              resolvedAt: new Date(),
+              evidenceFileId: placed.file.id,
+              evidenceUrl: null,
+              evidenceTitle: null,
+            })
+            .where(eq(schema.phaseCriterion.id, found.criterion.id))
+          return placed.file
+        }),
+      )
+      notify(s, project.id)
+      res.status(201).json(fileView(file, await names(s.organizationId)))
+    } finally {
+      await storage.remove(upload)
+    }
+  })
+
+  /** "Preuves/<phase name>", each made when first needed (under the project's lock). */
+  async function proofsFolder(tx: Tx, project: Project, phaseName: string, userId: string) {
+    const tree = treeOf(await folderRows(tx, project.id))
+    const live = [...tree.values()].filter((folder) => isLive(tree, folder.id))
+    let root = live.find((folder) => folder.kind === PROOFS_FOLDER.kind)
+    if (!root) {
+      const [created] = await tx
+        .insert(schema.projectFolder)
+        .values({
+          organizationId: project.organizationId,
+          projectId: project.id,
+          name: freeName(PROOFS_FOLDER.name, await namesAt(tx, project.id, null)),
+          kind: PROOFS_FOLDER.kind,
+          createdBy: userId,
+        })
+        .returning()
+      root = created!
+    }
+    const name = cleanFileName(phaseName) ?? 'Phase'
+    const existing = live.find(
+      (folder) => folder.parentId === root.id && sameName(folder.name, name),
+    )
+    if (existing) return existing.id
+    const [folder] = await tx
+      .insert(schema.projectFolder)
+      .values({
+        organizationId: project.organizationId,
+        projectId: project.id,
+        parentId: root.id,
+        name: freeName(name, await namesAt(tx, project.id, root.id)),
+        createdBy: userId,
+      })
+      .returning()
+    return folder!.id
+  }
 
   // Folders
 

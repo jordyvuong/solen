@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { organization, user } from './auth'
 import { project, projectPhase } from './projects'
+import { projectFile } from './files'
 
 // Gates and validations (docs/adr/0004-portes-et-validations.md). Every table
 // carries organization_id and project_id: purging a project removes everything.
@@ -47,8 +48,14 @@ export const phaseCriterion = pgTable(
     label: text('label').notNull(),
     /** One of unchecked, checked, waived (@repo/core CriterionStatus). */
     status: text('status').$type<CriterionStatus>().notNull().default('unchecked'),
-    /** Link to the proof: a merged pull request, a render, a file. */
+    /** Link to the proof: a merged pull request, a render, a file shared elsewhere. */
     evidenceUrl: text('evidence_url'),
+    /** The link's title, read from the page or typed (null: show its host). */
+    evidenceTitle: text('evidence_title'),
+    /** Or a file of the project as the proof (one or the other). */
+    evidenceFileId: uuid('evidence_file_id').references(() => projectFile.id, {
+      onDelete: 'set null',
+    }),
     /** Why an approver waived it. */
     waivedReason: text('waived_reason'),
     /** Checked because its linked tasks are all done: unchecked again if one reopens. */

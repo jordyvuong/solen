@@ -1,0 +1,1 @@
+ALTER TABLE "phase_criterion" ADD COLUMN "evidence_title" text;
