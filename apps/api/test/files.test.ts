@@ -86,6 +86,11 @@ const onDisk = (path: string) =>
   readFile(join(t.storageDir, 'projets', 'RSW Refonte du site web', path), 'utf8')
 
 describe('project files', () => {
+  it('tell the page the largest file accepted', async () => {
+    const { body } = await lea.get(`/api/projects/${project.id}/files`).expect(200)
+    expect(body.limits).toEqual({ maxFileBytes: 1024 * 1024 })
+  })
+
   it('start with the default folders', async () => {
     expect((await list(lea)).folders.map((f) => [f.name, f.kind])).toEqual([
       ['Cahier des charges', 'spec'],

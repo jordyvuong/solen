@@ -809,6 +809,18 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toBeVisible()
   await expect(folder.getByRole('button', { name: /^maquette\.png/ })).toBeVisible()
   await expect(page.getByText('2 fichiers déposés')).toBeVisible()
+
+  // A program is refused before it is sent: a dialog says which file and why.
+  await picker.setInputFiles([
+    { name: 'setup.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') },
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') },
+  ])
+  const refused = page.getByRole('alertdialog', { name: '« setup.exe » n’a pas été déposé' })
+  await expect(refused).toContainText('1 autre fichier a bien été déposé')
+  await expect(refused).toContainText('Programme ou script')
+  await refused.getByRole('button', { name: 'Compris' }).click()
+  await expect(folder.getByRole('button', { name: /^notes\.txt/ })).toBeVisible()
+  await expect(folder.getByRole('button', { name: /^setup\.exe/ })).toBeHidden()
   await picker.setInputFiles({
     name: 'brief.txt',
     mimeType: 'text/plain',

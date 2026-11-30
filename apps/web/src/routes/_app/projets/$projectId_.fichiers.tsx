@@ -24,6 +24,7 @@ import {
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { toast } from 'sonner'
 import { FilePreview } from '#components/file-preview'
+import { UploadRefusals } from '#components/upload-refusals'
 import { FilesFolderIcon } from '#components/icons'
 import {
   FileDetails,
@@ -40,6 +41,8 @@ import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { showUndoToast } from '#components/undo-toast'
 import { api, ApiError } from '#lib/api'
 import {
+  refusalBeforeUpload,
+  type Refusal,
   download,
   fileUrl,
   filesQuery,
@@ -260,8 +263,21 @@ function FilesPage() {
   }
 
   /** Uploads one after the other; each row shows its progress, then becomes the file. */
-  async function startUploads(files: File[], target: string | null | { version: string }) {
-    if (!canEdit || files.length === 0) return
+  /** The files of the last drop that did not go in: shown in a dialog, each with its reason. */
+  const [refused, setRefused] = useState<{ refusals: Refusal[]; sent: number }>({
+    refusals: [],
+    sent: 0,
+  })
+
+  async function startUploads(all: File[], target: string | null | { version: string }) {
+    if (!canEdit || all.length === 0) return
+    // Programs and files too large are refused here, without sending them for nothing.
+    const refusals: Refusal[] = []
+    const files = all.filter((file) => {
+      const code = refusalBeforeUpload(file, tree?.limits?.maxFileBytes)
+      if (code) refusals.push({ name: file.name, size: file.size, code })
+      return !code
+    })
     // A new version shows its progress in its file's folder, under the file's name.
     const replaced =
       target && typeof target === 'object'
@@ -301,12 +317,17 @@ function FilesPage() {
           })
         }
       } catch (error) {
-        toast.error(`${file.name} n’a pas pu être déposé`, { description: errorMessage(error) })
+        if (error instanceof ApiError) {
+          refusals.push({ name: file.name, size: file.size, code: error.code })
+        } else {
+          toast.error(`${file.name} n’a pas pu être déposé`, { description: errorMessage(error) })
+        }
       } finally {
         setUploads((current) => current.filter((u) => u.key !== upload.key))
       }
     }
-    if (sent > 1) toast.success(`${sent} fichiers déposés`)
+    if (refusals.length > 0) setRefused({ refusals, sent })
+    else if (sent > 1) toast.success(`${sent} fichiers déposés`)
     void queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, projectId, 'files'] })
   }
 
@@ -753,6 +774,13 @@ function FilesPage() {
           </Button>
         </div>
       ) : null}
+
+      <UploadRefusals
+        refusals={refused.refusals}
+        sent={refused.sent}
+        maxFileBytes={tree.limits?.maxFileBytes}
+        onClose={() => setRefused({ refusals: [], sent: 0 })}
+      />
 
       <FilePreview
         projectId={projectId}

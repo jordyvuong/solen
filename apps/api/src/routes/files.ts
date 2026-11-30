@@ -394,6 +394,8 @@ export function registerFileRoutes(
       files: files
         .filter((file) => !file.deletedAt && isLive(tree, file.folderId) && visible(file.folderId))
         .map((file) => fileView(file, people)),
+      // What the page checks before sending, to say no without uploading for nothing.
+      limits: { maxFileBytes: fileMaxBytes },
     })
   })
 

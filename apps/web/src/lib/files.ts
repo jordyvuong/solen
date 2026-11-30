@@ -1,3 +1,4 @@
+import { isBlockedFileName } from '@repo/core'
 import type { FolderKind } from '@repo/core'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -34,6 +35,8 @@ export interface ProjectFolder {
 export interface FilesTree {
   folders: ProjectFolder[]
   files: ProjectFile[]
+  /** Absent from the trash listing. */
+  limits?: { maxFileBytes: number }
 }
 
 /** Under the project's key: `project.changed` (lib/realtime.ts) refreshes it. */
@@ -226,4 +229,63 @@ export function download(url: string) {
   const link = document.createElement('a')
   link.href = url
   link.click()
+}
+
+/** A file that did not go in, and why (shown in the refusal dialog). */
+export interface Refusal {
+  name: string
+  size: number
+  code: string
+}
+
+/**
+ * Why a file would be refused, known before sending it: a program or script,
+ * or too large. The server checks again (and runs the antivirus).
+ */
+export function refusalBeforeUpload(file: File, maxFileBytes: number | undefined) {
+  if (isBlockedFileName(file.name)) return 'blocked_file_type'
+  if (maxFileBytes !== undefined && file.size > maxFileBytes) return 'file_too_large'
+  return null
+}
+
+/** The reason in plain words, and what to do about it. */
+export function refusalText(refusal: Refusal, maxFileBytes: number | undefined) {
+  switch (refusal.code) {
+    case 'blocked_file_type':
+      return {
+        reason: 'Programme ou script',
+        help: 'Les programmes et scripts (.exe, .app, .dmg, .bat, .ps1…) ne peuvent pas être déposés : ils pourraient s’exécuter sur l’ordinateur de qui les ouvre.',
+      }
+    case 'file_infected':
+      return {
+        reason: 'Menace détectée par l’antivirus',
+        help: 'Le fichier n’a pas été enregistré et la tentative est inscrite au journal d’audit. Analysez-le avec l’antivirus de votre ordinateur.',
+      }
+    case 'file_too_large':
+      return {
+        reason: `Trop volumineux (${formatSize(refusal.size)})`,
+        help: maxFileBytes
+          ? `La limite est de ${formatSize(maxFileBytes)} par fichier. Les fichiers lourds (vidéos, rendus) restent sur le NAS ou le serveur de l’équipe : ajoutez plutôt un lien.`
+          : 'Il dépasse la taille acceptée par le serveur.',
+      }
+    case 'antivirus_unavailable':
+      return {
+        reason: 'Antivirus indisponible',
+        help: 'Par précaution, aucun fichier n’entre sans être analysé. Réessayez dans un instant ; si cela dure, prévenez l’administrateur.',
+      }
+    case 'invalid_name':
+      return {
+        reason: 'Nom invalide',
+        help: 'Renommez le fichier sur votre ordinateur, puis déposez-le de nouveau.',
+      }
+    case 'path_too_long':
+      return {
+        reason: 'Chemin trop long',
+        help: 'Raccourcissez le nom du fichier ou de ses dossiers.',
+      }
+    case 'name_taken':
+      return { reason: 'Nom déjà pris', help: 'Un dossier porte déjà ce nom à cet endroit.' }
+    default:
+      return { reason: 'Dépôt impossible', help: errorMessage(new ApiError(0, refusal.code)) }
+  }
 }
