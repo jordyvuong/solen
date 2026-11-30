@@ -481,3 +481,92 @@ describe('security of the API', () => {
     await lea.get(`/api/projects/${other.id}/files/${file.id}/content`).expect(404)
   })
 })
+
+describe('versions', () => {
+  const base = () => `/api/projects/${project.id}/files`
+
+  it('lists them newest first and serves each one', async () => {
+    const file = (await upload(lea, 'devis.txt', 'v1').expect(201)).body
+    await upload(lea, 'devis.txt', 'v2').expect(201)
+    const { body } = await lea.get(`${base()}/${file.id}/versions`).expect(200)
+    expect(body.versions).toMatchObject([
+      { number: 2, size: 2, current: true, uploadedByName: LEA.name },
+      { number: 1, size: 2, current: false },
+    ])
+    const old = await lea.get(`${base()}/${file.id}/versions/1/content`).expect(200)
+    expect(old.body.toString()).toBe('v1')
+    expect(old.headers['x-content-type-options']).toBe('nosniff')
+    await lea.get(`${base()}/${file.id}/versions/9/content`).expect(404)
+  })
+
+  it('finds an old version after the file is renamed and moved', async () => {
+    const file = (await upload(lea, 'a.txt', 'v1').expect(201)).body
+    await lea.patch(`${base()}/${file.id}`).send({ name: 'b.txt' }).expect(200)
+    await upload(lea, 'b.txt', 'v2').expect(201)
+    const livrables = await folder('Livrables')
+    await lea
+      .patch(`${base()}/${file.id}`)
+      .send({ name: 'c.txt', folderId: livrables.id })
+      .expect(200)
+    await upload(lea, 'c.txt', 'v3', livrables.id).expect(201)
+    for (const [number, text] of [
+      [1, 'v1'],
+      [2, 'v2'],
+      [3, 'v3'],
+    ] as const) {
+      const res = await lea.get(`${base()}/${file.id}/versions/${number}/content`).expect(200)
+      expect(res.body.toString()).toBe(text)
+    }
+  })
+
+  it('restores an old version as a new one, keeping every other, logged', async () => {
+    const file = (await upload(lea, 'plan.txt', 'premier').expect(201)).body
+    await upload(lea, 'plan.txt', 'second').expect(201)
+    const { body } = await lea.post(`${base()}/${file.id}/versions/1/restore`).expect(200)
+    expect(body).toMatchObject({ version: 3, size: 7 })
+    expect(await onDisk('plan.txt')).toBe('premier')
+    const versions = (await lea.get(`${base()}/${file.id}/versions`).expect(200)).body.versions
+    expect(versions.map((v: { number: number }) => v.number)).toEqual([3, 2, 1])
+    expect((await lea.get(`${base()}/${file.id}/versions/2/content`)).body.toString()).toBe(
+      'second',
+    )
+    const entry = (await t.auditLog()).find((e) => e.action === 'file.version_restored')
+    expect(entry?.metadata).toMatchObject({ from: 1, to: 3 })
+    await lea
+      .post(`${base()}/${file.id}/versions/3/restore`)
+      .expect(409, { error: 'already_current' })
+  })
+
+  it('takes a new version whatever the name of what is sent', async () => {
+    const file = (
+      await upload(lea, 'devis.pdf', '%PDF-1.7 v1', undefined, 'application/pdf').expect(201)
+    ).body
+    const send = (agent: Agent, name: string, content: string) =>
+      agent
+        .post(
+          `${base()}/${file.id}/versions?${new URLSearchParams({ name, type: 'application/pdf' })}`,
+        )
+        .set('Content-Type', 'application/octet-stream')
+        .send(Buffer.from(content))
+    const { body } = await send(lea, 'devis_corrige_FINAL.pdf', '%PDF-1.7 v2').expect(201)
+    expect(body).toMatchObject({ id: file.id, name: 'devis.pdf', version: 2 })
+    expect(await onDisk('devis.pdf')).toBe('%PDF-1.7 v2')
+    expect((await list(lea)).files).toHaveLength(1)
+    // The same checks as any upload: programs, the antivirus, and who may.
+    await send(lea, 'setup.exe', 'MZ').expect(400, { error: 'blocked_file_type' })
+    await send(lea, 'devis.pdf', `x ${EICAR}`).expect(422, { error: 'file_infected' })
+    await send(gil, 'devis.pdf', 'x').expect(403)
+    expect((await lea.get(`${base()}/${file.id}/versions`)).body.versions).toHaveLength(2)
+  })
+
+  it('stay with the team: guests see the current file only, the direction reads', async () => {
+    const livrables = await folder('Livrables')
+    const file = (await upload(lea, 'maquette.txt', 'v1', livrables.id).expect(201)).body
+    await upload(lea, 'maquette.txt', 'v2', livrables.id).expect(201)
+    await gil.get(`${base()}/${file.id}/versions`).expect(403)
+    await gil.get(`${base()}/${file.id}/versions/1/content`).expect(403)
+    await gil.post(`${base()}/${file.id}/versions/1/restore`).expect(403)
+    await eve.get(`${base()}/${file.id}/versions`).expect(200)
+    await eve.post(`${base()}/${file.id}/versions/1/restore`).expect(403)
+  })
+})

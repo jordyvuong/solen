@@ -112,17 +112,22 @@ export interface Upload {
 export function uploadFile(
   projectId: string,
   file: File,
-  folderId: string | null,
+  /** A folder to put it in, or `{ version: fileId }` for a new version of that file. */
+  target: string | null | { version: string },
   onProgress: (progress: number) => void,
 ): Promise<ProjectFile & { replaced: boolean }> {
   const query = new URLSearchParams({
     name: file.name,
     type: file.type || 'application/octet-stream',
   })
-  if (folderId) query.set('folderId', folderId)
+  if (typeof target === 'string') query.set('folderId', target)
+  const path =
+    target && typeof target === 'object'
+      ? `/api/projects/${projectId}/files/${target.version}/versions`
+      : `/api/projects/${projectId}/files`
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
-    request.open('POST', `/api/projects/${projectId}/files?${query}`)
+    request.open('POST', `${path}?${query}`)
     request.setRequestHeader('Content-Type', 'application/octet-stream')
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total)
@@ -188,4 +193,37 @@ export function when(iso: string) {
   const date = new Date(iso)
   const today = new Date().toDateString() === date.toDateString()
   return today ? timeFormat.format(date) : dayFormat.format(date)
+}
+
+export interface FileVersion {
+  number: number
+  size: number
+  contentType: string
+  uploadedByName: string | null
+  createdAt: string
+  current: boolean
+}
+
+/** A file's versions, newest first (not for guests: the API answers 403). */
+export const versionsQuery = (projectId: string, fileId: string) =>
+  queryOptions({
+    queryKey: [...PROJECTS_KEY, projectId, 'files', 'versions', fileId],
+    queryFn: async () =>
+      (await api<{ versions: FileVersion[] }>(`/projects/${projectId}/files/${fileId}/versions`))
+        .versions,
+  })
+
+export const versionUrl = (
+  projectId: string,
+  fileId: string,
+  number: number,
+  { download = false } = {},
+) =>
+  `/api/projects/${projectId}/files/${fileId}/versions/${number}/content${download ? '?download=true' : ''}`
+
+/** Starts a download in the page (the server says "attachment"). */
+export function download(url: string) {
+  const link = document.createElement('a')
+  link.href = url
+  link.click()
 }

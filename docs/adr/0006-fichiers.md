@@ -27,9 +27,11 @@ Les fichiers ouvrent la v0.2. Le cahier des charges veut une arborescence par pr
 13. **Toute l'API refuse une modification venue d'un autre site** (en-tête `Origin` ou `Sec-Fetch-Site`), en plus des cookies `SameSite`. Le dépôt n'accepte que `application/octet-stream`, qu'un autre site ne peut pas envoyer sans demander la permission au navigateur.
 14. **Droits vérifiés à chaque route** : un projet invisible, d'un autre projet ou d'une autre organisation répond 404, que l'on donne un identifiant de fichier ou de dossier ; un invité ne reçoit ni la liste ni le contenu de ce qui n'est pas dans Livrables, ni la corbeille. Les dossiers s'imbriquent sur 12 niveaux au plus, pour que tout chemin reste sous les limites des disques.
 
+15. **Aperçu et versions** (ajoutés le 2026-11-30) : ouvrir un fichier l'affiche dans Ariane (images et PDF ; les autres se téléchargent), avec ses versions à côté. Une nouvelle version s'ajoute de deux façons : en déposant un fichier du même nom au même endroit, ou par « Déposer une nouvelle version… » (menu du fichier, aperçu, touche V), qui accepte un fichier de n'importe quel nom ; le fichier garde son nom et sa place, et le nom envoyé est contrôlé comme tout dépôt (programmes refusés, antivirus). Restaurer une ancienne version en fait une nouvelle version au-dessus : rien n'est jamais écrasé, et l'action est inscrite au journal (`file.version_restored`). L'historique est réservé à ceux qui voient tous les fichiers ; les invités ne voient que la version actuelle d'un livrable.
+
 ## Conséquences
 
 - L'hébergeur fait tourner ClamAV à côté d'Ariane (service `clamav` du docker compose, image `clamav/clamav-debian`, signatures mises à jour chaque jour par freshclam) et règle sa taille maximale d'analyse sur `FILE_MAX_MB`.
 - L'hébergeur sauvegarde le dossier `STORAGE_DIR` (volume `/data/storage` dans l'image) avec la base.
 - S3 et WebDAV n'auront qu'à implémenter l'interface ; le déplacement d'un dossier y coûtera une copie par fichier.
-- À venir : aperçu dans l'application et historique des versions (restaurer une version), fichiers liés à une tâche et preuve choisie parmi les fichiers du projet, page Paramètres → Stockage.
+- À venir : fichiers liés à une tâche et preuve choisie parmi les fichiers du projet, page Paramètres → Stockage.

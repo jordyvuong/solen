@@ -1,4 +1,4 @@
-import { canEditFiles, subtreeIds, TRASH_RETENTION_DAYS } from '@repo/core'
+import { canEditFiles, seesAllFiles, subtreeIds, TRASH_RETENTION_DAYS } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
 import {
   Empty,
@@ -14,6 +14,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ChevronRight, FolderPlus, RotateCcw, Trash2, Upload as UploadIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { toast } from 'sonner'
+import { FilePreview } from '#components/file-preview'
 import { FilesFolderIcon } from '#components/icons'
 import {
   FileDetails,
@@ -30,6 +31,7 @@ import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { showUndoToast } from '#components/undo-toast'
 import { api, ApiError } from '#lib/api'
 import {
+  download,
   fileUrl,
   filesQuery,
   folderPath,
@@ -50,12 +52,15 @@ interface FilesSearch {
   /** The open folder; the project's root by default. */
   dossier?: string
   corbeille?: true
+  /** The file open in the preview. */
+  fichier?: string
 }
 
 export const Route = createFileRoute('/_app/projets/$projectId_/fichiers')({
   staticData: { title: 'Projets' },
   validateSearch: (search: Record<string, unknown>): FilesSearch => ({
     ...(typeof search.dossier === 'string' && search.dossier ? { dossier: search.dossier } : {}),
+    ...(typeof search.fichier === 'string' && search.fichier ? { fichier: search.fichier } : {}),
     ...(search.corbeille === true || search.corbeille === 'true'
       ? { corbeille: true as const }
       : {}),
@@ -90,7 +95,8 @@ function typing(target: EventTarget | null) {
   const element = target as HTMLElement | null
   return Boolean(
     element?.closest(
-      'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]',
+      // A file picker is not a text field, nor a dialog on its way out: N and D still work.
+      'input:not([type=file]), textarea, select, [contenteditable="true"], [role="dialog"]:not([data-closed]), [role="menu"]',
     ),
   )
 }
@@ -133,6 +139,9 @@ function FilesPage() {
     search.dossier && tree?.folders.some((f) => f.id === search.dossier) ? search.dossier : null
   const open = (dossier: string | null) =>
     navigate({ search: dossier ? { dossier } : {}, replace: false })
+  /** Opens a file in the preview; moving between files replaces the entry, not adds one. */
+  const preview = (fichier: string | undefined, replace = false) =>
+    navigate({ search: (current) => ({ ...current, fichier }), replace })
 
   const rename = useFilesChange(
     projectId,
@@ -220,14 +229,19 @@ function FilesPage() {
   }
 
   /** Uploads one after the other; each row shows its progress, then becomes the file. */
-  async function startUploads(files: File[], target: string | null) {
+  async function startUploads(files: File[], target: string | null | { version: string }) {
     if (!canEdit || files.length === 0) return
+    // A new version shows its progress in its file's folder, under the file's name.
+    const replaced =
+      target && typeof target === 'object'
+        ? tree?.files.find((f) => f.id === target.version)
+        : undefined
     const batch = files.map((file) => ({
       file,
       upload: {
         key: `${Date.now()}-${Math.random()}`,
-        name: file.name,
-        folderId: target,
+        name: replaced ? `${replaced.name} (nouvelle version)` : file.name,
+        folderId: replaced ? replaced.folderId : (target as string | null),
         size: file.size,
         progress: 0,
       } satisfies Upload,
@@ -263,6 +277,14 @@ function FilesPage() {
     }
     if (sent > 1) toast.success(`${sent} fichiers déposés`)
     void queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, projectId, 'files'] })
+  }
+
+  /** "Déposer une nouvelle version…": the picked file, whatever its name, becomes the next version. */
+  const versionFor = useRef<string | null>(null)
+  const versionPicker = useRef<HTMLInputElement>(null)
+  function pickVersionFor(fileId: string) {
+    versionFor.current = fileId
+    versionPicker.current?.click()
   }
 
   // D: upload files, N: new folder (DESIGN.md: each common action has its key).
@@ -337,16 +359,11 @@ function FilesPage() {
     canEdit,
     open: () => {
       if (kind === 'folder') return void open(item.id)
-      window.open(fileUrl(projectId, item.id), '_blank', 'noopener')
+      void preview(item.id)
     },
     download:
-      kind === 'file'
-        ? () => {
-            const link = document.createElement('a')
-            link.href = fileUrl(projectId, item.id, { download: true })
-            link.click()
-          }
-        : undefined,
+      kind === 'file' ? () => download(fileUrl(projectId, item.id, { download: true })) : undefined,
+    newVersion: kind === 'file' ? () => pickVersionFor(item.id) : undefined,
     rename: () => setRenaming(item.id),
     move: () => setMoving({ kind, id: item.id }),
     trash: () => {
@@ -383,6 +400,19 @@ function FilesPage() {
           </Button>
         </TopBarAction>
       ) : null}
+      <input
+        ref={versionPicker}
+        type="file"
+        hidden
+        aria-hidden
+        tabIndex={-1}
+        onChange={(event) => {
+          const fileId = versionFor.current
+          const picked = event.target.files?.[0]
+          if (fileId && picked) void startUploads([picked], { version: fileId })
+          event.target.value = ''
+        }}
+      />
       <input
         ref={picker}
         type="file"
@@ -601,6 +631,22 @@ function FilesPage() {
           </span>
         </div>
       ) : null}
+
+      <FilePreview
+        projectId={projectId}
+        file={search.fichier ? (tree.files.find((f) => f.id === search.fichier) ?? null) : null}
+        siblings={(() => {
+          const open = tree.files.find((f) => f.id === search.fichier)
+          return tree.files
+            .filter((f) => f.folderId === (open?.folderId ?? null))
+            .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        })()}
+        showVersions={seesAllFiles({ orgRole: me.role ?? 'member', projectRole: project.myRole })}
+        canEdit={canEdit}
+        onOpen={(fileId) => void preview(fileId, true)}
+        onNewVersion={pickVersionFor}
+        onClose={() => void preview(undefined)}
+      />
 
       <MoveDialog
         item={

@@ -110,12 +110,12 @@ Décisions : `docs/adr/0005-taches.md`. Règles : `packages/core/src/tasks.ts` ;
 
 ## Fichiers
 
-Décisions : `docs/adr/0006-fichiers.md`. Stockage : `packages/storage` (interface `Storage`, pilote local, écriture atomique) ; règles : `packages/core/src/files.ts` (noms, clés lisibles `projets/<code> <nom>/…`, droits, aperçu) ; schéma : `packages/db/src/schema/files.ts` ; routes : `apps/api/src/routes/files.ts` (sous `/api/projects/:id/files` et `/folders`) ; purge de la corbeille : `purgeTrashedFiles` (`packages/db/src/maintenance.ts`), lancée chaque nuit par le worker.
+Décisions : `docs/adr/0006-fichiers.md`. Stockage : `packages/storage` (interface `Storage`, pilote local, écriture atomique) ; règles : `packages/core/src/files.ts` (noms, clés lisibles `projets/<code> <nom>/…`, droits, aperçu) ; schéma : `packages/db/src/schema/files.ts` ; routes : `apps/api/src/routes/files.ts` (sous `/api/projects/:id/files` et `/folders` ; versions sous `/files/:fileId/versions`, une restauration crée une version, `newVersion`) ; purge de la corbeille : `purgeTrashedFiles` (`packages/db/src/maintenance.ts`), lancée chaque nuit par le worker.
 
 - La clé d'un fichier sur le stockage ne s'écrit jamais en base : elle se calcule (`storageKey`). Toute route qui touche le stockage verrouille le projet (`lockProject`) et passe par `withMoves`, qui défait les déplacements si la transaction échoue.
 - Un dépôt envoie les octets bruts en `application/octet-stream` (nom, dossier et type dans la requête) : aucun analyseur de corps ne les lit, et les autres types sont refusés (415). Il passe par l'antivirus (`Scanner` de `@repo/storage`, ClamAV ; refus si injoignable), le refus des exécutables (`isBlockedFileName`) et la lecture du vrai type (`storedContentType`). Variables : `STORAGE_DIR`, `FILE_MAX_MB`, `FILE_SCAN` (`off` pour les tests seulement), `CLAMAV_URL`.
 - Toute modification sous `/api` venue d'une autre origine répond 403 `bad_origin` (`sameOrigin`, `http/session.ts`).
-- Côté web : `lib/files.ts` (requêtes sous la clé du projet, `uploadFile` avec progression, `useFilesChange` optimiste), page `routes/_app/projets/$projectId_.fichiers.tsx` (`?dossier=`, `?corbeille=true` ; D dépose, N crée un dossier, F2 renomme, Suppr met à la corbeille, Ctrl Z annule), rangées et menus `components/project-files.tsx`.
+- Côté web : `lib/files.ts` (requêtes sous la clé du projet, `uploadFile` avec progression, `useFilesChange` optimiste), page `routes/_app/projets/$projectId_.fichiers.tsx` (`?dossier=`, `?corbeille=true`, `?fichier=` ouvre l'aperçu `components/file-preview.tsx` avec les versions, ← et → passent au fichier voisin, V dépose une nouvelle version (`POST /files/:fileId/versions`, quel que soit le nom envoyé) ; D dépose, N crée un dossier, F2 renomme, Suppr met à la corbeille, Ctrl Z annule), rangées et menus `components/project-files.tsx`.
 
 ## Branches et versions
 

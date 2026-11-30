@@ -24,8 +24,8 @@ import {
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
 import { FileTooLargeError, type Scanner, type Storage } from '@repo/storage'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
-import type { Response, Router } from 'express'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import type { Request, Response, Router } from 'express'
 import { z } from 'zod'
 import type { AuditLogger } from '../audit'
 import type { Audited, Tx } from '../http/audited'
@@ -64,6 +64,67 @@ export function registerFileRoutes(
   router: Router,
   { db, storage, scanner, audit, fileMaxBytes, scope, audited, notify }: FileContext,
 ) {
+  /**
+   * Makes `upload` the file's new current version: the current contents step aside
+   * under .versions, named as their version row says, and a version row is added.
+   */
+  async function newVersion(
+    tx: Tx,
+    m: ReturnType<typeof moves>,
+    {
+      dir,
+      tree,
+      file,
+      upload,
+      written,
+      contentType,
+      userId,
+    }: {
+      dir: string
+      tree: Map<string, FolderNode>
+      file: FileRow
+      upload: string
+      written: { size: number; sha256: string }
+      contentType: string
+      userId: string
+    },
+  ) {
+    const [current] = await tx
+      .select({ name: schema.fileVersion.name })
+      .from(schema.fileVersion)
+      .where(
+        and(eq(schema.fileVersion.fileId, file.id), eq(schema.fileVersion.number, file.version)),
+      )
+      .limit(1)
+    const key = storageKey(dir, tree, file)
+    await m.move(key, versionKey(dir, file.id, file.version, current?.name ?? file.name))
+    await m.move(upload, key)
+    const number = file.version + 1
+    await tx.insert(schema.fileVersion).values({
+      organizationId: file.organizationId,
+      projectId: file.projectId,
+      fileId: file.id,
+      number,
+      name: file.name,
+      size: written.size,
+      contentType,
+      sha256: written.sha256,
+      uploadedBy: userId,
+    })
+    const [row] = await tx
+      .update(schema.projectFile)
+      .set({
+        version: number,
+        size: written.size,
+        contentType,
+        updatedBy: userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.projectFile.id, file.id))
+      .returning()
+    return row!
+  }
+
   /** The first bytes of a stored file, to tell its real type. */
   async function firstBytes(key: string) {
     const stream = await storage.read(key)
@@ -337,38 +398,31 @@ export function registerFileRoutes(
   })
 
   /**
-   * Upload: the raw bytes in the body (sent as application/octet-stream, so no
-   * body parser touches them), the name, folder and type in the query. A file of
-   * the same name at that place gets a new version; the previous one is kept.
+   * Takes an upload's bytes into `.envois/` (size limit), reads its real type, and
+   * runs it through the antivirus: an infected file is refused and logged. The
+   * caller moves it into place, and removes the upload in any case.
    */
-  router.post('/:projectId/files', async (req, res) => {
-    const query = parseBody(
-      z.object({ name, folderId: id.optional(), type: z.string().max(200).optional() }),
-      req.query,
-    )
-    // Raw bytes only: a form or a text body (what another site can send without
-    // asking the browser first) never reaches the storage.
-    if (!req.is('application/octet-stream')) throw new HttpError(415, 'unsupported_media_type')
-    const { s, project } = await projectFor(res, req.params.projectId, true)
-    const fileName = cleanName(query.name)
-    if (isBlockedFileName(fileName)) throw new HttpError(400, 'blocked_file_type')
-    const folderId = query.folderId ?? null
+  async function receive(
+    req: Request,
+    res: Response,
+    s: Scope,
+    project: Project,
+    { name: fileName, type }: { name: string; type: string | undefined },
+  ) {
     const declared = Number(req.get('content-length'))
     if (declared > fileMaxBytes) throw new HttpError(413, 'file_too_large')
-
     const dir = await filesDir(project)
     const upload = uploadKey(dir, randomUUID())
     let written
     try {
       written = await storage.write(upload, req, { maxBytes: fileMaxBytes })
     } catch (error) {
+      await storage.remove(upload)
       if (error instanceof FileTooLargeError) throw new HttpError(413, 'file_too_large')
       throw error
     }
-
     try {
-      // Its type from its first bytes, and the antivirus, before it takes its place.
-      const contentType = storedContentType(mediaType(query.type), await firstBytes(upload))
+      const contentType = storedContentType(mediaType(type), await firstBytes(upload))
       let verdict
       try {
         verdict = await scanner.scan(await storage.read(upload))
@@ -395,7 +449,83 @@ export function registerFileRoutes(
         })
         throw new HttpError(422, 'file_infected')
       }
+      return { dir, upload, written, contentType }
+    } catch (error) {
+      await storage.remove(upload)
+      throw error
+    }
+  }
 
+  /**
+   * A new version of one file, whatever the name of what is sent ("Déposer une
+   * nouvelle version…"): the file keeps its name and place.
+   */
+  router.post('/:projectId/files/:fileId/versions', async (req, res) => {
+    const query = parseBody(z.object({ name, type: z.string().max(200).optional() }), req.query)
+    if (!req.is('application/octet-stream')) throw new HttpError(415, 'unsupported_media_type')
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const file = await loadFile(project.id, req.params.fileId)
+    if (file.deletedAt) throw new HttpError(404, 'not_found')
+    // The name of what was picked tells a program, even if the file keeps its own.
+    const sentName = cleanName(query.name)
+    if (isBlockedFileName(sentName) || isBlockedFileName(file.name)) {
+      throw new HttpError(400, 'blocked_file_type')
+    }
+    const { dir, upload, written, contentType } = await receive(req, res, s, project, {
+      name: sentName,
+      type: query.type,
+    })
+    try {
+      const updated = await withMoves((m) =>
+        db.transaction(async (tx) => {
+          await lockProject(tx, project.id)
+          const [fresh] = await tx
+            .select()
+            .from(schema.projectFile)
+            .where(eq(schema.projectFile.id, file.id))
+          if (!fresh || fresh.deletedAt) throw new HttpError(404, 'not_found')
+          const tree = treeOf(await folderRows(tx, project.id))
+          return newVersion(tx, m, {
+            dir,
+            tree,
+            file: fresh,
+            upload,
+            written,
+            contentType,
+            userId: s.userId,
+          })
+        }),
+      )
+      notify(s, project.id)
+      res.status(201).json({ ...fileView(updated, await names(s.organizationId)), replaced: true })
+    } finally {
+      await storage.remove(upload)
+    }
+  })
+
+  /**
+   * Upload: the raw bytes in the body (sent as application/octet-stream, so no
+   * body parser touches them), the name, folder and type in the query. A file of
+   * the same name at that place gets a new version; the previous one is kept.
+   */
+  router.post('/:projectId/files', async (req, res) => {
+    const query = parseBody(
+      z.object({ name, folderId: id.optional(), type: z.string().max(200).optional() }),
+      req.query,
+    )
+    // Raw bytes only: a form or a text body (what another site can send without
+    // asking the browser first) never reaches the storage.
+    if (!req.is('application/octet-stream')) throw new HttpError(415, 'unsupported_media_type')
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const fileName = cleanName(query.name)
+    if (isBlockedFileName(fileName)) throw new HttpError(400, 'blocked_file_type')
+    const folderId = query.folderId ?? null
+
+    const { dir, upload, written, contentType } = await receive(req, res, s, project, {
+      name: fileName,
+      type: query.type,
+    })
+    try {
       const result = await withMoves((m) =>
         db.transaction(async (tx) => {
           await lockProject(tx, project.id)
@@ -415,37 +545,18 @@ export function registerFileRoutes(
               ),
             )
             .limit(1)
-          const now = new Date()
 
           if (existing) {
-            // The current contents step aside under .versions; the new ones take their place.
-            const current = storageKey(dir, tree, existing)
-            await m.move(current, versionKey(dir, existing.id, existing.version, existing.name))
-            await m.move(upload, current)
-            const number = existing.version + 1
-            await tx.insert(schema.fileVersion).values({
-              organizationId: project.organizationId,
-              projectId: project.id,
-              fileId: existing.id,
-              number,
-              name: existing.name,
-              size: written.size,
+            const file = await newVersion(tx, m, {
+              dir,
+              tree,
+              file: existing,
+              upload,
+              written,
               contentType,
-              sha256: written.sha256,
-              uploadedBy: s.userId,
+              userId: s.userId,
             })
-            const [file] = await tx
-              .update(schema.projectFile)
-              .set({
-                version: number,
-                size: written.size,
-                contentType,
-                updatedBy: s.userId,
-                updatedAt: now,
-              })
-              .where(eq(schema.projectFile.id, existing.id))
-              .returning()
-            return { file: file!, replaced: true }
+            return { file, replaced: true }
           }
 
           const folderNames = (await namesAt(tx, project.id, folderId)).filter((taken) =>
@@ -507,8 +618,138 @@ export function registerFileRoutes(
       throw new HttpError(404, 'not_found')
     }
     if (!project.filesDir) throw new HttpError(404, 'not_found')
-    const content = await storage.read(storageKey(project.filesDir, tree, file))
-    const inline = canPreview(file.contentType) && req.query.download !== 'true'
+    serve(res, await storage.read(storageKey(project.filesDir, tree, file)), {
+      ...file,
+      download: req.query.download === 'true',
+    })
+  })
+
+  /** A file's versions, newest first: for whoever sees all the files (not guests). */
+  router.get('/:projectId/files/:fileId/versions', async (req, res) => {
+    const { s, project, access } = await projectFor(res, req.params.projectId, false)
+    if (!seesAllFiles(access)) throw new HttpError(403, 'forbidden')
+    const file = await loadFile(project.id, req.params.fileId)
+    if (file.deletedAt) throw new HttpError(404, 'not_found')
+    const [versions, people] = await Promise.all([
+      db
+        .select()
+        .from(schema.fileVersion)
+        .where(eq(schema.fileVersion.fileId, file.id))
+        .orderBy(desc(schema.fileVersion.number)),
+      names(s.organizationId),
+    ])
+    res.json({
+      versions: versions.map((version) => ({
+        number: version.number,
+        size: version.size,
+        contentType: version.contentType,
+        uploadedByName: version.uploadedBy ? (people.get(version.uploadedBy) ?? null) : null,
+        createdAt: version.createdAt,
+        current: version.number === file.version,
+      })),
+    })
+  })
+
+  async function loadVersion(file: FileRow, number: string) {
+    const parsed = Number(number)
+    if (!Number.isInteger(parsed) || parsed < 1) throw new HttpError(404, 'not_found')
+    const [version] = await db
+      .select()
+      .from(schema.fileVersion)
+      .where(and(eq(schema.fileVersion.fileId, file.id), eq(schema.fileVersion.number, parsed)))
+      .limit(1)
+    if (!version) throw new HttpError(404, 'not_found')
+    return version
+  }
+
+  /** Where a version's bytes are: the file itself for the current one, .versions otherwise. */
+  function versionLocation(
+    dir: string,
+    tree: Map<string, FolderNode>,
+    file: FileRow,
+    version: { number: number; name: string },
+  ) {
+    return version.number === file.version
+      ? storageKey(dir, tree, file)
+      : versionKey(dir, file.id, version.number, version.name)
+  }
+
+  router.get('/:projectId/files/:fileId/versions/:number/content', async (req, res) => {
+    const { project, access } = await projectFor(res, req.params.projectId, false)
+    if (!seesAllFiles(access)) throw new HttpError(403, 'forbidden')
+    const file = await loadFile(project.id, req.params.fileId)
+    if (file.deletedAt || !project.filesDir) throw new HttpError(404, 'not_found')
+    const version = await loadVersion(file, req.params.number)
+    const tree = treeOf(await folderRows(db, project.id))
+    serve(res, await storage.read(versionLocation(project.filesDir, tree, file, version)), {
+      name: file.name,
+      size: version.size,
+      contentType: version.contentType,
+      download: req.query.download === 'true',
+    })
+  })
+
+  /**
+   * Brings back an old version: its contents become a new version on top, so
+   * nothing is lost, the version it replaces included.
+   */
+  router.post('/:projectId/files/:fileId/versions/:number/restore', async (req, res) => {
+    const { s, project } = await projectFor(res, req.params.projectId, true)
+    const file = await loadFile(project.id, req.params.fileId)
+    if (file.deletedAt) throw new HttpError(404, 'not_found')
+    const version = await loadVersion(file, req.params.number)
+    if (version.number === file.version) throw new HttpError(409, 'already_current')
+    const dir = await filesDir(project)
+    const upload = uploadKey(dir, randomUUID())
+    try {
+      const restored = await withMoves((m) =>
+        audited(req, res, s, async (tx) => {
+          await lockProject(tx, project.id)
+          // Read again under the lock: another change may have come first.
+          const [fresh] = await tx
+            .select()
+            .from(schema.projectFile)
+            .where(eq(schema.projectFile.id, file.id))
+          if (!fresh || fresh.deletedAt) throw new HttpError(404, 'not_found')
+          const tree = treeOf(await folderRows(tx, project.id))
+          const written = await storage.write(
+            upload,
+            await storage.read(versionLocation(dir, tree, fresh, version)),
+          )
+          const row = await newVersion(tx, m, {
+            dir,
+            tree,
+            file: fresh,
+            upload,
+            written,
+            contentType: version.contentType,
+            userId: s.userId,
+          })
+          return {
+            result: row,
+            entry: {
+              action: 'file.version_restored',
+              targetType: 'project',
+              targetId: project.id,
+              metadata: { fileId: file.id, name: file.name, from: version.number, to: row.version },
+            },
+          }
+        }),
+      )
+      notify(s, project.id)
+      res.json(fileView(restored, await names(s.organizationId)))
+    } finally {
+      await storage.remove(upload)
+    }
+  })
+
+  /** Sends a file's bytes with the headers that keep them inert (ADR 0006, 12). */
+  function serve(
+    res: Response,
+    content: NodeJS.ReadableStream,
+    file: { name: string; size: number; contentType: string; download: boolean },
+  ) {
+    const inline = canPreview(file.contentType) && !file.download
     const pdf = file.contentType === 'application/pdf'
     res.set({
       'Content-Type': inline ? file.contentType : 'application/octet-stream',
@@ -525,7 +766,7 @@ export function registerFileRoutes(
       'Cache-Control': 'private, no-cache',
     })
     content.pipe(res)
-  })
+  }
 
   /** Renames a file or moves it to another folder. */
   router.patch('/:projectId/files/:fileId', async (req, res) => {

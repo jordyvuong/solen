@@ -792,10 +792,18 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   await expect(page.getByText('Livrables est vide')).toBeVisible()
 
   // Uploaded files take their place; the same name again is a new version.
-  const picker = page.locator('input[type=file]')
+  const picker = page.locator('input[type=file][multiple]')
   await picker.setInputFiles([
     { name: 'brief.txt', mimeType: 'text/plain', buffer: Buffer.from('Le brief') },
-    { name: 'maquette.png', mimeType: 'image/png', buffer: Buffer.from('png') },
+    {
+      name: 'maquette.png',
+      mimeType: 'image/png',
+      // A real 1×1 PNG: only true images show in the page.
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    },
   ])
   const folder = page.getByRole('list', { name: 'Contenu de Livrables' })
   await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toBeVisible()
@@ -808,6 +816,36 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   })
   await expect(page.getByText('Version 2 de brief.txt')).toBeVisible()
   await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toContainText('v2')
+
+  // Opening a file shows it with its versions; an old one comes back as a new version.
+  await folder.getByRole('button', { name: /^brief\.txt/ }).click()
+  const preview = page.getByRole('dialog', { name: 'brief.txt' })
+  await expect(preview).toContainText('Pas d’aperçu pour ce type de fichier')
+  const versions = preview.getByRole('complementary', { name: 'Versions' })
+  await expect(versions.getByRole('listitem')).toHaveCount(2)
+  await versions.getByRole('button', { name: 'Restaurer la version 1' }).click()
+  await expect(versions.getByRole('listitem')).toHaveCount(3)
+  await expect(versions.getByRole('listitem').first()).toContainText('Version 3')
+  await expect(versions.getByRole('listitem').first()).toContainText('Actuelle')
+  // "Nouvelle version": any file from the computer, whatever its name, becomes the next one.
+  const chooser = page.waitForEvent('filechooser')
+  await preview.getByRole('button', { name: /^Nouvelle version/ }).click()
+  await (
+    await chooser
+  ).setFiles({
+    name: 'brief corrigé (final).txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Le brief corrigé'),
+  })
+  await expect(page.getByText('Version 4 de brief.txt')).toBeVisible()
+  await expect(versions.getByRole('listitem')).toHaveCount(4)
+  // → goes to the next file of the folder: the image shows in the page.
+  await page.keyboard.press('ArrowRight')
+  const image = page.getByRole('dialog', { name: 'maquette.png' })
+  await expect(image.getByRole('img', { name: 'Aperçu de maquette.png' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(image).toBeHidden()
+  await expect(folder.getByRole('button', { name: /^brief\.txt/ })).toContainText('v4')
 
   // N: a new folder; F2 renames; "Déplacer vers…" moves a file into it.
   await page.keyboard.press('n')

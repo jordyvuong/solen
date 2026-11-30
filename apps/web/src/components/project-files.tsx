@@ -97,6 +97,8 @@ export interface RowActions {
   canEdit: boolean
   open: () => void
   download?: () => void
+  /** Files only: pick any file on the computer as the next version. */
+  newVersion?: () => void
   rename: () => void
   move: () => void
   trash: () => void
@@ -117,6 +119,12 @@ function MenuItems({ actions, kind }: { actions: RowActions; kind: 'context' | '
       {actions.canEdit ? (
         <>
           <Separator />
+          {actions.newVersion ? (
+            <Item onClick={actions.newVersion}>
+              Déposer une nouvelle version…
+              <Shortcut>V</Shortcut>
+            </Item>
+          ) : null}
           <Item onClick={actions.rename}>
             Renommer
             <Shortcut>F2</Shortcut>
@@ -135,7 +143,7 @@ function MenuItems({ actions, kind }: { actions: RowActions; kind: 'context' | '
 
 /**
  * One folder or file of the list: a button that opens it, with its menu on right
- * click and in "…"; F2 renames it, Suppr puts it in the trash.
+ * click and in "…"; F2 renames it, V takes a new version, Suppr puts it in the trash.
  */
 export function ItemRow({
   icon,
@@ -189,6 +197,9 @@ export function ItemRow({
                     if (event.key === 'F2') {
                       event.preventDefault()
                       actions.rename()
+                    } else if (event.key.toLowerCase() === 'v' && actions.newVersion) {
+                      event.preventDefault()
+                      actions.newVersion()
                     } else if (
                       event.key === 'Delete' ||
                       (event.key === 'Backspace' && (event.metaKey || event.ctrlKey))

@@ -42,6 +42,7 @@ export const AUDIT_ACTIONS = [
   'member.invitation_cancelled',
   'file.trashed',
   'file.rejected',
+  'file.version_restored',
   'file.restored',
   'file.purged',
   'folder.trashed',
