@@ -1,5 +1,6 @@
 {
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
+  // DOM: some steps run a function in the page (a paste, a measure).
+  "compilerOptions": { "types": ["node"], "lib": ["ES2023", "DOM"] },
   "include": [".", "../playwright.config.ts"]
 }

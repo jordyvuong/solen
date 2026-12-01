@@ -97,6 +97,8 @@ const AUTH_MESSAGES: Record<string, string> = {
   last_admin: 'L’organisation garde toujours au moins un administrateur.',
   cannot_remove_self: 'Un autre administrateur doit vous retirer de l’organisation.',
   successor_required: 'Choisissez qui reprend chacun de ses projets.',
+  document_changed: 'Quelqu’un d’autre a modifié ce document pendant que vous l’écriviez.',
+  document_too_large: 'Ce document est trop volumineux pour être enregistré.',
   storage_migrating:
     'Les fichiers de l’organisation sont en cours de déplacement vers un autre stockage : rien ne peut être déposé ni modifié pour l’instant.',
   storage_managed_by_env:

@@ -24,6 +24,7 @@ import {
   PersonIcon,
   ShieldIcon,
   SidebarIcon,
+  SpecIcon,
   StorageIcon,
   TrashIcon,
 } from '#components/icons'
@@ -253,6 +254,20 @@ export function CommandPalette({
                   <FilesFolderIcon />
                   Fichiers du projet
                 </CommandItem>
+                {currentProject.myRole === 'guest' ? null : (
+                  <CommandItem
+                    keywords={['cahier', 'charges', 'spécification', 'exigences', 'document']}
+                    onSelect={run(() =>
+                      navigate({
+                        to: '/projets/$projectId/cahier-des-charges',
+                        params: { projectId: currentProject.id },
+                      }),
+                    )}
+                  >
+                    <SpecIcon />
+                    Cahier des charges
+                  </CommandItem>
+                )}
               </CommandGroup>
             </>
           ) : null}

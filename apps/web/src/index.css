@@ -5,6 +5,8 @@
 
 /* Composants partagés du monorepo */
 @source "../../../packages/ui/src";
+/* Classes Tailwind de l'éditeur de documents */
+@source "../node_modules/@blocknote/shadcn";
 
 @custom-variant dark (&:is(.dark *));
 /* base-nova components (slider, separator) style their orientation with these; Base UI sets data-orientation. */
@@ -257,4 +259,15 @@
     --tw-exit-translate-x: 0 !important;
     --tw-exit-translate-y: 0 !important;
   }
+}
+
+/* Éditeur de documents (BlockNote) : posé sur le fond de la page, aux couleurs et à la police du thème. */
+.bn-container.bn-shadcn[data-color-scheme] {
+  --bn-colors-editor-background: transparent;
+  --bn-colors-editor-text: var(--foreground);
+  --bn-font-family: var(--font-sans);
+}
+/* Tableaux de l'éditeur : le trait fin du thème, pas le gris clair par défaut de BlockNote. */
+.bn-container .bn-editor [data-content-type='table'] :is(th, td) {
+  border-color: var(--border);
 }

@@ -402,10 +402,11 @@ function GettingStarted({ project }: { project: Project }) {
   if (hidden) return null
 
   const template = TEMPLATES.find((t) => t.id === project.template)
-  const steps = [
-    'Rédiger le cahier des charges',
-    'Planifier la réunion de lancement',
-    'Assigner les premières tâches',
+  const steps: { label: string; spec?: boolean }[] = [
+    // Guests do not see the working documents.
+    { label: 'Rédiger le cahier des charges', spec: project.myRole !== 'guest' },
+    { label: 'Planifier la réunion de lancement' },
+    { label: 'Assigner les premières tâches' },
   ]
   const total = steps.length + 1
 
@@ -457,15 +458,27 @@ function GettingStarted({ project }: { project: Project }) {
             </div>
           </div>
         </li>
-        {steps.map((label, index) => (
+        {steps.map(({ label, spec }, index) => (
           <li key={label} className="flex items-center gap-3.5 border-t px-[18px] py-3.5">
             <span className="num flex size-[22px] flex-none items-center justify-center rounded-full border-[1.5px] border-input text-xs text-muted-foreground">
               {index + 2}
             </span>
-            <span className="min-w-0 flex-1 text-sm font-medium text-muted-foreground">
-              {label}
-            </span>
-            <SoonTag className="ml-0" />
+            {spec ? (
+              <Link
+                to="/projets/$projectId/cahier-des-charges"
+                params={{ projectId: project.id }}
+                className="min-w-0 flex-1 text-sm font-medium hover:underline"
+              >
+                {label}
+              </Link>
+            ) : (
+              <>
+                <span className="min-w-0 flex-1 text-sm font-medium text-muted-foreground">
+                  {label}
+                </span>
+                <SoonTag className="ml-0" />
+              </>
+            )}
           </li>
         ))}
       </ol>

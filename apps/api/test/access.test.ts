@@ -69,6 +69,12 @@ describe('HTTP API: deny by default', () => {
       ['get', '/api/organization/security'],
       ['patch', '/api/organization/security'],
       ['get', '/api/organization/storage'],
+      ['get', '/api/projects/00000000-0000-4000-8000-000000000000/spec'],
+      ['post', '/api/projects/00000000-0000-4000-8000-000000000000/spec'],
+      [
+        'patch',
+        '/api/projects/00000000-0000-4000-8000-000000000000/documents/00000000-0000-4000-8000-000000000000',
+      ],
       ['post', '/api/organization/storage'],
       ['post', '/api/organization/storage/test'],
       ['get', '/api/projects'],

@@ -38,6 +38,7 @@ import type { AuditLogger } from '../audit'
 import { createAudited } from '../http/audited'
 import { validationSettings } from '../http/settings'
 import { awaitingGates, gateDetails, registerGateRoutes } from './project-gates'
+import { registerDocumentRoutes } from './documents'
 import { assignedTasks, doneThisWeek, registerTaskRoutes } from './tasks'
 import { HttpError, parseBody } from '../http/errors'
 import {
@@ -872,6 +873,7 @@ export function projectsRouter({
 
   registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl })
   registerTaskRoutes(router, { db, scope, audited, notify })
+  registerDocumentRoutes(router, { db, scope, publish })
   if (storages && scanner) {
     registerFileRoutes(router, {
       db,

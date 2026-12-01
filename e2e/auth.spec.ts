@@ -985,6 +985,117 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   await signOut(page)
 })
 
+test('documents: the cahier des charges is written, saved as you type, and follows a colleague', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await expectHome(page, 'Claire')
+  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await page.getByRole('link', { name: 'Cahier des charges', exact: true }).click()
+
+  // Not written yet: the sections to start from, and one button.
+  await expect(page.getByText('Le cahier des charges n’est pas encore rédigé')).toBeVisible()
+  await page.getByRole('button', { name: 'Rédiger le cahier des charges' }).click()
+  const editor = page.getByTestId('document-editor').locator('.bn-editor')
+  await expect(editor.getByText('Périmètre', { exact: true })).toBeVisible()
+
+  // Typing under « Contexte » saves by itself.
+  await editor.getByText('Contexte', { exact: true }).click()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.type('Le site actuel est trop lent.')
+  const saved = page.waitForResponse(
+    (response) => response.url().includes('/documents/') && response.request().method() === 'PATCH',
+  )
+  expect((await saved).status()).toBe(200)
+  await expect(page.getByRole('status')).toHaveText('Enregistré')
+  await page.reload()
+  await expect(editor.getByText('Le site actuel est trop lent.')).toBeVisible()
+
+  // Markdown copied from a code editor becomes headings, lists and emphasis, not a code block.
+  await editor.getByText('Périmètre', { exact: true }).click()
+  await page.keyboard.press('ArrowDown')
+  await page
+    .getByTestId('document-editor')
+    .locator('[contenteditable="true"]')
+    .evaluate((element) => {
+      const data = new DataTransfer()
+      data.setData(
+        'text/plain',
+        '# Annexe\n\nUn **point** important.\n\n- premier\n- second\n\n| Famille | Manque |\n| --- | --- |\n| Notion | Pas de validation |',
+      )
+      data.setData('vscode-editor-data', JSON.stringify({ version: 1, mode: 'markdown' }))
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      )
+    })
+  await expect(editor.getByRole('heading', { name: 'Annexe' })).toBeVisible()
+  await expect(editor.locator('strong', { hasText: 'point' })).toBeVisible()
+  await expect(editor.getByText('second')).toBeVisible()
+  await expect(editor.locator('[data-content-type="codeBlock"]')).toHaveCount(0)
+  await expect(editor.getByRole('cell', { name: 'Pas de validation' })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Enregistré')
+
+  // A colleague (here, the same person in another window) writes: this page follows, untouched.
+  const other = await browser.newContext()
+  const second = await other.newPage()
+  await second.goto('/connexion')
+  await signIn(second, admin.email, newPassword)
+  await expectHome(second, 'Claire')
+  await second.goto(page.url())
+  const secondEditor = second.getByTestId('document-editor').locator('.bn-editor')
+  await secondEditor.getByText('Objectifs', { exact: true }).click()
+  await second.keyboard.press('ArrowDown')
+  await second.keyboard.type('Charger en moins de deux secondes.')
+  await expect(second.getByRole('status')).toHaveText('Enregistré')
+  await expect(editor.getByText('Charger en moins de deux secondes.')).toBeVisible()
+  await other.close()
+
+  // When a save is refused because someone saved first, nothing is overwritten:
+  // the person chooses between their text and the other one.
+  await page.route('**/api/projects/*/documents/*', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue()
+    const current = await (
+      await page.request.get(page.url().replace(/\/cahier-des-charges.*/, '') + '')
+    ).text()
+    void current
+    await route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: 'document_changed',
+        document: {
+          id: 'x',
+          kind: 'spec',
+          title: 'Cahier des charges',
+          revision: 99,
+          updatedAt: new Date().toISOString(),
+          updatedByName: 'Marc Leroy',
+          content: [
+            {
+              id: 'remote',
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Texte de Marc', styles: {} }],
+              children: [],
+            },
+          ],
+        },
+      }),
+    })
+  })
+  await editor.getByText('Le site actuel est trop lent.').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' Très lent.')
+  const conflict = page.getByRole('alert').filter({ hasText: 'Marc Leroy a modifié ce document' })
+  await expect(conflict).toBeVisible()
+  await conflict.getByRole('button', { name: 'Voir sa version' }).click()
+  await expect(editor.getByText('Texte de Marc')).toBeVisible()
+  await expect(conflict).toBeHidden()
+  await page.unroute('**/api/projects/*/documents/*')
+  await signOut(page)
+})
+
 test('storage: the admin moves the files to a WebDAV share', async ({ page }) => {
   // Needs a WebDAV server (docker compose up -d starts one on 9200; CI too).
   const webdavUrl = process.env.WEBDAV_TEST_URL

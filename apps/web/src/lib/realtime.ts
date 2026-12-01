@@ -27,6 +27,14 @@ export function useRealtime() {
         const message = parse(event.data)
         if (message?.type === 'project.changed') {
           void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
+        } else if (message?.type === 'document.changed') {
+          void queryClient.invalidateQueries({
+            queryKey: [
+              ...PROJECTS_KEY,
+              String((message as { projectId?: unknown }).projectId),
+              'spec',
+            ],
+          })
         } else if (message?.type === 'storage.changed') {
           void queryClient.invalidateQueries({ queryKey: STORAGE_KEY })
         } else if (message?.type === 'members.changed') {

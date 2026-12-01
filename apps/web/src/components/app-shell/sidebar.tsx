@@ -407,7 +407,6 @@ function ProjectSubmenu({ projectId, onNavigate }: { projectId: string; onNaviga
   )
   const soon: { icon: IconComponent; label: string; shown?: boolean }[] = [
     { icon: PhasesIcon, label: 'Étapes' },
-    { icon: SpecIcon, label: 'Cahier des charges' },
     { icon: MinutesIcon, label: 'Comptes rendus' },
     { icon: BudgetIcon, label: 'Budget', shown: project?.modules.includes('budget') ?? false },
   ]
@@ -454,6 +453,17 @@ function ProjectSubmenu({ projectId, onNavigate }: { projectId: string; onNaviga
         <FilesFolderIcon />
         Fichiers
       </Link>
+      {project?.myRole === 'guest' ? null : (
+        <Link
+          to="/projets/$projectId/cahier-des-charges"
+          params={params}
+          onClick={onNavigate}
+          className={linkClass}
+        >
+          <SpecIcon />
+          Cahier des charges
+        </Link>
+      )}
       {soon
         .filter((entry) => entry.shown !== false)
         .map(({ icon: Icon, label }) => (
