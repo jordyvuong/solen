@@ -1,5 +1,22 @@
-# ariane
-Plateforme open source de gestion de projets de A à Z
+# Ariane
+
+Plateforme open source de gestion de projets de A à Z, pour les PME et les indépendants. Un espace par projet, qui en couvre tout le cycle de vie : cahier des charges, comptes rendus, tâches, validations, fichiers et, en option, budget et achats. Elle s'installe chez vous, et vos fichiers restent sur le stockage de votre choix.
+
+> « Ariane » est un nom de code, en attendant le nom définitif.
+
+**Ce qui la distingue : une phase ne se ferme que sur preuve.** Chaque phase a ses critères, ses livrables et ses valideurs, et ne passe à la suivante qu'une fois validée et tracée. L'interface vise la rapidité : mises à jour immédiates, raccourcis clavier, palette de commandes (Ctrl K).
+
+## Où en est le projet
+
+Version **0.1** publiée ([releases](https://github.com/jordyvuong/ariane/releases)). Disponible aujourd'hui :
+
+- **Comptes et organisation** : inscription sur invitation, double authentification, connexion par lien, Google, Microsoft ou SSO (OpenID Connect), rôles, journal d'audit.
+- **Projets** : phases, équipes et rôles par projet, modèles, corbeille restaurable pendant 30 jours.
+- **Validations** : une porte par passage de phase, des critères prouvés par un fichier ou un lien, des valideurs, des réserves qui deviennent des tâches.
+- **Tâches** : tableau et liste, sous-tâches, dépendances, « Mes tâches » tous projets confondus.
+- **Fichiers** : dossiers, versions, aperçu, antivirus (ClamAV) à chaque dépôt, rangés sur le disque du serveur, un stockage compatible S3 ou un partage WebDAV, au choix de chaque organisation.
+
+À venir : documents et édition à plusieurs, intégrations (Slack, GitHub, Pennylane), budget et achats, puis l'accueil, la recherche et l'import. La feuille de route détaillée est dans le [cahier des charges](docs/cahier-des-charges.md).
 
 ## Installation
 
@@ -17,4 +34,24 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Interface sur http://localhost:5173, API sur http://localhost:3000. Conventions de branches, commits et versions : [CONTRIBUTING.md](CONTRIBUTING.md).
+Interface sur http://localhost:5173, API sur http://localhost:3000. Les mails de développement arrivent dans Mailpit (http://localhost:8025).
+
+```sh
+pnpm lint && pnpm typecheck && pnpm format:check
+pnpm test                                  # les tests de l'API demandent docker compose
+pnpm --filter @repo/web build && pnpm e2e  # parcours complet dans un navigateur (Playwright)
+```
+
+Le dépôt est un monorepo pnpm : `apps/web` (React), `apps/api` (Express), `apps/worker` (tâches de fond), et `packages/` pour les règles métier (`core`), la base (`db`), le stockage (`storage`) et les composants (`ui`). `CLAUDE.md` décrit l'architecture et les conventions en détail.
+
+## Documentation
+
+- [Cahier des charges](docs/cahier-des-charges.md) : vision, principes d'expérience, feuille de route.
+- [Décisions d'architecture](docs/adr/) : un fichier par décision (comptes, sécurité, projets, validations, tâches, fichiers, stockage).
+- [Installation](docs/installation.md) et [publication des versions](docs/publication.md).
+- [DESIGN.md](DESIGN.md) : le style visuel.
+- [CONTRIBUTING.md](CONTRIBUTING.md) : branches, commits, versions.
+
+## Licence
+
+[GNU AGPL v3](LICENSE). Vous pouvez utiliser, modifier et vendre un service fondé sur Ariane ; si vous le proposez en ligne à des tiers, vous devez publier vos modifications sous la même licence.
