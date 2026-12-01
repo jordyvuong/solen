@@ -26,8 +26,8 @@ import {
   type FolderNode,
   type ProjectAccess,
 } from '@repo/core'
-import { schema, type Database } from '@repo/db'
-import { FileTooLargeError, type Scanner, type Storage } from '@repo/storage'
+import { schema, type Database, type StorageResolver } from '@repo/db'
+import { FileTooLargeError, type Scanner } from '@repo/storage'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { Request, Response, Router } from 'express'
 import { z } from 'zod'
@@ -40,7 +40,8 @@ import { sessionOf } from '../http/session'
 /** What the file routes share with the projects router. */
 export interface FileContext {
   db: Database
-  storage: Storage
+  /** Each organization's storage: `storages.current` acts on the one of the request. */
+  storages: StorageResolver
   /** The antivirus every upload goes through before it joins the project. */
   scanner: Scanner
   audit: AuditLogger
@@ -67,8 +68,10 @@ const name = z.string().max(400)
  */
 export function registerFileRoutes(
   router: Router,
-  { db, storage, scanner, audit, fileMaxBytes, scope, audited, notify }: FileContext,
+  { db, storages, scanner, audit, fileMaxBytes, scope, audited, notify }: FileContext,
 ) {
+  const storage = storages.current
+
   /**
    * Makes `upload` the file's new current version: the current contents step aside
    * under .versions, named as their version row says, and a version row is added.
@@ -146,6 +149,8 @@ export function registerFileRoutes(
     if (write) {
       if (!canEditFiles(access)) throw new HttpError(403, 'forbidden')
       if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
+      // Fail before an upload is received, not after: its bytes would have nowhere to go.
+      await storages.assertWritable(db, project.organizationId)
     }
     return { s, project, access }
   }
@@ -209,9 +214,13 @@ export function registerFileRoutes(
 
   /** Holds the project's row until the transaction ends: file changes of a project queue up. */
   async function lockProject(tx: Tx, projectId: string) {
-    await tx.execute(
-      sql`select 1 from ${schema.project} where ${schema.project.id} = ${projectId} for update`,
-    )
+    const [project] = await tx
+      .select({ organizationId: schema.project.organizationId })
+      .from(schema.project)
+      .where(eq(schema.project.id, projectId))
+      .for('update')
+    // No change of files while the organization's storage is being migrated.
+    if (project) await storages.assertWritable(tx, project.organizationId)
   }
 
   /** Names already used at a place, files and folders alike (they share the disk folder). */

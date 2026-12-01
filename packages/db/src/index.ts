@@ -4,6 +4,23 @@ import * as schema from './schema/index'
 
 export * as schema from './schema/index'
 export { createDatabaseIfMissing, runMigrations } from './migrate'
+export { decryptSecret, encryptSecret } from './secrets'
+export {
+  listStoredItems,
+  migrateOrganizationStorage,
+  StorageMigrationError,
+} from './storage-migration'
+export {
+  createStorageResolver,
+  fixedStorages,
+  StorageMigratingError,
+  storageHostFromEnv,
+  storageSecretContext,
+  toStorageConfig,
+  type StorageHost,
+  type StorageResolver,
+  type StoredStorage,
+} from './storages'
 export {
   deleteFilesNow,
   deleteProjectsNow,

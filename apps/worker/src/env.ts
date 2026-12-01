@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
-import { storageConfigFromEnv, StorageEnvError } from '@repo/storage'
+import { storageHostFromEnv } from '@repo/db'
+import { StorageEnvError } from '@repo/storage'
 import { z } from 'zod'
 
 try {
@@ -14,6 +15,8 @@ const envSchema = z.object({
   /** SMTP relay, e.g. smtp://user:pass@smtp.example.com:587 (Mailpit in dev). */
   SMTP_URL: z.url(),
   MAIL_FROM: z.string().min(3),
+  /** Decrypts the storage secrets kept in the database: the same value as the API's. */
+  BETTER_AUTH_SECRET: z.string().min(32),
   /** Project files (local storage driver), as for the API. Default: storage/ at the repository root. */
   STORAGE_DIR: z
     .string()
@@ -28,12 +31,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env) {
     process.exit(1)
   }
   try {
-    const { STORAGE_DIR } = result.data
-    const STORAGE = storageConfigFromEnv(source, STORAGE_DIR) ?? {
-      driver: 'local' as const,
-      root: STORAGE_DIR,
-    }
-    return { ...result.data, STORAGE }
+    const STORAGE_HOST = storageHostFromEnv(source, {
+      defaultRoot: result.data.STORAGE_DIR,
+      serverSecret: result.data.BETTER_AUTH_SECRET,
+    })
+    return { ...result.data, STORAGE_HOST }
   } catch (error) {
     if (!(error instanceof StorageEnvError)) throw error
     console.error('Invalid environment variables:\n' + error.message)

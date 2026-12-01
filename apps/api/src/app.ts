@@ -1,7 +1,7 @@
-import type { Scanner, Storage } from '@repo/storage'
+import type { Scanner } from '@repo/storage'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Database } from '@repo/db'
+import type { Database, StorageResolver } from '@repo/db'
 import type { EmailJob } from '@repo/queue'
 import { toNodeHandler } from 'better-auth/node'
 import express, { Router } from 'express'
@@ -14,6 +14,7 @@ import { invitationsRouter } from './routes/invitations'
 import { meRouter } from './routes/me'
 import { membersRouter } from './routes/members'
 import { organizationRouter } from './routes/organization'
+import { storageRouter } from './routes/storage'
 import { projectsRouter, type Publish } from './routes/projects'
 import { setupRouter } from './routes/setup'
 import { linksRouter } from './routes/links'
@@ -36,8 +37,10 @@ export interface AppDeps {
     enqueueEmail?: (job: EmailJob) => Promise<void>
     /** Public URL of the app, for the links in those emails. */
     appUrl?: string
-    /** Project files (@repo/storage) and the largest one accepted, in bytes. */
-    storage?: Storage
+    /** Where each organization's files live (@repo/storage), and the largest one accepted, in bytes. */
+    storages?: StorageResolver
+    /** Hands an organization's storage change to the worker, which copies the files. */
+    enqueueStorageMigration?: (job: { organizationId: string; startedBy: string }) => Promise<void>
     scanner?: Scanner
     fileMaxBytes?: number
     /** Tests only: lets the link check reach a local server. */
@@ -102,6 +105,7 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     // unknown paths (401, so they do not reveal which routes exist).
     api.use(requireSession(auth, { pendingTwoFactorPaths: ['/me'] }))
     api.use('/me', meRouter(auth))
+    api.use('/organization/storage', storageRouter(auth))
     api.use('/organization', organizationRouter(auth))
     api.use('/members', membersRouter(auth))
     api.use('/trash', trashRouter(auth))

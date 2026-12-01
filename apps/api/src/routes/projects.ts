@@ -1,5 +1,5 @@
 import { DEFAULT_FILE_MAX_MB } from '@repo/core'
-import type { Scanner, Storage } from '@repo/storage'
+import type { Scanner } from '@repo/storage'
 import { registerFileRoutes } from './files'
 import {
   canBeApprover,
@@ -29,7 +29,7 @@ import {
   suggestProjectCode,
   trashPurgeDate,
 } from '@repo/core'
-import { schema, type Database } from '@repo/db'
+import { schema, type Database, type StorageResolver } from '@repo/db'
 import type { EmailJob } from '@repo/queue'
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { Router, type Response } from 'express'
@@ -133,7 +133,7 @@ export function projectsRouter({
   publish = () => {},
   enqueueEmail = async () => {},
   appUrl = '',
-  storage,
+  storages,
   scanner,
   fileMaxBytes = DEFAULT_FILE_MAX_MB * 1024 * 1024,
 }: {
@@ -142,13 +142,22 @@ export function projectsRouter({
   publish?: Publish
   enqueueEmail?: (job: EmailJob) => Promise<void>
   appUrl?: string
-  /** Where project files live; without it, the file routes are not mounted. */
-  storage?: Storage
+  /** Where each organization's files live; without it, the file routes are not mounted. */
+  storages?: StorageResolver
   /** The antivirus; without it, no file routes either (nothing goes in unchecked). */
   scanner?: Scanner
   fileMaxBytes?: number
 }) {
   const router = Router()
+
+  // The file routes act on the storage of the request's organization (`storages.current`).
+  if (storages) {
+    router.use((_req, res, next) => {
+      const organizationId = sessionOf(res).session.activeOrganizationId
+      if (!organizationId) return next()
+      storages.runIn(organizationId, next)
+    })
+  }
 
   async function scope(res: Response) {
     return scopeOf(db, sessionOf(res))
@@ -863,10 +872,10 @@ export function projectsRouter({
 
   registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl })
   registerTaskRoutes(router, { db, scope, audited, notify })
-  if (storage && scanner) {
+  if (storages && scanner) {
     registerFileRoutes(router, {
       db,
-      storage,
+      storages,
       scanner,
       audit,
       fileMaxBytes,

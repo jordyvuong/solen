@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { PROJECTS_KEY } from './projects'
+import { STORAGE_KEY } from './storage'
 
 /**
  * Keeps the open tab in sync (apps/api/src/realtime.ts): the server says what
@@ -26,6 +27,8 @@ export function useRealtime() {
         const message = parse(event.data)
         if (message?.type === 'project.changed') {
           void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
+        } else if (message?.type === 'storage.changed') {
+          void queryClient.invalidateQueries({ queryKey: STORAGE_KEY })
         } else if (message?.type === 'members.changed') {
           // People pickers, the members page, the teams of projects and the member count.
           void queryClient.invalidateQueries({ queryKey: ['organization'] })

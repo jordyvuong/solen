@@ -55,6 +55,11 @@ export const AUDIT_ACTIONS = [
   'task.erased',
   'task.purged',
   'task.restored',
+  // The organization's file storage: changed, files copied to the new one, copy stopped.
+  'storage.updated',
+  'storage.migration_started',
+  'storage.migrated',
+  'storage.migration_failed',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

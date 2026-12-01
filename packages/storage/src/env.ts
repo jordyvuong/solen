@@ -13,6 +13,11 @@ export class StorageEnvError extends Error {
 
 const text = (value: string | undefined) => value?.trim() || undefined
 
+/** STORAGE_PRIVATE_NETWORK=deny refuses a storage server on a private network (default: allowed). */
+export function allowPrivateNetworkFromEnv(env: StorageEnv) {
+  return text(env.STORAGE_PRIVATE_NETWORK) !== 'deny'
+}
+
 /**
  * Which storage the host chose in the environment, or null when it chose none
  * (`STORAGE_DRIVER` empty): each organization then picks its own in the settings.
@@ -21,7 +26,7 @@ const text = (value: string | undefined) => value?.trim() || undefined
 export function storageConfigFromEnv(env: StorageEnv, localRoot: string): StorageConfig | null {
   const driver = text(env.STORAGE_DRIVER)
   if (!driver) return null
-  const allowPrivateNetwork = text(env.STORAGE_PRIVATE_NETWORK) !== 'deny'
+  const allowPrivateNetwork = allowPrivateNetworkFromEnv(env)
   const need = (names: string[]) => {
     const missing = names.filter((name) => !text(env[name]))
     if (missing.length > 0) {

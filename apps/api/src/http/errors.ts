@@ -1,3 +1,4 @@
+import { StorageMigratingError } from '@repo/db'
 import { InvalidKeyError, StorageNotFoundError } from '@repo/storage'
 import type { ErrorRequestHandler, RequestHandler } from 'express'
 import { z } from 'zod'
@@ -27,6 +28,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   // A path the storage refuses (too long for the disk): the request asked for it.
   if (err instanceof InvalidKeyError) {
     res.status(400).json({ error: 'path_too_long' })
+    return
+  }
+  // Files cannot change while the organization's storage is being moved.
+  if (err instanceof StorageMigratingError) {
+    res.status(409).json({ error: 'storage_migrating' })
     return
   }
   // The database knows a file the storage no longer holds.

@@ -1,12 +1,13 @@
 import { createServer } from 'node:http'
-import { createDb } from '@repo/db'
-import { createClamavScanner, createStorageFromConfig, noScanner } from '@repo/storage'
+import { createDb, createStorageResolver } from '@repo/db'
+import { createClamavScanner, noScanner } from '@repo/storage'
 import { Redis } from 'ioredis'
 import { createApp } from './app'
 import { createAuditLogger } from './audit'
 import { createAuth } from './auth/auth'
 import { ssoFromEnv } from './auth/providers'
 import { loadEnv } from './env'
+import { createStorageMigrationQueue } from './jobs'
 import { createEmailQueue } from './mail'
 import { createRealtime } from './realtime'
 
@@ -14,6 +15,7 @@ const env = loadEnv()
 const { db, client: sql } = createDb(env.DATABASE_URL)
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 1 })
 const emails = createEmailQueue(env.REDIS_URL)
+const storageJobs = createStorageMigrationQueue(env.REDIS_URL)
 const audit = createAuditLogger(db)
 const sso = ssoFromEnv(env)
 if (env.FILE_SCAN === 'off') {
@@ -50,7 +52,8 @@ const app = createApp({
     publish: (organizationId, message) => realtime.publish(organizationId, message),
     enqueueEmail: emails.enqueueEmail,
     appUrl: env.APP_URL,
-    storage: createStorageFromConfig(env.STORAGE),
+    storages: createStorageResolver(db, env.STORAGE_HOST),
+    enqueueStorageMigration: storageJobs.enqueueStorageMigration,
     scanner,
     fileMaxBytes: env.FILE_MAX_MB * 1024 * 1024,
   },
@@ -68,7 +71,12 @@ server.listen(env.API_PORT, () => {
 async function shutdown() {
   await realtime.close()
   server.close()
-  await Promise.allSettled([sql.end(), redis.quit(), emails.queue.close()])
+  await Promise.allSettled([
+    sql.end(),
+    redis.quit(),
+    emails.queue.close(),
+    storageJobs.queue.close(),
+  ])
   process.exit(0)
 }
 process.on('SIGINT', shutdown)

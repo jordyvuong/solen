@@ -282,7 +282,7 @@ describe('the nightly purge', () => {
       .set({ deletedAt: longAgo() })
       .where(eq(schema.projectFolder.id, archives.id))
 
-    expect(await purgeTrashedFiles(t.db, { storage: t.storage })).toBe(2)
+    expect(await purgeTrashedFiles(t.db, { storages: t.storages })).toBe(2)
     await expect(onDisk(`.corbeille/${old.id}/old.txt`)).rejects.toThrow()
     await expect(onDisk(`.versions/${old.id}/1 old.txt`)).rejects.toThrow()
     await expect(onDisk(`.corbeille/${archives.id}/Archives/inside.txt`)).rejects.toThrow()
@@ -299,7 +299,7 @@ describe('the nightly purge', () => {
       .update(schema.project)
       .set({ deletedAt: longAgo() })
       .where(eq(schema.project.id, project.id))
-    expect(await purgeTrashedProjects(t.db, { storage: t.storage })).toBe(1)
+    expect(await purgeTrashedProjects(t.db, { storages: t.storages })).toBe(1)
     await expect(onDisk('a.txt')).rejects.toThrow()
   })
 })

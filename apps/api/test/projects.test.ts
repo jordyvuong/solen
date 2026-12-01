@@ -244,14 +244,14 @@ describe('the trash', () => {
       .set({ deletedAt: new Date(Date.now() - 31 * 86_400_000) })
       .where(eq(schema.project.id, old.id))
 
-    expect(await purgeTrashedProjects(t.db, { storage: t.storage })).toBe(1)
+    expect(await purgeTrashedProjects(t.db, { storages: t.storages })).toBe(1)
     const left = await t.db.select({ id: schema.project.id }).from(schema.project)
     expect(left.map((row) => row.id)).toEqual([kept.id])
     const purged = (await t.auditLog()).filter((entry) => entry.action === 'project.purged')
     expect(purged).toMatchObject([
       { actor_email: null, metadata: { name: 'Refonte du site web', code: 'RSW2' } },
     ])
-    expect(await purgeTrashedProjects(t.db, { storage: t.storage })).toBe(0)
+    expect(await purgeTrashedProjects(t.db, { storages: t.storages })).toBe(0)
   })
 })
 

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createDb } from '@repo/db'
+import { createDb, createStorageResolver, migrateOrganizationStorage } from '@repo/db'
 import { createLocalStorage, ScannerUnavailableError, type Scanner } from '@repo/storage'
 import { text } from 'node:stream/consumers'
 import type { EmailJob } from '@repo/queue'
@@ -21,6 +21,15 @@ export function createTestApp() {
   /** Project files of this test file, in a folder of its own. */
   const storageDir = mkdtempSync(join(tmpdir(), 'ariane-files-'))
   const storage = createLocalStorage(storageDir)
+  const storageHost = {
+    imposed: null,
+    defaultRoot: storageDir,
+    allowPrivateNetwork: true,
+    serverSecret: 'test-secret-test-secret-test-secret-00',
+  }
+  const storages = createStorageResolver(db, storageHost)
+  /** Storage migrations the API handed to the worker, run by `runStorageMigrations`. */
+  const storageJobs: { organizationId: string; startedBy: string }[] = []
   /** ClamAV stand-in: flags the EICAR test file, or is down when a test says so. */
   const antivirus = { down: false }
   const scanner: Scanner = {
@@ -57,7 +66,10 @@ export function createTestApp() {
         emails.push(job)
       },
       appUrl: APP_URL,
-      storage,
+      storages,
+      enqueueStorageMigration: async (job) => {
+        storageJobs.push(job)
+      },
       scanner,
       // Small, so the size limit is easy to test.
       fileMaxBytes: 1024 * 1024,
@@ -71,6 +83,21 @@ export function createTestApp() {
     emails,
     published,
     storage,
+    storages,
+    storageHost,
+    storageJobs,
+    /** What the worker would do with the queued migrations. */
+    async runStorageMigrations() {
+      const outcomes: string[] = []
+      for (const job of storageJobs.splice(0)) {
+        outcomes.push(
+          await migrateOrganizationStorage(db, storages, job.organizationId, {
+            startedBy: job.startedBy,
+          }),
+        )
+      }
+      return outcomes
+    },
     storageDir,
     antivirus,
     /** Audit log entries, oldest first. */
@@ -94,6 +121,7 @@ export function createTestApp() {
     async reset() {
       emails.length = 0
       published.length = 0
+      storageJobs.length = 0
       antivirus.down = false
       await client`truncate table "audit_log", "two_factor", "invitation", "member", "organization", "session", "account", "user" cascade`
       await redis.flushdb()

@@ -1,6 +1,12 @@
-import { createDb, purgeTrashedFiles, purgeTrashedProjects, purgeTrashedTasks } from '@repo/db'
-import { createStorageFromConfig } from '@repo/storage'
-import { QUEUES, redisConnection } from '@repo/queue'
+import {
+  createDb,
+  createStorageResolver,
+  migrateOrganizationStorage,
+  purgeTrashedFiles,
+  purgeTrashedProjects,
+  purgeTrashedTasks,
+} from '@repo/db'
+import { QUEUES, redisConnection, storageMigrationJobSchema } from '@repo/queue'
 import { Queue, Worker } from 'bullmq'
 import { createEmailProcessor } from './email/transport'
 import { loadEnv } from './env'
@@ -8,7 +14,7 @@ import { loadEnv } from './env'
 const env = loadEnv()
 const connection = redisConnection(env.REDIS_URL)
 const { db, client: sql } = createDb(env.DATABASE_URL)
-const storage = createStorageFromConfig(env.STORAGE)
+const storages = createStorageResolver(db, env.STORAGE_HOST)
 
 const workers = [
   // Maintenance jobs.
@@ -18,14 +24,23 @@ const workers = [
       if (job.name === 'ping') return { pong: Date.now() }
       if (job.name === 'purge-trash') {
         return {
-          purged: await purgeTrashedProjects(db, { storage }),
-          files: await purgeTrashedFiles(db, { storage }),
+          purged: await purgeTrashedProjects(db, { storages }),
+          files: await purgeTrashedFiles(db, { storages }),
           tasks: await purgeTrashedTasks(db),
         }
       }
       throw new Error(`Unknown job: ${job.name}`)
     },
     { connection },
+  ),
+  // One migration at a time: each one reads and writes every file of an organization.
+  new Worker(
+    QUEUES.storageMigration,
+    async (job) => {
+      const { organizationId, startedBy } = storageMigrationJobSchema.parse(job.data)
+      return migrateOrganizationStorage(db, storages, organizationId, { startedBy })
+    },
+    { connection, concurrency: 1 },
   ),
   new Worker(QUEUES.email, createEmailProcessor({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM }), {
     connection,

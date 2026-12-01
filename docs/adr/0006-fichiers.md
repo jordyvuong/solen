@@ -43,4 +43,4 @@ Les fichiers ouvrent la v0.2. Le cahier des charges veut une arborescence par pr
 - L'hébergeur sauvegarde le dossier `STORAGE_DIR` (volume `/data/storage` dans l'image) avec la base.
 - S3 et WebDAV n'auront qu'à implémenter l'interface ; le déplacement d'un dossier y coûtera une copie par fichier.
 - Pilotes S3 et WebDAV (2026-11-30) : même interface, même arborescence lisible (`STORAGE_DRIVER`, `S3_*`, `WEBDAV_*` dans le `.env`). Sur S3 un dossier n'existe pas : le déplacer ou le supprimer agit sur tous les objets dessous (copie, puis suppression des sources ; en cas d'échec les copies sont défaites). Sur WebDAV, un dépôt est écrit dans `.tmp/` puis déplacé. `STORAGE_PRIVATE_NETWORK=deny` refuse un serveur de stockage sur un réseau privé (autorisé par défaut : un NAS ou un MinIO local).
-- À venir : page Paramètres → Stockage, un stockage par organisation et la migration des fichiers.
+- Un stockage par organisation, choisi dans Paramètres → Stockage, avec la migration des fichiers : voir l'ADR 0007.

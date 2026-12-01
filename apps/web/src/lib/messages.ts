@@ -97,6 +97,12 @@ const AUTH_MESSAGES: Record<string, string> = {
   last_admin: 'L’organisation garde toujours au moins un administrateur.',
   cannot_remove_self: 'Un autre administrateur doit vous retirer de l’organisation.',
   successor_required: 'Choisissez qui reprend chacun de ses projets.',
+  storage_migrating:
+    'Les fichiers de l’organisation sont en cours de déplacement vers un autre stockage : rien ne peut être déposé ni modifié pour l’instant.',
+  storage_managed_by_env:
+    'L’hébergeur a fixé le stockage dans le fichier .env : il ne se change pas ici.',
+  storage_test_failed: 'Le stockage ne répond plus : refaites le test.',
+  secret_required: 'Saisissez le mot de passe ou la clé secrète.',
   invalid_successor: 'Le nouveau chef de projet doit être un autre membre de l’organisation.',
 }
 

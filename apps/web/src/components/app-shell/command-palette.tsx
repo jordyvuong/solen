@@ -24,6 +24,7 @@ import {
   PersonIcon,
   ShieldIcon,
   SidebarIcon,
+  StorageIcon,
   TrashIcon,
 } from '#components/icons'
 import { projectsQuery } from '#lib/projects'
@@ -136,6 +137,15 @@ export function CommandPalette({
               >
                 <GearIcon />
                 Paramètres de l’organisation
+              </CommandItem>
+            ) : null}
+            {me.role === 'admin' ? (
+              <CommandItem
+                keywords={['fichiers', 'disque', 'S3', 'WebDAV', 'serveur', 'espace']}
+                onSelect={run(() => navigate({ to: '/parametres/stockage' }))}
+              >
+                <StorageIcon />
+                Stockage des fichiers
               </CommandItem>
             ) : null}
             {me.role === 'admin' ? (

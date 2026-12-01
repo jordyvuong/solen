@@ -52,7 +52,7 @@ function groupsFor(me: Me): Group[] {
         label: 'Serveur',
         entries: [
           { label: 'Connecteurs', icon: PlugIcon, soon: true },
-          { label: 'Stockage', icon: StorageIcon, soon: true },
+          { label: 'Stockage', icon: StorageIcon, to: '/parametres/stockage' },
           { label: 'Sauvegardes', icon: BackupIcon, soon: true },
           { label: 'Journal d’audit', icon: DocumentIcon, soon: true },
         ],

@@ -16,8 +16,8 @@ import {
   schema,
   type Database,
   type Deleter,
+  type StorageResolver,
 } from '@repo/db'
-import type { Storage } from '@repo/storage'
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
@@ -51,11 +51,11 @@ export interface TrashItem {
  */
 export function trashRouter({
   db,
-  storage,
+  storages,
   publish = () => {},
 }: {
   db: Database
-  storage?: Storage
+  storages?: StorageResolver
   publish?: Publish
 }) {
   const router = Router()
@@ -288,10 +288,10 @@ export function trashRouter({
       byProject.set(item.projectId, entry)
     }
     for (const [projectId, ids] of byProject) {
-      deleted += await deleteFilesNow(db, { storage, projectId, ...ids, deleter })
+      deleted += await deleteFilesNow(db, { storages, projectId, ...ids, deleter })
     }
     deleted += await deleteProjectsNow(db, {
-      storage,
+      storages,
       ids: of('project').map((item) => item.id),
       deleter,
     })

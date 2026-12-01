@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc",
     "generate": "drizzle-kit generate",
-    "migrate": "drizzle-kit migrate"
+    "migrate": "drizzle-kit migrate",
+    "test": "vitest run"
   },
   "dependencies": {
     "@repo/core": "workspace:*",
@@ -18,6 +19,7 @@
     "postgres": "^4.1.1"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.11"
+    "drizzle-kit": "^0.31.11",
+    "vitest": "^5.1.2"
   }
 }

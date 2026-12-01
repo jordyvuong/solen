@@ -4,7 +4,12 @@ export { createLocalStorage } from './local'
 export { createS3Storage, type S3Config } from './s3'
 export { createWebdavStorage, type WebdavConfig } from './webdav'
 export { createStorageFromConfig, type StorageConfig } from './factory'
-export { storageConfigFromEnv, StorageEnvError, type StorageEnv } from './env'
+export {
+  allowPrivateNetworkFromEnv,
+  storageConfigFromEnv,
+  StorageEnvError,
+  type StorageEnv,
+} from './env'
 export { guardedLookup } from './network'
 export { assertKey, FileTooLargeError, InvalidKeyError, StorageNotFoundError } from './keys'
 export {

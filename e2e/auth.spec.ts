@@ -970,6 +970,70 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   await signOut(page)
 })
 
+test('storage: the admin moves the files to a WebDAV share', async ({ page }) => {
+  // Needs a WebDAV server (docker compose up -d starts one on 9200; CI too).
+  const webdavUrl = process.env.WEBDAV_TEST_URL
+  test.skip(!webdavUrl, 'WEBDAV_TEST_URL is not set')
+
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await expectHome(page, 'Claire')
+
+  // From the palette to the page: the disk of the server, with what is stored on it.
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Rechercher une page ou une action…').fill('stockage')
+  await page.getByRole('option', { name: /Stockage des fichiers/ }).click()
+  await expect(page.getByRole('heading', { name: 'Stockage', exact: true })).toBeVisible()
+  await expect(page.getByText('Disque du serveur', { exact: true }).first()).toBeVisible()
+  const used = page.getByText(/^\d+ fichiers? · /)
+  const before = await used.textContent()
+  expect(before).not.toMatch(/^0 /)
+
+  // Step by step: the destination, how to reach it, a test, then the move.
+  await page.getByRole('button', { name: 'Changer de stockage' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Changer de stockage' })
+  await dialog.getByText('WebDAV', { exact: true }).click()
+  await dialog.getByLabel('Adresse du partage').fill(webdavUrl!)
+  await dialog.getByLabel('Identifiant').fill('ariane')
+  await dialog.getByLabel('Mot de passe', { exact: true }).fill('mauvais mot de passe')
+  await dialog.getByLabel('Dossier dans le partage (facultatif)').fill(`e2e/${run}`)
+  // Nothing can be activated before a test has passed.
+  await expect(dialog.getByRole('button', { name: 'Déplacer les fichiers' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Tester' }).click()
+  await expect(dialog).toContainText('identifiant ou mot de passe refusé')
+  await dialog.getByLabel('Mot de passe', { exact: true }).fill('ariane-secret')
+  await expect(dialog).not.toContainText('identifiant ou mot de passe refusé')
+  await dialog.getByRole('button', { name: 'Tester' }).click()
+  await expect(dialog).toContainText('Le stockage répond')
+  await dialog.getByRole('button', { name: 'Déplacer les fichiers' }).click()
+  const confirm = page.getByRole('alertdialog')
+  await expect(confirm).toContainText('les dépôts et les modifications de fichiers sont suspendus')
+  await confirm.getByRole('button', { name: 'Lancer le déplacement' }).click()
+
+  // The worker copies; the page follows, then shows the new storage with the same files.
+  await expect(page.getByText('WebDAV', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Changer de stockage' })).toBeEnabled()
+  await expect(used).toHaveText(before!)
+  await expect(page.getByText('Les dépôts et les modifications')).toHaveCount(0)
+
+  // The files still open from the new storage: the image of the project previews.
+  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await page.getByRole('link', { name: 'Fichiers', exact: true }).click()
+  await page
+    .getByRole('list', { name: 'Fichiers du projet' })
+    .getByRole('button', { name: /^Livrables/ })
+    .click()
+  await page.getByRole('button', { name: /^Écrans/ }).click()
+  await page.getByRole('button', { name: /^accueil\.png/ }).click()
+  const image = page.getByRole('dialog', { name: 'accueil.png' }).getByRole('img')
+  await expect(image).toBeVisible()
+  await expect
+    .poll(() => image.evaluate((el) => (el as unknown as { naturalWidth: number }).naturalWidth))
+    .toBe(1)
+  await page.keyboard.press('Escape')
+  await signOut(page)
+})
+
 test('sign-in link: the emailed link opens a session, once', async ({ page }) => {
   await page.goto('/connexion')
   const sendLink = page.getByRole('button', { name: 'Recevoir un lien de connexion par e-mail' })

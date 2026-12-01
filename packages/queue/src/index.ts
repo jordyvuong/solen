@@ -8,6 +8,8 @@ import { z } from 'zod'
 export const QUEUES = {
   system: 'system',
   email: 'email',
+  /** Copies an organization's files to its new storage (@repo/db `migrateOrganizationStorage`). */
+  storageMigration: 'storage-migration',
 } as const
 
 export const emailJobSchema = z.discriminatedUnion('template', [
@@ -70,6 +72,20 @@ export const emailJobSchema = z.discriminatedUnion('template', [
     }),
   }),
 ])
+
+export const storageMigrationJobSchema = z.object({
+  organizationId: z.string().min(1),
+  /** The admin who asked, for the audit trail. */
+  startedBy: z.string().nullable().default(null),
+})
+export type StorageMigrationJob = z.infer<typeof storageMigrationJobSchema>
+
+/** The migration reports its own failures: one attempt, a stuck one is resumed from the settings. */
+export const STORAGE_MIGRATION_JOB_OPTIONS = {
+  attempts: 1,
+  removeOnComplete: 100,
+  removeOnFail: 100,
+} as const
 
 export type EmailJob = z.infer<typeof emailJobSchema>
 export type EmailTemplate = EmailJob['template']
