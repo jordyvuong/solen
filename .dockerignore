@@ -12,3 +12,11 @@ docs
 *.md
 .claude
 deploy
+# Local data and tooling output: they would invalidate the cache for nothing.
+storage
+graphify-out
+coverage
+**/*.tsbuildinfo
+**/.DS_Store
+**/.vite
+**/.tanstack
