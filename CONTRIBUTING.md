@@ -33,7 +33,7 @@ Types de branches : `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`.
 
 ### Publication
 
-Jusqu'à la v0.1, rien n'est publié. La publication sera alors automatisée avec release-please (fichiers prêts dans `docs/release/`) :
+La publication est automatisée avec release-please (voir `docs/publication.md`) :
 
 1. À chaque fusion sur `main`, release-please tient à jour une seule PR « chore: release vX.Y.Z » avec le CHANGELOG et la nouvelle version, tirés des commits.
 2. On la fusionne quand une étape est terminée (ou pour publier un correctif). Avant la 1.0, une version qui contient au moins un `feat` augmente le chiffre du milieu ; une version qui ne contient que des `fix` augmente le dernier.

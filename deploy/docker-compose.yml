@@ -9,7 +9,7 @@
 name: ariane
 
 x-ariane: &ariane
-  # L'image publiée à chaque version (docs/release). Pour la construire vous-même :
+  # L'image publiée à chaque version (docs/publication.md). Pour la construire vous-même :
   # remplacez `image` par `build: ..` (le contexte est la racine du dépôt).
   image: ghcr.io/jordyvuong/ariane:${ARIANE_VERSION:-latest}
   restart: unless-stopped

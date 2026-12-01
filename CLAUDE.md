@@ -122,7 +122,7 @@ Décisions : `docs/adr/0006-fichiers.md`. Stockage : `packages/storage` (interfa
 
 ## Branches et versions
 
-Voir `CONTRIBUTING.md`. En bref : on ne commite jamais sur `main` ; une branche courte par changement (`feat/…`, `fix/…`, `chore/…`), PR, CI verte, squash merge. Titres de PR et commits au format Conventional Commits, en anglais : le titre de PR devient le commit sur `main`. Une seule version SemVer pour le dépôt. Publication automatisée par release-please à partir de la v0.1 (fichiers prêts dans `docs/release/`) : ne jamais éditer `CHANGELOG.md` ni la version à la main.
+Voir `CONTRIBUTING.md`. En bref : on ne commite jamais sur `main` ; une branche courte par changement (`feat/…`, `fix/…`, `chore/…`), PR, CI verte, squash merge. Titres de PR et commits au format Conventional Commits, en anglais : le titre de PR devient le commit sur `main`. Une seule version SemVer pour le dépôt. Publication automatisée par release-please (`docs/publication.md`) : ne jamais éditer `CHANGELOG.md` ni la version à la main.
 
 L'API interne vit sous `/api` sans numéro de version ; l'API publique future sera sous `/api/v1`. Image de production unique (`Dockerfile`) : `api` (sert aussi l'interface compilée), `worker`, `migrate`.
 
