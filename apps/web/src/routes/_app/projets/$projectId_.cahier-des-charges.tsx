@@ -10,12 +10,21 @@ import {
 } from '@repo/ui/components/empty'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import { cn } from '@repo/ui/lib/utils'
 import { toast } from 'sonner'
+import { useState } from 'react'
+import { SoonTag } from '#components/app-shell/soon'
 import { DocumentEditor } from '#components/document-editor'
 import { SpecIcon } from '#components/icons'
-import { PageHeader } from '#components/page'
 import { ApiError } from '#lib/api'
-import { specQuery, startSpec, type SpecView } from '#lib/documents'
+import {
+  specQuery,
+  startSpec,
+  STATE_LABEL,
+  type OutlineItem,
+  type SaveState,
+  type SpecView,
+} from '#lib/documents'
 import { when } from '#lib/files'
 import { errorMessage } from '#lib/messages'
 import { projectQuery } from '#lib/projects'
@@ -56,6 +65,9 @@ function SpecPage() {
   const { projectId } = Route.useParams()
   const queryClient = useQueryClient()
   const { data: spec } = useQuery(specQuery(projectId))
+  const { data: project } = useQuery(projectQuery(projectId))
+  const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [outline, setOutline] = useState<OutlineItem[]>([])
 
   const start = useMutation({
     mutationFn: () => startSpec(projectId),
@@ -71,53 +83,142 @@ function SpecPage() {
 
   return (
     <>
-      <PageHeader icon={SpecIcon} title="Cahier des charges" width="narrow">
+      <div className="flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2 sm:px-7">
+        <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <SpecIcon className="size-4" />
+          Cahier des charges
+        </span>
         {document ? (
-          <span className="text-xs text-muted-foreground">
-            {canEdit ? '' : 'Lecture seule · '}
-            Modifié {document.updatedByName ? `par ${document.updatedByName} · ` : ''}
-            {when(document.updatedAt)}
+          <span
+            role={canEdit ? 'status' : undefined}
+            aria-live="polite"
+            className="text-xs text-muted-foreground"
+          >
+            {canEdit ? STATE_LABEL[saveState] : 'Lecture seule'}
           </span>
         ) : null}
-      </PageHeader>
-      <div className="px-4 pt-6 pb-16 sm:px-7">
-        <div className="mx-auto w-full max-w-3xl">
-          {document ? (
-            <DocumentEditor
-              key={document.id}
-              projectId={projectId}
-              document={document}
-              canEdit={canEdit}
-            />
-          ) : (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <SpecIcon />
-                </EmptyMedia>
-                <EmptyTitle>Le cahier des charges n’est pas encore rédigé</EmptyTitle>
-                <EmptyDescription>
-                  {canEdit
-                    ? 'Il démarre avec les sections types : vous écrivez dans chacune, l’équipe le relit.'
-                    : 'Quelqu’un de l’équipe doit le rédiger.'}
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <ol className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-                  {SPEC_SECTIONS.map((section) => (
-                    <li key={section}>{section}</li>
-                  ))}
-                </ol>
-                {canEdit ? (
-                  <Button onClick={() => start.mutate()} disabled={start.isPending}>
-                    Rédiger le cahier des charges
-                  </Button>
-                ) : null}
-              </EmptyContent>
-            </Empty>
-          )}
+        <span className="flex-1" />
+        {document ? (
+          <>
+            <Button variant="outline" size="sm" disabled>
+              Comparer avec une version
+              <SoonTag className="ml-1" />
+            </Button>
+            <Button variant="outline" size="sm" disabled>
+              Demander la validation
+              <SoonTag className="ml-1" />
+            </Button>
+          </>
+        ) : null}
+      </div>
+      <div className="flex px-4 pt-9 pb-16 sm:px-7">
+        <div className="mx-auto flex w-full max-w-[1000px] items-start gap-12">
+          <div className="min-w-0 flex-1">
+            <div className="mx-auto w-full max-w-3xl">
+              {document ? (
+                <>
+                  <header className="mb-8">
+                    <h1 className="text-3xl leading-tight font-bold tracking-tight">
+                      Cahier des charges{project ? ` — ${project.name}` : ''}
+                    </h1>
+                    <p className="mt-2.5 text-[13px] text-muted-foreground">
+                      Modifié {document.updatedByName ? `par ${document.updatedByName} · ` : ''}
+                      {when(document.updatedAt)}
+                    </p>
+                  </header>
+                  <DocumentEditor
+                    key={document.id}
+                    projectId={projectId}
+                    document={document}
+                    canEdit={canEdit}
+                    onState={setSaveState}
+                    onOutline={setOutline}
+                  />
+                </>
+              ) : (
+                <Empty className="border">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <SpecIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>Le cahier des charges n’est pas encore rédigé</EmptyTitle>
+                    <EmptyDescription>
+                      {canEdit
+                        ? 'Il démarre avec les sections types : vous écrivez dans chacune, l’équipe le relit.'
+                        : 'Quelqu’un de l’équipe doit le rédiger.'}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <ol className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+                      {SPEC_SECTIONS.map((section) => (
+                        <li key={section}>{section}</li>
+                      ))}
+                    </ol>
+                    {canEdit ? (
+                      <Button onClick={() => start.mutate()} disabled={start.isPending}>
+                        Rédiger le cahier des charges
+                      </Button>
+                    ) : null}
+                  </EmptyContent>
+                </Empty>
+              )}
+            </div>
+          </div>
+          {document ? <SidePanel outline={outline} /> : null}
         </div>
       </div>
     </>
+  )
+}
+
+/** Outline of the document and, later, its comments (Documents mockup). Hidden on narrow windows. */
+function SidePanel({ outline }: { outline: OutlineItem[] }) {
+  function go(id: string) {
+    const block = window.document.querySelector(
+      `[data-testid="document-editor"] [data-id="${CSS.escape(id)}"]`,
+    )
+    block?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  return (
+    <aside
+      aria-label="Plan et commentaires"
+      className="sticky top-6 hidden w-60 shrink-0 flex-col gap-6 xl:flex"
+    >
+      <nav aria-label="Plan du document">
+        <div className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-wider text-subtle uppercase">
+          Plan
+        </div>
+        {outline.length === 0 ? (
+          <p className="px-2.5 text-[13px] text-muted-foreground">Les titres apparaîtront ici.</p>
+        ) : (
+          <ul className="flex flex-col">
+            {outline.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => go(item.id)}
+                  className={cn(
+                    'w-full truncate rounded-md px-2.5 py-1 text-left text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground',
+                    item.level > 2 && 'pl-5',
+                  )}
+                >
+                  {item.text}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </nav>
+      <section aria-labelledby="spec-comments">
+        <div
+          id="spec-comments"
+          className="flex items-center px-2.5 text-[11px] font-semibold tracking-wider text-subtle uppercase"
+        >
+          Commentaires
+          <SoonTag />
+        </div>
+      </section>
+    </aside>
   )
 }

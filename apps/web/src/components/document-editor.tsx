@@ -11,6 +11,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   DocumentChangedError,
   saveDocument,
+  type OutlineItem,
+  type SaveState,
   specQuery,
   type ProjectDocument,
   type SpecView,
@@ -20,16 +22,6 @@ import {
 const SAVE_DELAY_MS = 1000
 /** After a failed save (offline, server down), try again this often. */
 const RETRY_MS = 5000
-
-export type SaveState = 'saved' | 'dirty' | 'saving' | 'offline' | 'conflict'
-
-const STATE_LABEL: Record<SaveState, string> = {
-  saved: 'Enregistré',
-  dirty: 'Modifications en attente…',
-  saving: 'Enregistrement…',
-  offline: 'Hors ligne : nouvel essai en cours…',
-  conflict: 'Non enregistré',
-}
 
 /** BlockNote needs at least one block to start from. */
 const blocksOf = (content: DocumentBlock[]) =>
@@ -74,10 +66,16 @@ export function DocumentEditor({
   projectId,
   document: doc,
   canEdit,
+  onState,
+  onOutline,
 }: {
   projectId: string
   document: ProjectDocument
   canEdit: boolean
+  /** Told at each change of the save state (the page shows it in its bar). */
+  onState?: (state: SaveState) => void
+  /** Told the headings of the document, when it opens and as it changes. */
+  onOutline?: (items: OutlineItem[]) => void
 }) {
   const queryClient = useQueryClient()
   const editor = useCreateBlockNote({
@@ -97,6 +95,22 @@ export function DocumentEditor({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [state, setState] = useState<SaveState>('saved')
   const [conflict, setConflict] = useState<ProjectDocument | null>(null)
+
+  useEffect(() => onState?.(state), [state, onState])
+
+  const publishOutline = useCallback(() => {
+    onOutline?.(
+      editor.document.flatMap((block) => {
+        if (block.type !== 'heading') return []
+        const text = (block.content as { type: string; text?: string }[])
+          .map((part) => (part.type === 'text' ? (part.text ?? '') : ''))
+          .join('')
+          .trim()
+        return text ? [{ id: block.id, text, level: Number(block.props.level) }] : []
+      }),
+    )
+  }, [editor, onOutline])
+  useEffect(publishOutline, [publishOutline])
 
   const flush = useCallback(
     async function run({ keepalive = false } = {}): Promise<void> {
@@ -192,6 +206,7 @@ export function DocumentEditor({
   }, [flush])
 
   function onChange() {
+    publishOutline()
     if (!canEdit || applying.current) return
     dirty.current = true
     if (blocked.current) return
@@ -213,15 +228,6 @@ export function DocumentEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      {canEdit ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex justify-end text-xs text-muted-foreground"
-        >
-          {STATE_LABEL[state]}
-        </div>
-      ) : null}
       {conflict ? (
         // Stays in view while the text scrolls under it; the opaque backing hides that text.
         <div className="sticky top-3 z-10 rounded-lg bg-background">

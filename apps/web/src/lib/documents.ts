@@ -72,3 +72,20 @@ export async function saveDocument(
   }
   return (payload as { document: ProjectDocument }).document
 }
+
+export type SaveState = 'saved' | 'dirty' | 'saving' | 'offline' | 'conflict'
+
+/** A heading of the document, for the outline beside it. */
+export interface OutlineItem {
+  id: string
+  text: string
+  level: number
+}
+
+export const STATE_LABEL: Record<SaveState, string> = {
+  saved: 'Enregistré',
+  dirty: 'Modifications en attente…',
+  saving: 'Enregistrement…',
+  offline: 'Hors ligne : nouvel essai en cours…',
+  conflict: 'Non enregistré',
+}
