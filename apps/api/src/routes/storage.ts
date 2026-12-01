@@ -1,8 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { statfs } from 'node:fs/promises'
+import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { text as readText } from 'node:stream/consumers'
-import { canManageOrganization, isDiskNearlyFull, STORAGE_MIGRATION_STALE_MS } from '@repo/core'
+import {
+  canManageOrganization,
+  DEFAULT_FILE_MAX_MB,
+  isDiskNearlyFull,
+  STORAGE_MIGRATION_STALE_MS,
+} from '@repo/core'
 import {
   encryptSecret,
   schema,
@@ -12,7 +18,7 @@ import {
   type StoredStorage,
 } from '@repo/db'
 import type { Storage, StorageConfig } from '@repo/storage'
-import { eq, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
 import type { AuditLogger } from '../audit'
@@ -161,12 +167,15 @@ export function storageRouter({
   storages,
   publish = () => {},
   enqueueStorageMigration,
+  fileMaxBytes = DEFAULT_FILE_MAX_MB * 1024 * 1024,
 }: {
   db: Database
   audit: AuditLogger
   storages?: StorageResolver
   publish?: Publish
   enqueueStorageMigration?: (job: { organizationId: string; startedBy: string }) => Promise<void>
+  /** Largest file accepted (set by the host); shown with the rules. */
+  fileMaxBytes?: number
 }) {
   const router = Router()
 
@@ -195,6 +204,75 @@ export function storageRouter({
       .from(schema.fileVersion)
       .where(eq(schema.fileVersion.organizationId, organizationId))
     return { files: row?.files ?? 0, bytes: row?.bytes ?? 0 }
+  }
+
+  /**
+   * What the files take, by project (their current versions, trash included: it still
+   * takes the room) and apart for the versions a newer one replaced.
+   */
+  async function breakdown(organizationId: string) {
+    const current = sql`${schema.fileVersion.number} = ${schema.projectFile.version}`
+    const rows = await db
+      .select({
+        id: schema.project.id,
+        name: schema.project.name,
+        icon: schema.project.icon,
+        bytes: sql<number>`coalesce(sum(case when ${current} then ${schema.fileVersion.size} else 0 end), 0)::float8`,
+        oldBytes: sql<number>`coalesce(sum(case when ${current} then 0 else ${schema.fileVersion.size} end), 0)::float8`,
+      })
+      .from(schema.fileVersion)
+      .innerJoin(schema.projectFile, eq(schema.projectFile.id, schema.fileVersion.fileId))
+      .innerJoin(schema.project, eq(schema.project.id, schema.projectFile.projectId))
+      .where(eq(schema.fileVersion.organizationId, organizationId))
+      .groupBy(schema.project.id)
+    return {
+      projects: rows
+        .filter((row) => row.bytes > 0)
+        .sort((a, b) => b.bytes - a.bytes)
+        .map(({ id, name, icon, bytes }) => ({ id, name, icon, bytes })),
+      oldVersionsBytes: rows.reduce((sum, row) => sum + row.oldBytes, 0),
+    }
+  }
+
+  /** The files that take the most room, all their versions together: where to start to free some. */
+  async function heaviest(organizationId: string) {
+    const bytes = sql<number>`sum(${schema.fileVersion.size})::float8`
+    return db
+      .select({
+        id: schema.projectFile.id,
+        name: schema.projectFile.name,
+        projectId: schema.project.id,
+        projectName: schema.project.name,
+        projectIcon: schema.project.icon,
+        versions: sql<number>`count(*)::int`,
+        bytes,
+      })
+      .from(schema.fileVersion)
+      .innerJoin(schema.projectFile, eq(schema.projectFile.id, schema.fileVersion.fileId))
+      .innerJoin(schema.project, eq(schema.project.id, schema.projectFile.projectId))
+      .where(
+        and(
+          eq(schema.fileVersion.organizationId, organizationId),
+          isNull(schema.projectFile.deletedAt),
+        ),
+      )
+      .groupBy(schema.projectFile.id, schema.project.id)
+      .orderBy(desc(bytes))
+      .limit(5)
+  }
+
+  /** Where the project folders are, readable without Ariane (the path an admin can browse). */
+  function folderPath(storages: StorageResolver, driver: string, config: Record<string, unknown>) {
+    const text = (value: unknown) => (typeof value === 'string' ? value : '')
+    const join_ = (...parts: string[]) => parts.filter(Boolean).join('/')
+    switch (driver) {
+      case 's3':
+        return `s3://${join_(text(config.bucket), text(config.prefix), 'projets')}/`
+      case 'webdav':
+        return `${join_(text(config.url).replace(/\/+$/, ''), text(config.prefix), 'projets')}/`
+      default:
+        return `${join(storages.host.defaultRoot, 'projets')}/`
+    }
   }
 
   /** The disk of the server, when that is where the files are: its size and what is left. */
@@ -228,8 +306,15 @@ export function storageRouter({
       },
       target: row?.status === 'migrating' ? { driver: row.targetDriver } : null,
       error: row?.error ?? null,
-      usage: await usage(organizationId),
+      usage: { ...(await usage(organizationId)), ...(await breakdown(organizationId)) },
+      heaviest: await heaviest(organizationId),
       disk: driver === 'local' ? await disk(host.defaultRoot) : null,
+      path: folderPath(
+        storages,
+        driver,
+        imposed && imposed.driver !== 'local' ? describeImposed(imposed) : (row?.config ?? {}),
+      ),
+      maxFileBytes: fileMaxBytes,
       allowPrivateNetwork: host.allowPrivateNetwork,
     }
   }

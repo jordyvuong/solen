@@ -87,6 +87,25 @@ describe('the organization storage', () => {
     expect(body.disk.totalBytes).toBeGreaterThan(0)
   })
 
+  it('tells what takes the room: by project, old versions, the heaviest files', async () => {
+    await upload(lea, 'gros.txt', 'x'.repeat(300)).expect(201)
+    await upload(lea, 'gros.txt', 'y'.repeat(200)).expect(201)
+    await upload(lea, 'petit.txt', 'z'.repeat(10)).expect(201)
+    const { body } = await admin.get('/api/organization/storage').expect(200)
+    expect(body.usage).toMatchObject({
+      files: 3,
+      bytes: 510,
+      oldVersionsBytes: 300,
+      projects: [{ name: 'Refonte du site web', bytes: 210 }],
+    })
+    expect(body.heaviest).toMatchObject([
+      { name: 'gros.txt', projectName: 'Refonte du site web', versions: 2, bytes: 500 },
+      { name: 'petit.txt', versions: 1, bytes: 10 },
+    ])
+    expect(body.maxFileBytes).toBe(1024 * 1024)
+    expect(body.path).toBe(`${join(t.storageDir, 'projets')}/`)
+  })
+
   it('tests the disk', async () => {
     const { body } = await admin.post('/api/organization/storage/test').send({ driver: 'local' })
     expect(body).toEqual({ ok: true })

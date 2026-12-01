@@ -130,10 +130,13 @@ export function SettingsHeader({ title, description }: { title: string; descript
 /** A titled group of settings: one card, rows separated by a thin border. */
 export function SettingsSection({
   title,
+  hint,
   children,
   after,
 }: {
   title: string
+  /** Beside the title, small and muted. */
+  hint?: ReactNode
   children: ReactNode
   /** Under the card, e.g. a warning banner. */
   after?: ReactNode
@@ -141,9 +144,12 @@ export function SettingsSection({
   const id = useId()
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2.5">
-      <h2 id={id} className="text-sm font-medium text-foreground-2">
-        {title}
-      </h2>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id={id} className="text-sm font-medium text-foreground-2">
+          {title}
+        </h2>
+        {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+      </div>
       <div className="divide-y rounded-xl border bg-card">{children}</div>
       {after}
     </section>

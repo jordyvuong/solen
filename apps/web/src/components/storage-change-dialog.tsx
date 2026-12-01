@@ -142,7 +142,7 @@ function ChangeForm({ view, onDone }: { view: StorageView; onDone: () => void })
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Changer de stockage</DialogTitle>
+        <DialogTitle>Changer d’emplacement</DialogTitle>
         <DialogDescription>
           Les fichiers gardent la même arborescence, lisible sans Ariane, où qu’ils soient rangés.
         </DialogDescription>

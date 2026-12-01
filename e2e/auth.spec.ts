@@ -985,13 +985,18 @@ test('storage: the admin moves the files to a WebDAV share', async ({ page }) =>
   await page.getByRole('option', { name: /Stockage des fichiers/ }).click()
   await expect(page.getByRole('heading', { name: 'Stockage', exact: true })).toBeVisible()
   await expect(page.getByText('Disque du serveur', { exact: true }).first()).toBeVisible()
-  const used = page.getByText(/^\d+ fichiers? · /)
+  // The figure of the usage card: what the files take, the same before and after the move.
+  const used = page
+    .getByRole('region', { name: 'Espace utilisé' })
+    .getByText(/^[\d\s,]+ (octets?|Ko|Mo|Go)$/)
+    .first()
   const before = await used.textContent()
   expect(before).not.toMatch(/^0 /)
+  await expect(page.getByRole('heading', { name: 'Fichiers les plus lourds' })).toBeVisible()
 
   // Step by step: the destination, how to reach it, a test, then the move.
-  await page.getByRole('button', { name: 'Changer de stockage' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Changer de stockage' })
+  await page.getByRole('button', { name: 'Changer d’emplacement' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Changer d’emplacement' })
   await dialog.getByText('WebDAV', { exact: true }).click()
   await dialog.getByLabel('Adresse du partage').fill(webdavUrl!)
   await dialog.getByLabel('Identifiant').fill('ariane')
@@ -1012,7 +1017,7 @@ test('storage: the admin moves the files to a WebDAV share', async ({ page }) =>
 
   // The worker copies; the page follows, then shows the new storage with the same files.
   await expect(page.getByText('WebDAV', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('button', { name: 'Changer de stockage' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Changer d’emplacement' })).toBeEnabled()
   await expect(used).toHaveText(before!)
   await expect(page.getByText('Les dépôts et les modifications')).toHaveCount(0)
 
