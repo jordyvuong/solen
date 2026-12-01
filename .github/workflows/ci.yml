@@ -109,6 +109,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # The production setup (deploy/) must stay valid: its compose file and its Caddyfile.
+      - name: Check the production compose file and Caddyfile
+        run: |
+          cp deploy/.env.example deploy/.env
+          sed -i 's/^ARIANE_DOMAIN=$/ARIANE_DOMAIN=ariane.example/; s/^BETTER_AUTH_SECRET=$/BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-0000/; s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci/; s/^SMTP_URL=$/SMTP_URL=smtp:\/\/smtp.example:587/' deploy/.env
+          docker compose -f deploy/docker-compose.yml config -q
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -e ARIANE_DOMAIN=ariane.example caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:

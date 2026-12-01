@@ -1,0 +1,144 @@
+# Ariane en production : Caddy (HTTPS), l'API, le worker, les migrations, Postgres,
+# Redis et l'antivirus. Guide : docs/installation.md.
+#
+#   cp deploy/.env.example deploy/.env      puis remplir deploy/.env
+#   docker compose -f deploy/docker-compose.yml up -d
+#
+# Seul Caddy est joignable depuis Internet (ports 80 et 443) ; l'API, Postgres, Redis et
+# ClamAV n'ont aucun port publié.
+name: ariane
+
+x-ariane: &ariane
+  # L'image publiée à chaque version (docs/release). Pour la construire vous-même :
+  # remplacez `image` par `build: ..` (le contexte est la racine du dépôt).
+  image: ghcr.io/jordyvuong/ariane:${ARIANE_VERSION:-latest}
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://${POSTGRES_USER:-ariane}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manque dans deploy/.env}@postgres:5432/${POSTGRES_DB:-ariane}
+    REDIS_URL: redis://redis:6379
+    CLAMAV_URL: tcp://clamav:3310
+    STORAGE_DIR: /data/storage
+    # Obligatoires, et identiques pour l'API et le worker (ADR 0007).
+    APP_URL: https://${ARIANE_DOMAIN:?ARIANE_DOMAIN manque dans deploy/.env}
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manque dans deploy/.env}
+    SMTP_URL: ${SMTP_URL:?SMTP_URL manque dans deploy/.env}
+  volumes:
+    - storage:/data/storage
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      ARIANE_DOMAIN: ${ARIANE_DOMAIN:?ARIANE_DOMAIN manque dans deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+
+  api:
+    <<: *ariane
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    networks: [edge, internal]
+
+  worker:
+    <<: *ariane
+    command: ['worker']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    # `edge` pour sortir sur Internet : le relais SMTP, S3 ou WebDAV.
+    networks: [edge, internal]
+
+  # Applique les migrations de la base, puis s'arrête : l'API et le worker attendent sa fin.
+  migrate:
+    <<: *ariane
+    command: ['migrate']
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ariane}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manque dans deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-ariane}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+
+  # Antivirus : chaque fichier déposé est analysé avant d'entrer dans un projet. Sans lui,
+  # les dépôts sont refusés. Premier démarrage : quelques minutes (signatures à télécharger).
+  clamav:
+    image: clamav/clamav-debian:1.4
+    restart: unless-stopped
+    environment:
+      # Aussi grand que FILE_MAX_MB (500 Mo par défaut) : un fichier plus gros ne pourrait pas être analysé.
+      CLAMD_CONF_StreamMaxLength: 500M
+      CLAMD_CONF_MaxFileSize: 500M
+      CLAMD_CONF_MaxScanSize: 500M
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 10s
+      timeout: 5s
+      start_period: 5m
+      retries: 30
+    networks: [internal]
+
+networks:
+  # Caddy, l'API et le worker : seul Caddy publie des ports, les autres y gagnent l'accès
+  # sortant (SMTP, fournisseurs de connexion, S3, WebDAV).
+  edge:
+  # Postgres, Redis et ClamAV : ni entrée ni sortie.
+  internal:
+    internal: true
+
+volumes:
+  caddy-config:
+  caddy-data:
+  clamav-data:
+  postgres-data:
+  redis-data:
+  # Fichiers des projets (pilote « disque du serveur ») : à sauvegarder avec la base.
+  storage:

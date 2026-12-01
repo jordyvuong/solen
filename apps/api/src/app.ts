@@ -9,6 +9,7 @@ import type { AuditLogger } from './audit'
 import type { Auth } from './auth/auth'
 import type { SsoConfig } from './auth/providers'
 import { errorHandler, notFound } from './http/errors'
+import { securityHeaders } from './http/security-headers'
 import { requireSession, sameOrigin } from './http/session'
 import { invitationsRouter } from './routes/invitations'
 import { meRouter } from './routes/me'
@@ -59,6 +60,8 @@ const CLOSED_AUTH_PATHS = [
 export function createApp({ checks, auth, webDir }: AppDeps) {
   const app = express()
   app.disable('x-powered-by')
+  // First of all, so that Better Auth, the API and the web app answer with them.
+  app.use(securityHeaders(auth?.appUrl))
   // Behind Caddy in production: trust the proxy for the client IP (rate limits, sessions).
   app.set('trust proxy', 'loopback, linklocal, uniquelocal')
 

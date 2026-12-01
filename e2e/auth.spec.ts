@@ -31,6 +31,21 @@ const paul = { email: `paul.${run}@dupont.example` }
 
 test.beforeAll(resetInstance)
 
+// The API serves the app with its Content-Security-Policy (apps/api/src/http/security-headers.ts):
+// a screen that needs something the policy forbids fails here, not in a customer's browser.
+const violations: string[] = []
+test.beforeEach(({ page }) => {
+  violations.length = 0
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /Content[- ]Security[- ]Policy/i.test(message.text())) {
+      violations.push(message.text())
+    }
+  })
+})
+test.afterEach(() => {
+  expect(violations, 'Content-Security-Policy violations').toEqual([])
+})
+
 /** The signed-in home ("Ce qui m'attend") greets the user by first name. */
 async function expectHome(page: Page, firstName: string) {
   await expect(page.getByRole('heading', { name: 'Ce qui m’attend' })).toBeVisible()
