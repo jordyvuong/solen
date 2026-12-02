@@ -9,6 +9,7 @@ import { ssoFromEnv } from './auth/providers'
 import { loadEnv } from './env'
 import { createStorageMigrationQueue } from './jobs'
 import { createEmailQueue } from './mail'
+import { createDocumentSync } from './document-sync'
 import { createRealtime } from './realtime'
 
 const env = loadEnv()
@@ -63,12 +64,20 @@ const app = createApp({
 const server = createServer(app)
 
 const realtime = createRealtime({ server, auth, db, appUrl: env.APP_URL })
+const documents = createDocumentSync({
+  auth,
+  db,
+  appUrl: env.APP_URL,
+  publish: realtime.publish,
+})
+documents.attach(server)
 
 server.listen(env.API_PORT, () => {
   console.log(`API listening on http://localhost:${env.API_PORT}`)
 })
 
 async function shutdown() {
+  await documents.close()
   await realtime.close()
   server.close()
   await Promise.allSettled([

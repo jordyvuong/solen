@@ -1,22 +1,21 @@
 import type { IncomingMessage, Server } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { schema, type Database } from '@repo/db'
-import { fromNodeHeaders } from 'better-auth/node'
-import { and, eq, gt } from 'drizzle-orm'
+import type { Database } from '@repo/db'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { Auth } from './auth/auth'
-import { twoFactorSetupRequired } from './auth/membership'
+import {
+  authenticateSocket,
+  DOCUMENT_SYNC_PATH,
+  socketClientStillValid,
+  type SocketClient,
+} from './ws-auth'
 
 export const REALTIME_PATH = '/ws'
 
 /** How often open connections re-check their session (sign-out, expiry, removal). */
 const SESSION_RECHECK_MS = 60_000
 
-interface Client {
-  userId: string
-  organizationId: string
-  token: string
-}
+type Client = SocketClient
 
 function reject(socket: Duplex, status: 401 | 403 | 404, reason: string) {
   socket.write(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
@@ -43,23 +42,14 @@ export function createRealtime({
   const clients = new Map<WebSocket, Client>()
   const expectedOrigin = new URL(appUrl).origin
 
-  async function authenticate(req: IncomingMessage) {
-    const session = await auth.api
-      .getSession({ headers: fromNodeHeaders(req.headers) })
-      .catch(() => null)
-    const organizationId = session?.session.activeOrganizationId
-    if (!session || !organizationId) return null
-    if (await twoFactorSetupRequired(db, session.user, organizationId)) return null
-    return { userId: session.user.id, organizationId, token: session.session.token }
-  }
-
   async function onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
-    if (new URL(req.url ?? '/', 'http://localhost').pathname !== REALTIME_PATH) {
-      return reject(socket, 404, 'Not Found')
-    }
+    const { pathname } = new URL(req.url ?? '/', 'http://localhost')
+    // The documents' own sockets have their server (document-sync.ts).
+    if (pathname.startsWith(DOCUMENT_SYNC_PATH)) return
+    if (pathname !== REALTIME_PATH) return reject(socket, 404, 'Not Found')
     // Browsers send cookies with cross-site WebSocket handshakes: check the origin.
     if (req.headers.origin !== expectedOrigin) return reject(socket, 403, 'Forbidden')
-    const client = await authenticate(req)
+    const client = await authenticateSocket({ auth, db }, req)
     if (!client) return reject(socket, 401, 'Unauthorized')
 
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -73,28 +63,12 @@ export function createRealtime({
     onUpgrade(req, socket, head).catch(() => reject(socket, 401, 'Unauthorized'))
   })
 
-  /** The session still exists and its user still belongs to the organization. */
-  async function stillValid(client: Client) {
-    const [row] = await db
-      .select({ id: schema.session.id })
-      .from(schema.session)
-      .innerJoin(
-        schema.member,
-        and(
-          eq(schema.member.userId, schema.session.userId),
-          eq(schema.member.organizationId, client.organizationId),
-        ),
-      )
-      .where(and(eq(schema.session.token, client.token), gt(schema.session.expiresAt, new Date())))
-      .limit(1)
-    return Boolean(row)
-  }
-
   /** A session can end while its socket stays open (sign-out, expiry, removal). */
   async function dropEnded() {
     await Promise.all(
       [...clients].map(async ([ws, client]) => {
-        if (!(await stillValid(client).catch(() => true))) ws.close(4401, 'Session ended')
+        if (!(await socketClientStillValid(db, client).catch(() => true)))
+          ws.close(4401, 'Session ended')
       }),
     )
   }

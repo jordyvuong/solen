@@ -1,19 +1,14 @@
 import {
   canEditDocuments,
   canReadDocuments,
-  DOCUMENT_TITLE_MAX,
-  documentBytes,
-  isBlocks,
   isReadOnly,
-  MAX_DOCUMENT_BYTES,
   SPEC_TITLE,
   specTemplate,
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { Response, Router } from 'express'
-import { z } from 'zod'
-import { HttpError, parseBody } from '../http/errors'
+import { HttpError } from '../http/errors'
 import { loadProject, type Scope } from '../http/projects'
 
 /** What the document routes share with the projects router. */
@@ -23,8 +18,6 @@ export interface DocumentContext {
   /** Tells the organization's open tabs that a document changed. */
   publish: (organizationId: string, message: Record<string, unknown>) => void
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** A document as the page gets it. */
 function view(row: {
@@ -57,16 +50,10 @@ const documentColumns = {
   updatedByName: schema.user.name,
 }
 
-const saveBody = z.object({
-  revision: z.number().int().min(1),
-  title: z.string().trim().min(1).max(DOCUMENT_TITLE_MAX).optional(),
-  content: z.unknown().optional(),
-})
-
 /**
  * Project documents (docs/adr/0008-documents.md): today the cahier des charges, written
  * with a block editor. The team writes, the direction reads, guests do not see it.
- * Two people saving over each other is refused (`revision`) until the editor is live.
+ * The text is written through the live socket (document-sync.ts), not through these routes.
  */
 export function registerDocumentRoutes(router: Router, { db, scope, publish }: DocumentContext) {
   /** The project, if the caller may read its documents (404 else: no hint that it exists). */
@@ -113,61 +100,5 @@ export function registerDocumentRoutes(router: Router, { db, scope, publish }: D
     const document = await specOf(project.id)
     if (created) publish(s.organizationId, { type: 'document.changed', projectId: project.id })
     res.status(created ? 201 : 200).json({ document })
-  })
-
-  router.patch('/:projectId/documents/:documentId', async (req, res) => {
-    const body = parseBody(saveBody, req.body)
-    const { s, project, access } = await projectFor(res, req.params.projectId)
-    if (!canEditDocuments(access)) throw new HttpError(403, 'forbidden')
-    if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
-    if (!UUID.test(req.params.documentId)) throw new HttpError(404, 'not_found')
-    if (body.content !== undefined) {
-      if (!isBlocks(body.content)) throw new HttpError(400, 'invalid_body')
-      if (documentBytes(body.content) > MAX_DOCUMENT_BYTES) {
-        throw new HttpError(413, 'document_too_large')
-      }
-    }
-
-    // Compare and swap: the save only lands on the revision the person was looking at.
-    const [saved] = await db
-      .update(schema.document)
-      .set({
-        ...(body.content !== undefined && { content: body.content }),
-        ...(body.title !== undefined && { title: body.title }),
-        revision: sql`${schema.document.revision} + 1`,
-        updatedBy: s.userId,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(schema.document.id, req.params.documentId),
-          eq(schema.document.projectId, project.id),
-          eq(schema.document.revision, body.revision),
-        ),
-      )
-      .returning({ id: schema.document.id })
-
-    const [row] = await db
-      .select(documentColumns)
-      .from(schema.document)
-      .leftJoin(schema.user, eq(schema.user.id, schema.document.updatedBy))
-      .where(
-        and(
-          eq(schema.document.id, req.params.documentId),
-          eq(schema.document.projectId, project.id),
-        ),
-      )
-    if (!row) throw new HttpError(404, 'not_found')
-    if (!saved) {
-      // Someone saved in between: they get what is there now, to decide what to do.
-      res.status(409).json({ error: 'document_changed', document: view(row) })
-      return
-    }
-    publish(s.organizationId, {
-      type: 'document.changed',
-      projectId: project.id,
-      documentId: row.id,
-    })
-    res.json({ document: view(row) })
   })
 }

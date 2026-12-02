@@ -1,12 +1,44 @@
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { ServerBlockNoteEditor } from '@blocknote/server-util'
+import { HocuspocusProvider } from '@hocuspocus/provider'
 import { SPEC_SECTIONS } from '@repo/core'
 import { schema } from '@repo/db'
 import { eq } from 'drizzle-orm'
 import type { Agent } from 'supertest'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { WebSocket } from 'ws'
+import * as Y from 'yjs'
+import { createDocumentSync, type DocumentSync } from '../src/document-sync'
+import { createRealtime, type Realtime } from '../src/realtime'
+import { APP_URL } from './env'
 import { addMember, createTestApp, setUp, signIn } from './harness'
 
 const t = createTestApp()
-afterAll(() => t.close())
+let server: Server
+let realtime: Realtime
+let sync: DocumentSync
+let socketUrl: string
+
+beforeAll(async () => {
+  server = createServer(t.app)
+  realtime = createRealtime({ server, auth: t.auth, db: t.db, appUrl: APP_URL })
+  sync = createDocumentSync({
+    auth: t.auth,
+    db: t.db,
+    appUrl: APP_URL,
+    publish: (organizationId, message) => t.published.push({ organizationId, message }),
+  })
+  sync.attach(server)
+  await new Promise<void>((resolve) => server.listen(0, resolve))
+  socketUrl = `ws://localhost:${(server.address() as AddressInfo).port}/ws/documents`
+})
+afterAll(async () => {
+  await sync.close()
+  await realtime.close()
+  await new Promise((resolve) => server.close(resolve))
+  await t.close()
+})
 
 const LEA = { name: 'Léa Martin', email: 'lea@dupont.example', password: 'lea long secret' }
 const TOM = { name: 'Thomas Roux', email: 'tom@dupont.example', password: 'tom long secret' }
@@ -94,132 +126,203 @@ describe('the cahier des charges of a project', () => {
     expect((await specOf(tom)).body.document.id).toBe(first.id)
   })
 
-  it('is written by the team, read by the direction, hidden from guests', async () => {
-    const doc = await start()
-    await tom
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 1, content: [paragraph('a', 'Bonjour')] })
-      .expect(200)
-    // The direction reads, and cannot write.
+  it('is read by the direction, hidden from guests, started by the team only', async () => {
+    await start()
+    expect((await specOf(tom)).body).toMatchObject({ canEdit: true })
     expect((await specOf(eve)).body).toMatchObject({ canEdit: false })
-    await eve
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 2, content: [] })
-      .expect(403)
     await eve.post(`/api/projects/${project.id}/spec`).expect(403)
     // A guest does not even learn that it exists.
     await specOf(gil, 404)
-    await gil
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 2, content: [] })
-      .expect(404)
     await gil.post(`/api/projects/${project.id}/spec`).expect(404)
   })
 
   it('stays in its project and its organization', async () => {
-    const doc = await start()
+    await start()
     // Zoé is in the organization but not on the project: she does not see it.
     await specOf(zoe, 404)
-    await zoe
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 1, content: [] })
-      .expect(404)
-    // A document id from another project does not open through this one.
-    const other = (
-      await lea
-        .post('/api/projects')
-        .send({ name: 'Autre', code: 'AUT', phases: [{ name: 'Cadrage' }] })
-        .expect(201)
-    ).body
-    await lea
-      .patch(`/api/projects/${other.id}/documents/${doc.id}`)
-      .send({ revision: 1, content: [] })
-      .expect(404)
   })
 })
 
-describe('saving', () => {
-  it('keeps the blocks and counts the revisions', async () => {
-    const doc = await start()
-    const saved = (
-      await tom
-        .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-        .send({ revision: 1, content: [paragraph('a', 'Le contexte')] })
-        .expect(200)
-    ).body.document as Doc
-    expect(saved.revision).toBe(2)
-    expect(saved.updatedByName).toBe(TOM.name)
-    expect((await specOf(lea)).body.document.content).toEqual([paragraph('a', 'Le contexte')])
-  })
-
-  it('refuses a save made on an older revision, and returns the current one', async () => {
-    const doc = await start()
-    await lea
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 1, content: [paragraph('a', 'Version de Léa')] })
-      .expect(200)
-    const clash = await tom
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 1, content: [paragraph('a', 'Version de Thomas')] })
-      .expect(409)
-    expect(clash.body.error).toBe('document_changed')
-    expect(clash.body.document).toMatchObject({ revision: 2, updatedByName: LEA.name })
-    // Nothing of Thomas's was kept.
-    expect((await specOf(lea)).body.document.content[0].content[0].text).toBe('Version de Léa')
-  })
-
-  it('refuses what is not a document, or too big', async () => {
-    const doc = await start()
-    const save = (body: object) =>
-      lea.patch(`/api/projects/${project.id}/documents/${doc.id}`).send(body)
-    await save({ revision: 1, content: 'texte' }).expect(400)
-    await save({ revision: 1, content: [{ type: 'paragraph' }] }).expect(400)
-    await save({ content: [] }).expect(400)
-    await save({ revision: 1, title: '' }).expect(400)
-    const huge = [paragraph('a', 'x'.repeat(900 * 1024))]
-    expect((await save({ revision: 1, content: huge }).expect(413)).body.error).toBe(
-      'document_too_large',
+const editor = ServerBlockNoteEditor.create()
+const textOf = (blocks: { content?: unknown }[]) =>
+  blocks
+    .map((block) =>
+      Array.isArray(block.content)
+        ? (block.content as { text?: string }[]).map((part) => part.text ?? '').join('')
+        : '',
     )
-    // None of them changed anything.
-    expect((await specOf(lea)).body.document.revision).toBe(1)
-  })
+    .join('\n')
 
-  it('renames a document', async () => {
+/** The session cookie of a signed-in agent, as a browser would send it with the handshake. */
+const cookieOf = (agent: Agent) =>
+  (
+    agent.jar.getCookies({
+      domain: '127.0.0.1',
+      path: '/',
+      secure: false,
+      script: false,
+    } as never) as unknown as { name: string; value: string }[]
+  )
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ')
+
+interface Open {
+  ydoc: Y.Doc
+  provider: HocuspocusProvider
+  /** What the person sees. */
+  text(): string
+  /** Types a paragraph at the end, as the editor would. */
+  write(text: string): void
+  close(): void
+}
+
+/** Opens a document live, like the page does; resolves once it is in sync (or refused). */
+async function openLive(documentId: string, cookie: string, origin = APP_URL): Promise<Open> {
+  class BrowserSocket extends WebSocket {
+    constructor(url: string, protocols?: string | string[]) {
+      super(url, protocols, { headers: { cookie, origin } })
+    }
+  }
+  const ydoc = new Y.Doc()
+  const provider = new HocuspocusProvider({
+    url: `${socketUrl}/${documentId}`,
+    name: documentId,
+    document: ydoc,
+    token: 'session',
+    WebSocketPolyfill: BrowserSocket,
+    maxAttempts: 1,
+  } as never)
+  await new Promise<void>((resolve, reject) => {
+    provider.on('synced', () => resolve())
+    provider.on('authenticationFailed', () => reject(new Error('refused')))
+    provider.on('close', () => reject(new Error('closed')))
+    setTimeout(() => reject(new Error('no sync')), 4000)
+  })
+  const fragment = ydoc.getXmlFragment('prosemirror')
+  return {
+    ydoc,
+    provider,
+    text: () => textOf(editor.yDocToBlocks(ydoc)),
+    write(text) {
+      const group = fragment.get(0) as Y.XmlElement
+      const source = editor.blocksToYDoc([paragraph(`w-${Math.random()}`, text)] as never)
+      const [added] = (source.getXmlFragment('prosemirror').get(0) as Y.XmlElement).toArray()
+      group.insert(group.length, [(added as Y.XmlElement).clone()])
+    },
+    close: () => provider.destroy(),
+  }
+}
+
+const stored = async (documentId: string) => {
+  const [row] = await t.db.select().from(schema.document).where(eq(schema.document.id, documentId))
+  return row!
+}
+
+describe('live editing', () => {
+  // Closing the last connection saves in the background: let it end before the next reset.
+  afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)))
+
+  it('opens on the stored blocks, and keeps the Yjs state from then on', async () => {
     const doc = await start()
-    const saved = await lea
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 1, title: 'Cahier des charges v2' })
-      .expect(200)
-    expect(saved.body.document).toMatchObject({ title: 'Cahier des charges v2', revision: 2 })
-    expect(saved.body.document.content).toHaveLength(SPEC_SECTIONS.length * 2)
+    const live = await openLive(doc.id, cookieOf(lea))
+    expect(live.text()).toContain('Contexte')
+    expect(live.text()).toContain('Critères d’acceptation')
+    expect((await stored(doc.id)).ydoc).not.toBeNull()
+    live.close()
   })
 
-  it('tells the organization that a document changed', async () => {
+  it('saves what the team types, with its author, and tells the organization', async () => {
     const doc = await start()
     t.published.length = 0
-    await lea
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 1, content: [] })
-      .expect(200)
+    const live = await openLive(doc.id, cookieOf(tom))
+    live.write('Le site actuel est trop lent.')
+    await expect
+      .poll(async () => textOf((await stored(doc.id)).content as never), { timeout: 5000 })
+      .toContain('Le site actuel est trop lent.')
+    const spec = (await specOf(lea)).body.document as Doc
+    expect(spec.revision).toBeGreaterThan(1)
+    expect(spec.updatedByName).toBe(TOM.name)
     expect(t.published.map((p) => p.message)).toContainEqual({
       type: 'document.changed',
       projectId: project.id,
       documentId: doc.id,
     })
+    live.close()
   })
-})
 
-describe('a closed project', () => {
-  it('can be read, not written', async () => {
+  it('shows one person’s typing to the other, with nothing lost when both type', async () => {
+    const doc = await start()
+    const first = await openLive(doc.id, cookieOf(lea))
+    const second = await openLive(doc.id, cookieOf(tom))
+    first.write('Écrit par Léa.')
+    await expect.poll(() => second.text()).toContain('Écrit par Léa.')
+    first.write('Encore Léa.')
+    second.write('Écrit par Thomas.')
+    await expect.poll(() => first.text(), { timeout: 4000 }).toContain('Écrit par Thomas.')
+    await expect.poll(() => second.text()).toContain('Encore Léa.')
+    first.close()
+    second.close()
+  })
+
+  it('serves a document back from its state after everyone left', async () => {
+    const doc = await start()
+    const live = await openLive(doc.id, cookieOf(lea))
+    live.write('Gardé.')
+    await expect
+      .poll(async () => textOf((await stored(doc.id)).content as never), { timeout: 5000 })
+      .toContain('Gardé.')
+    live.close()
+    const again = await openLive(doc.id, cookieOf(tom))
+    expect(again.text()).toContain('Gardé.')
+    again.close()
+  })
+
+  it('lets the direction read, never write', async () => {
+    const doc = await start()
+    const reader = await openLive(doc.id, cookieOf(eve))
+    expect(reader.provider.authorizedScope).toBe('readonly')
+    reader.write('Je ne devrais pas pouvoir.')
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    expect(textOf((await stored(doc.id)).content as never)).not.toContain('Je ne devrais pas')
+    reader.close()
+  })
+
+  it('refuses guests, people outside the project, strangers and other origins', async () => {
+    const doc = await start()
+    await expect(openLive(doc.id, cookieOf(gil))).rejects.toThrow()
+    await expect(openLive(doc.id, cookieOf(zoe))).rejects.toThrow()
+    await expect(openLive(doc.id, '')).rejects.toThrow()
+    await expect(openLive(doc.id, cookieOf(lea), 'https://evil.example')).rejects.toThrow()
+    await expect(openLive('00000000-0000-4000-8000-000000000000', cookieOf(lea))).rejects.toThrow()
+  })
+
+  it('is read-only once the project is closed', async () => {
     const doc = await start()
     await t.db
       .update(schema.project)
       .set({ status: 'closed' })
       .where(eq(schema.project.id, project.id))
     expect((await specOf(lea)).body).toMatchObject({ canEdit: false })
-    await lea
-      .patch(`/api/projects/${project.id}/documents/${doc.id}`)
-      .send({ revision: 1, content: [] })
-      .expect(409, { error: 'project_closed' })
+    const live = await openLive(doc.id, cookieOf(lea))
+    expect(live.provider.authorizedScope).toBe('readonly')
+    live.close()
+  })
+
+  it('drops a connection whose rights changed', async () => {
+    const doc = await start()
+    const live = await openLive(doc.id, cookieOf(tom))
+    const closed = new Promise<void>((resolve) => live.provider.on('close', () => resolve()))
+    await t.db
+      .update(schema.projectMember)
+      .set({ role: 'guest' })
+      .where(
+        eq(
+          schema.projectMember.userId,
+          (await t.db.select().from(schema.user).where(eq(schema.user.email, TOM.email)))[0]!.id,
+        ),
+      )
+    await sync.recheck()
+    await closed
+    live.close()
   })
 })

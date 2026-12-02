@@ -985,7 +985,7 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   await signOut(page)
 })
 
-test('documents: the cahier des charges is written, saved as you type, and follows a colleague', async ({
+test('documents: the cahier des charges is written live, saved as you type, and follows a colleague', async ({
   page,
   browser,
 }) => {
@@ -1005,10 +1005,6 @@ test('documents: the cahier des charges is written, saved as you type, and follo
   await editor.getByText('Contexte', { exact: true }).click()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.type('Le site actuel est trop lent.')
-  const saved = page.waitForResponse(
-    (response) => response.url().includes('/documents/') && response.request().method() === 'PATCH',
-  )
-  expect((await saved).status()).toBe(200)
   await expect(page.getByRole('status')).toHaveText('Enregistré')
   await page.reload()
   await expect(editor.getByText('Le site actuel est trop lent.')).toBeVisible()
@@ -1050,49 +1046,11 @@ test('documents: the cahier des charges is written, saved as you type, and follo
   await second.keyboard.type('Charger en moins de deux secondes.')
   await expect(second.getByRole('status')).toHaveText('Enregistré')
   await expect(editor.getByText('Charger en moins de deux secondes.')).toBeVisible()
+  // The bar says who else has it open (here, the same person in the other window).
+  await expect(page.getByText('modifie aussi')).toBeVisible()
   await other.close()
+  await expect(page.getByText('modifie aussi')).toBeHidden()
 
-  // When a save is refused because someone saved first, nothing is overwritten:
-  // the person chooses between their text and the other one.
-  await page.route('**/api/projects/*/documents/*', async (route) => {
-    if (route.request().method() !== 'PATCH') return route.continue()
-    const current = await (
-      await page.request.get(page.url().replace(/\/cahier-des-charges.*/, '') + '')
-    ).text()
-    void current
-    await route.fulfill({
-      status: 409,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        error: 'document_changed',
-        document: {
-          id: 'x',
-          kind: 'spec',
-          title: 'Cahier des charges',
-          revision: 99,
-          updatedAt: new Date().toISOString(),
-          updatedByName: 'Marc Leroy',
-          content: [
-            {
-              id: 'remote',
-              type: 'paragraph',
-              content: [{ type: 'text', text: 'Texte de Marc', styles: {} }],
-              children: [],
-            },
-          ],
-        },
-      }),
-    })
-  })
-  await editor.getByText('Le site actuel est trop lent.').click()
-  await page.keyboard.press('End')
-  await page.keyboard.type(' Très lent.')
-  const conflict = page.getByRole('alert').filter({ hasText: 'Marc Leroy a modifié ce document' })
-  await expect(conflict).toBeVisible()
-  await conflict.getByRole('button', { name: 'Voir sa version' }).click()
-  await expect(editor.getByText('Texte de Marc')).toBeVisible()
-  await expect(conflict).toBeHidden()
-  await page.unroute('**/api/projects/*/documents/*')
   await signOut(page)
 })
 

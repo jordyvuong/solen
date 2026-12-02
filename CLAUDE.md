@@ -122,10 +122,10 @@ Décisions : `docs/adr/0006-fichiers.md`. Stockage : `packages/storage` (interfa
 
 ## Documents
 
-Décisions : `docs/adr/0008-documents.md`. Règles : `packages/core/src/documents.ts` (types, sections du cahier des charges, droits, forme des blocs) ; schéma : `packages/db/src/schema/documents.ts` ; routes : `apps/api/src/routes/documents.ts` (`GET`/`POST /api/projects/:id/spec`, `PATCH /documents/:id`).
+Décisions : `docs/adr/0008-documents.md`. Règles : `packages/core/src/documents.ts` (types, sections du cahier des charges, droits, forme des blocs) ; schéma : `packages/db/src/schema/documents.ts` ; routes : `apps/api/src/routes/documents.ts` (`GET`/`POST /api/projects/:id/spec` seulement : le texte ne s'écrit pas par REST).
 
-- Un document est une liste de blocs BlockNote en JSON (`content`) ; chaque enregistrement porte la `revision` lue : sur une autre révision l'API répond 409 `document_changed` avec la version courante. Les invités n'ont aucun accès (404) ; la direction lit.
-- Côté web : `lib/documents.ts` (`specQuery`, `saveDocument`), page `routes/_app/projets/$projectId_.cahier-des-charges.tsx`, éditeur `components/document-editor.tsx` (`@blocknote/shadcn`, enregistrement automatique, conflit, reprise de la version d'un collègue sur `document.changed`). Les couleurs de BlockNote suivent le thème (`index.css`, bloc `.bn-container`), sans toucher aux composants shadcn.
+- Un document est édité en direct : Yjs + Hocuspocus dans l'API (`apps/api/src/document-sync.ts`, un WebSocket par document sur `/ws/documents/<id>`, branché sur le serveur HTTP dans `index.ts` ; authentification de la poignée de main partagée avec `/ws` dans `ws-auth.ts`). L'état Yjs est dans `document.ydoc`, `content` (blocs JSON) en est l'instantané réécrit à chaque enregistrement ; `revision` est un simple compteur. Les droits (équipe écrit, direction lit en connexion lecture seule, invités 404) sont vérifiés à la connexion puis chaque minute. Fragment Yjs : `prosemirror` (celui de `@blocknote/server-util`, qui convertit les blocs d'un document encore sans `ydoc`).
+- Côté web : `lib/documents.ts` (`specQuery`, état d'enregistrement), `lib/live-document.ts` (`useLiveDocument` : copie Yjs, état de connexion, collègues présents), page `routes/_app/projets/$projectId_.cahier-des-charges.tsx` (barre du document, titre, Plan des titres, « modifient aussi »), éditeur `components/document-editor.tsx` (`@blocknote/shadcn` avec `withCollaboration`, curseurs nommés). Les couleurs de BlockNote suivent le thème (`index.css`, bloc `.bn-container`), sans toucher aux composants shadcn. Les tests de l'API ouvrent de vrais WebSocket (`HocuspocusProvider` de `@hocuspocus/provider`) ; `document.changed` rafraîchit « Modifié par… ».
 
 ## Branches et versions
 

@@ -15,16 +15,11 @@ import { toast } from 'sonner'
 import { useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
 import { DocumentEditor } from '#components/document-editor'
+import { initials } from '#lib/projects'
+import { useLiveDocument } from '#lib/live-document'
 import { SpecIcon } from '#components/icons'
 import { ApiError } from '#lib/api'
-import {
-  specQuery,
-  startSpec,
-  STATE_LABEL,
-  type OutlineItem,
-  type SaveState,
-  type SpecView,
-} from '#lib/documents'
+import { specQuery, startSpec, STATE_LABEL, type OutlineItem, type SpecView } from '#lib/documents'
 import { when } from '#lib/files'
 import { errorMessage } from '#lib/messages'
 import { projectQuery } from '#lib/projects'
@@ -66,8 +61,8 @@ function SpecPage() {
   const queryClient = useQueryClient()
   const { data: spec } = useQuery(specQuery(projectId))
   const { data: project } = useQuery(projectQuery(projectId))
-  const [saveState, setSaveState] = useState<SaveState>('saved')
   const [outline, setOutline] = useState<OutlineItem[]>([])
+  const { live, synced, state, collaborators } = useLiveDocument(spec?.document?.id)
 
   const start = useMutation({
     mutationFn: () => startSpec(projectId),
@@ -94,10 +89,30 @@ function SpecPage() {
             aria-live="polite"
             className="text-xs text-muted-foreground"
           >
-            {canEdit ? STATE_LABEL[saveState] : 'Lecture seule'}
+            {canEdit ? STATE_LABEL[state] : 'Lecture seule'}
           </span>
         ) : null}
         <span className="flex-1" />
+        {collaborators.length > 0 ? (
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="flex">
+              {collaborators.map((person, index) => (
+                <span
+                  key={person.id}
+                  title={person.name}
+                  className={cn(
+                    'flex size-6 items-center justify-center rounded-full text-[11px] font-semibold text-black ring-2 ring-background',
+                    index > 0 && '-ml-1.5',
+                  )}
+                  style={{ backgroundColor: person.color }}
+                >
+                  {initials(person.name)}
+                </span>
+              ))}
+            </span>
+            {collaborators.length === 1 ? 'modifie aussi' : 'modifient aussi'}
+          </span>
+        ) : null}
         {document ? (
           <>
             <Button variant="outline" size="sm" disabled>
@@ -126,14 +141,23 @@ function SpecPage() {
                       {when(document.updatedAt)}
                     </p>
                   </header>
-                  <DocumentEditor
-                    key={document.id}
-                    projectId={projectId}
-                    document={document}
-                    canEdit={canEdit}
-                    onState={setSaveState}
-                    onOutline={setOutline}
-                  />
+                  {live && synced ? (
+                    <DocumentEditor
+                      key={document.id}
+                      live={live}
+                      canEdit={canEdit}
+                      onOutline={setOutline}
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="flex min-h-[60vh] flex-col gap-3 animate-pulse"
+                    >
+                      <div className="h-6 w-1/3 rounded bg-muted" />
+                      <div className="h-4 w-full rounded bg-muted" />
+                      <div className="h-4 w-4/5 rounded bg-muted" />
+                    </div>
+                  )}
                 </>
               ) : (
                 <Empty className="border">

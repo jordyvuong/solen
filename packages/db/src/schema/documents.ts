@@ -1,6 +1,7 @@
 import type { DocumentBlock, DocumentKind } from '@repo/core'
 import { sql } from 'drizzle-orm'
 import {
+  customType,
   index,
   integer,
   jsonb,
@@ -12,6 +13,10 @@ import {
 } from 'drizzle-orm/pg-core'
 import { organization, user } from './auth'
 import { project } from './projects'
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea',
+})
 
 // Project documents (docs/adr/0008-documents.md): the cahier des charges, later the
 // minutes. Written with a block editor in the browser; the server keeps the blocks.
@@ -32,9 +37,11 @@ export const document = pgTable(
     ...owners,
     kind: text('kind').$type<DocumentKind>().notNull(),
     title: text('title').notNull(),
-    /** The blocks. Once Yjs holds the document, a snapshot of it (search, export, versions). */
+    /** The blocks: a snapshot of the Yjs state below (search, export, versions), rewritten at each save. */
     content: jsonb('content').$type<DocumentBlock[]>().notNull(),
-    /** +1 at each save: a save made on an older one is refused, nobody overwrites a colleague. */
+    /** The Yjs state the live editor works on. Null until someone opens the document: it is then built from `content`. */
+    ydoc: bytea('ydoc'),
+    /** +1 at each save of the live editor: it tells a page that the document moved on. */
     revision: integer('revision').notNull().default(1),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
