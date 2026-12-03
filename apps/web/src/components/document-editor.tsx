@@ -1,6 +1,15 @@
 import { fr } from '@blocknote/core/locales'
 import { withCollaboration } from '@blocknote/core/yjs'
-import { useCreateBlockNote } from '@blocknote/react'
+import {
+  BasicTextStyleButton,
+  BlockTypeSelect,
+  blockTypeSelectItems,
+  FormattingToolbar,
+  FormattingToolbarController,
+  getFormattingToolbarItems,
+  useBlockNoteEditor,
+  useCreateBlockNote,
+} from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/shadcn'
 import '@blocknote/shadcn/style.css'
 import { presenceColor } from '@repo/core'
@@ -37,6 +46,44 @@ const pasteHandler: NonNullable<Parameters<typeof useCreateBlockNote>[0]>['paste
     return true
   }
   return defaultPasteHandler({ prioritizeMarkdownOverHTML: true, plainTextAsMarkdown: true })
+}
+
+/** In BlockNote's toolbar by default, but left out: Tab and Maj Tab indent, and a
+ * specification is not aligned by hand. */
+const HIDDEN_TOOLBAR_ITEMS = new Set([
+  'textAlignLeftButton',
+  'textAlignCenterButton',
+  'textAlignRightButton',
+  'nestBlockButton',
+  'unnestBlockButton',
+])
+
+const separator = (key: string) => <span key={key} aria-hidden="true" className="bn-separator" />
+
+/** The bar over a selection: block type, then text styles, then color and link. */
+function SelectionToolbar() {
+  const editor = useBlockNoteEditor()
+  // Three levels of titles are plenty for a specification; no folding ones.
+  const blockTypes = blockTypeSelectItems(editor).filter(({ type, props }) => {
+    if (type !== 'heading') return true
+    return Number(props?.level) <= 3 && !props?.isToggleable
+  })
+  const items = getFormattingToolbarItems().filter(
+    (item) => !HIDDEN_TOOLBAR_ITEMS.has(String(item.key)),
+  )
+  const after = (key: string, ...added: React.ReactElement[]) => {
+    const index = items.findIndex((item) => item.key === key)
+    if (index >= 0) items.splice(index + 1, 0, ...added)
+  }
+  const select = items.findIndex((item) => item.key === 'blockTypeSelect')
+  if (select >= 0) items[select] = <BlockTypeSelect key="blockTypeSelect" items={blockTypes} />
+  after('blockTypeSelect', separator('separator-type'))
+  after(
+    'strikeStyleButton',
+    <BasicTextStyleButton key="codeStyleButton" basicTextStyle="code" />,
+    separator('separator-styles'),
+  )
+  return <FormattingToolbar>{items}</FormattingToolbar>
 }
 
 /**
@@ -99,7 +146,10 @@ export function DocumentEditor({
         editable={canEdit}
         theme={dark ? 'dark' : 'light'}
         onChange={publishOutline}
-      />
+        formattingToolbar={false}
+      >
+        <FormattingToolbarController formattingToolbar={SelectionToolbar} />
+      </BlockNoteView>
     </div>
   )
 }

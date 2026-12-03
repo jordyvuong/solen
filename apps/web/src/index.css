@@ -271,3 +271,64 @@
 .bn-container .bn-editor [data-content-type='table'] :is(th, td) {
   border-color: var(--border);
 }
+
+/*
+ * Barre de mise en forme de l'éditeur, compacte. BlockNote apporte ses propres composants
+ * shadcn : on les règle ici, sans toucher à ceux de l'application.
+ */
+.bn-shadcn .bn-toolbar.bn-formatting-toolbar {
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+}
+.bn-shadcn .bn-formatting-toolbar :is([data-slot='button'], [data-slot='toggle']) {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  color: var(--muted-foreground);
+}
+.bn-shadcn
+  .bn-formatting-toolbar
+  :is([data-slot='button'], [data-slot='toggle']):is(:hover, [aria-pressed='true']) {
+  color: var(--foreground);
+}
+.bn-shadcn .bn-formatting-toolbar [data-slot='select-trigger'] {
+  height: 28px;
+  gap: 4px;
+  padding: 0 8px;
+  background: transparent;
+  font-size: 13px;
+}
+.bn-shadcn .bn-formatting-toolbar [data-slot='select-trigger']:hover {
+  background: var(--accent);
+}
+.bn-shadcn .bn-toolbar.bn-formatting-toolbar svg {
+  width: 15px;
+  height: 15px;
+}
+.bn-shadcn .bn-formatting-toolbar .bn-separator {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+/* La coche des listes de choix, à la taille d'une icône : le menu des types de bloc de
+ * BlockNote la laissait à 24 px (16 px, comme les nôtres). Le sélecteur doit dépasser celui
+ * de BlockNote, chargé après nous. */
+[data-slot='select-content'] [data-slot='select-item'] svg.lucide-check {
+  width: 16px;
+  height: 16px;
+}
+/* Les infobulles de l'éditeur tiennent sur une ligne, raccourci à côté (elles se repliaient
+ * mot à mot). */
+.bn-root [data-slot='tooltip-content'] {
+  flex-direction: row;
+  gap: 8px;
+  width: max-content;
+  white-space: pre;
+}
+.bn-root [data-slot='tooltip-content'] > span + span {
+  opacity: 0.6;
+}
