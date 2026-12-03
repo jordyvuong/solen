@@ -1,5 +1,5 @@
 import type { DocumentBlock } from '@repo/core'
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from './api'
 import { PROJECTS_KEY } from './projects'
 
@@ -48,4 +48,37 @@ export interface OutlineItem {
   id: string
   text: string
   level: number
+}
+
+export interface DocumentChanged {
+  projectId?: string
+  documentId?: string
+  revision?: number
+  updatedAt?: string
+  updatedByName?: string
+}
+
+/**
+ * A save of the live editor says what the page shows (who, when): the cache is patched,
+ * without fetching the whole document again every few seconds while someone types. A
+ * document that has just been started is fetched.
+ */
+export function onDocumentChanged(queryClient: QueryClient, change: DocumentChanged) {
+  const { queryKey } = specQuery(String(change.projectId))
+  const current = queryClient.getQueryData<SpecView>(queryKey)
+  const { revision, updatedAt, updatedByName, documentId } = change
+  if (!updatedAt || !revision || current?.document?.id !== documentId) {
+    void queryClient.invalidateQueries({ queryKey })
+    return
+  }
+  const document = current!.document!
+  queryClient.setQueryData<SpecView>(queryKey, {
+    ...current!,
+    document: {
+      ...document,
+      revision,
+      updatedAt,
+      updatedByName: updatedByName ?? document.updatedByName,
+    },
+  })
 }

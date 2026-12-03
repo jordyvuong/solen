@@ -75,7 +75,7 @@ describe('isBlocks', () => {
 
   it('refuses blocks nested far too deep', () => {
     let block: Record<string, unknown> = { id: 'leaf', type: 'paragraph' }
-    for (let depth = 0; depth < 30; depth++) {
+    for (let depth = 0; depth < 40; depth++) {
       block = { id: `n${depth}`, type: 'paragraph', children: [block] }
     }
     expect(isBlocks([block])).toBe(false)

@@ -14,6 +14,7 @@
   "dependencies": {
     "@blocknote/core": "0.57.0",
     "@blocknote/server-util": "0.57.0",
+    "@hocuspocus/common": "^4.9.0",
     "@hocuspocus/server": "^4.9.0",
     "@repo/core": "workspace:*",
     "@repo/db": "workspace:*",

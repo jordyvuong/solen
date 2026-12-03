@@ -17,7 +17,7 @@ export const DOCUMENT_TITLE_MAX = 200
 export const MAX_DOCUMENT_BYTES = 800 * 1024
 
 /** How deep blocks may nest (lists in lists…): far beyond real use, short of a stack overflow. */
-const MAX_BLOCK_DEPTH = 12
+const MAX_BLOCK_DEPTH = 32
 
 export interface DocumentBlock {
   id: string
@@ -96,7 +96,7 @@ function validBlock(value: unknown, depth: number): boolean {
   )
 }
 
-/** The shape of a document: a list of blocks that each carry an `id` and a `type`, nested at most 12 deep. */
+/** The shape of a document: a list of blocks that each carry an `id` and a `type`, nested at most 32 deep. */
 export function isBlocks(value: unknown): value is DocumentBlock[] {
   return Array.isArray(value) && value.every((block) => validBlock(block, 1))
 }
@@ -110,4 +110,34 @@ export function documentBytes(blocks: unknown): number {
     bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
   }
   return bytes
+}
+
+/** Largest live (Yjs) state kept, history included: past it, the document is rebuilt from its blocks. */
+export const MAX_DOCUMENT_STATE_BYTES = 4 * 1024 * 1024
+
+/**
+ * WebSocket close code: the server dropped its live copy (a change could not be saved,
+ * or the history was compacted). The page must throw its own copy away and open again.
+ */
+export const DOCUMENT_RESET_CODE = 4409
+
+/** Why: `rejected`, the last changes were lost; `compacted`, nothing was lost. */
+export type DocumentResetReason = 'rejected' | 'compacted'
+
+const PRESENCE_COLORS = [
+  '#F59E0B',
+  '#3B82F6',
+  '#22C55E',
+  '#EC4899',
+  '#8B5CF6',
+  '#14B8A6',
+  '#EF4444',
+  '#EAB308',
+]
+
+/** The color of a person's cursor and avatar: the same in every window. */
+export function presenceColor(userId: string): string {
+  let hash = 0
+  for (const character of userId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0
+  return PRESENCE_COLORS[hash % PRESENCE_COLORS.length]!
 }

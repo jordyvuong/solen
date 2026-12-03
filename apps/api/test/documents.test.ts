@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { ServerBlockNoteEditor } from '@blocknote/server-util'
 import { HocuspocusProvider } from '@hocuspocus/provider'
-import { SPEC_SECTIONS } from '@repo/core'
+import { DOCUMENT_RESET_CODE, SPEC_SECTIONS } from '@repo/core'
 import { schema } from '@repo/db'
 import { eq } from 'drizzle-orm'
 import type { Agent } from 'supertest'
@@ -177,7 +177,12 @@ interface Open {
 }
 
 /** Opens a document live, like the page does; resolves once it is in sync (or refused). */
-async function openLive(documentId: string, cookie: string, origin = APP_URL): Promise<Open> {
+async function openLive(
+  documentId: string,
+  cookie: string,
+  origin = APP_URL,
+  url = socketUrl,
+): Promise<Open> {
   class BrowserSocket extends WebSocket {
     constructor(url: string, protocols?: string | string[]) {
       super(url, protocols, { headers: { cookie, origin } })
@@ -185,7 +190,7 @@ async function openLive(documentId: string, cookie: string, origin = APP_URL): P
   }
   const ydoc = new Y.Doc()
   const provider = new HocuspocusProvider({
-    url: `${socketUrl}/${documentId}`,
+    url: `${url}/${documentId}`,
     name: documentId,
     document: ydoc,
     token: 'session',
@@ -242,11 +247,14 @@ describe('live editing', () => {
     const spec = (await specOf(lea)).body.document as Doc
     expect(spec.revision).toBeGreaterThan(1)
     expect(spec.updatedByName).toBe(TOM.name)
-    expect(t.published.map((p) => p.message)).toContainEqual({
-      type: 'document.changed',
-      projectId: project.id,
-      documentId: doc.id,
-    })
+    expect(t.published.map((p) => p.message)).toContainEqual(
+      expect.objectContaining({
+        type: 'document.changed',
+        projectId: project.id,
+        documentId: doc.id,
+        updatedByName: TOM.name,
+      }),
+    )
     live.close()
   })
 
@@ -324,5 +332,119 @@ describe('live editing', () => {
     await sync.recheck()
     await closed
     live.close()
+  })
+})
+
+describe('a live document that is not trusted', () => {
+  afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)))
+
+  /** Resolves with why the server closed the connection. */
+  const closing = (live: Open) =>
+    new Promise<{ code: number; reason: string }>((resolve) =>
+      live.provider.on('close', ({ event }: { event: { code: number; reason: string } }) => {
+        live.close()
+        resolve(event)
+      }),
+    )
+  const groupOf = (live: Open) => live.ydoc.getXmlFragment('prosemirror').get(0) as Y.XmlElement
+
+  it.each([
+    [
+      'an unreadable structure',
+      (live: Open) => live.ydoc.getXmlFragment('prosemirror').insert(0, [new Y.XmlText('boom')]),
+    ],
+    ['more text than a document holds', (live: Open) => live.write('x'.repeat(900 * 1024))],
+  ])('drops %s, and goes back to the last good save', async (_name, attack) => {
+    const doc = await start()
+    const live = await openLive(doc.id, cookieOf(tom))
+    live.write('Avant.')
+    await expect
+      .poll(async () => textOf((await stored(doc.id)).content as never), { timeout: 5000 })
+      .toContain('Avant.')
+    const closed = closing(live)
+    attack(live)
+    expect(await closed).toMatchObject({ code: DOCUMENT_RESET_CODE, reason: 'rejected' })
+
+    // Opened again: the good text is there, and saving works.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const again = await openLive(doc.id, cookieOf(lea))
+    expect(again.text()).toContain('Avant.')
+    again.write('Après.')
+    await expect
+      .poll(async () => textOf((await stored(doc.id)).content as never), { timeout: 5000 })
+      .toContain('Après.')
+    again.close()
+  })
+
+  it('compacts away data hidden outside the text, keeping the text', async () => {
+    const doc = await start()
+    const live = await openLive(doc.id, cookieOf(tom))
+    const closed = closing(live)
+    live.ydoc.transact(() => {
+      live.ydoc.getMap('hidden').set('payload', 'x'.repeat(500_000))
+      groupOf(live)
+      live.write('Gardé.')
+    })
+    expect(await closed).toMatchObject({ code: DOCUMENT_RESET_CODE, reason: 'compacted' })
+    const row = await stored(doc.id)
+    expect(row.ydoc!.length).toBeLessThan(50_000)
+    expect(textOf(row.content as never)).toContain('Gardé.')
+  })
+
+  it('signs presence with the session, whatever the page says', async () => {
+    const doc = await start()
+    const watcher = await openLive(doc.id, cookieOf(lea))
+    const liar = await openLive(doc.id, cookieOf(tom))
+    watcher.provider.awareness!.setLocalStateField('user', { name: 'Léa' })
+    liar.provider.awareness!.setLocalStateField('user', {
+      id: 'someone-else',
+      name: 'Direction',
+      color: 'red;position:fixed;inset:0',
+    })
+    liar.provider.awareness!.setLocalStateField('banner', 'x'.repeat(1000))
+    const seen = () =>
+      watcher.provider.awareness!.getStates().get(liar.ydoc.clientID) as
+        { user?: { name: string; color: string }; banner?: string } | undefined
+    await expect.poll(() => seen()?.user?.name).toBe(TOM.name)
+    expect(seen()!.user!.color).toMatch(/^#[0-9A-F]{6}$/)
+    expect(seen()!.banner).toBeUndefined()
+    watcher.close()
+    liar.close()
+  })
+
+  it('closes at once when a project change takes a right away', async () => {
+    const doc = await start()
+    const live = await openLive(doc.id, cookieOf(tom))
+    const closed = closing(live)
+    const [tomUser] = await t.db.select().from(schema.user).where(eq(schema.user.email, TOM.email))
+    await t.db
+      .update(schema.projectMember)
+      .set({ role: 'guest' })
+      .where(eq(schema.projectMember.userId, tomUser!.id))
+    const [row] = await t.db.select().from(schema.project).where(eq(schema.project.id, project.id))
+    await sync.onPublished(row!.organizationId, { type: 'project.changed', projectId: project.id })
+    expect(await closed).toMatchObject({ code: 4401 })
+  })
+
+  it('cuts a socket that floods, and caps how many one person opens', async () => {
+    const doc = await start()
+    const strict = createServer(t.app)
+    const limited = createDocumentSync({
+      auth: t.auth,
+      db: t.db,
+      appUrl: APP_URL,
+      publish: () => {},
+      limits: { messages: 30, socketsPerUser: 1 },
+    })
+    limited.attach(strict)
+    await new Promise<void>((resolve) => strict.listen(0, resolve))
+    const url = `ws://localhost:${(strict.address() as AddressInfo).port}/ws/documents`
+    const live = await openLive(doc.id, cookieOf(tom), APP_URL, url)
+    await expect(openLive(doc.id, cookieOf(tom), APP_URL, url)).rejects.toThrow()
+    const closed = closing(live)
+    for (let i = 0; i < 40; i += 1) live.write(`n${i}`)
+    expect(await closed).toMatchObject({ code: 1008 })
+    await limited.close()
+    await new Promise((resolve) => strict.close(resolve))
   })
 })

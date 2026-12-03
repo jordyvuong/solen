@@ -1,5 +1,7 @@
 import { HocuspocusProvider } from '@hocuspocus/provider'
+import { DOCUMENT_RESET_CODE } from '@repo/core'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import * as Y from 'yjs'
 import type { SaveState } from './documents'
 
@@ -11,24 +13,6 @@ export interface Collaborator {
   id: string
   name: string
   color: string
-}
-
-const COLORS = [
-  '#F59E0B',
-  '#3B82F6',
-  '#22C55E',
-  '#EC4899',
-  '#8B5CF6',
-  '#14B8A6',
-  '#EF4444',
-  '#EAB308',
-]
-
-/** The same person always gets the same color, in every window. */
-export function collaboratorColor(userId: string) {
-  let hash = 0
-  for (const character of userId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0
-  return COLORS[hash % COLORS.length]!
 }
 
 export interface LiveDocument {
@@ -57,6 +41,8 @@ export function useLiveDocument(documentId: string | undefined): LiveState {
   const [connected, setConnected] = useState(false)
   const [unsynced, setUnsynced] = useState(0)
   const [collaborators, setCollaborators] = useState<Collaborator[]>([])
+  /** Raised when the server drops its copy: ours is thrown away and a new one opened. */
+  const [generation, setGeneration] = useState(0)
 
   useEffect(() => {
     if (!documentId) return
@@ -69,6 +55,18 @@ export function useLiveDocument(documentId: string | undefined): LiveState {
       token: 'session',
       onSynced: ({ state }) => setSynced(state),
       onStatus: ({ status }) => setConnected(status === 'connected'),
+      onClose: ({ event }) => {
+        if (event.code !== DOCUMENT_RESET_CODE) return
+        if (event.reason === 'rejected') {
+          toast.error(
+            'Les dernières modifications n’ont pas pu être enregistrées (document trop volumineux ou illisible). Voici la dernière version enregistrée.',
+            { id: 'document-rejected', duration: 15_000 },
+          )
+        }
+        // This copy must never be sent again: stop it now, before it reconnects.
+        provider.destroy()
+        setGeneration((current) => current + 1)
+      },
       onUnsyncedChanges: ({ number }) => setUnsynced(number),
       onAwarenessChange: () => {
         const own = provider.awareness?.clientID
@@ -94,7 +92,7 @@ export function useLiveDocument(documentId: string | undefined): LiveState {
       setUnsynced(0)
       setCollaborators([])
     }
-  }, [documentId])
+  }, [documentId, generation])
 
   const state: SaveState = !synced
     ? 'connecting'

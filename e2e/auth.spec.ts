@@ -1051,6 +1051,34 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await other.close()
   await expect(page.getByText('modifie aussi')).toBeHidden()
 
+  // A change the server cannot keep (here, far too much text) is not silently lost: the
+  // page says so, goes back to the last good save, and saving works again.
+  const projectId = /\/projets\/([^/]+)/.exec(page.url())![1]!
+  await expect
+    .poll(async () => (await page.request.get(`/api/projects/${projectId}/spec`)).text(), {
+      timeout: 10_000,
+    })
+    .toContain('Charger en moins de deux secondes.')
+  await page
+    .getByTestId('document-editor')
+    .locator('[contenteditable="true"]')
+    .evaluate((element) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', 'trop '.repeat(200_000))
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      )
+    })
+  await expect(page.getByText('n’ont pas pu être enregistrées')).toBeVisible({ timeout: 20_000 })
+  await expect(editor.getByText('Le site actuel est trop lent.')).toBeVisible()
+  await expect(editor.getByText(/trop trop trop/)).toHaveCount(0)
+  await editor.getByText('Livrables', { exact: true }).click()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.type('Une maquette.')
+  await expect(page.getByRole('status')).toHaveText('Enregistré')
+  await page.reload()
+  await expect(editor.getByText('Une maquette.')).toBeVisible()
+
   await signOut(page)
 })
 

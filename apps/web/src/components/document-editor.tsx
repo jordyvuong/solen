@@ -3,10 +3,11 @@ import { withCollaboration } from '@blocknote/core/yjs'
 import { useCreateBlockNote } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/shadcn'
 import '@blocknote/shadcn/style.css'
+import { presenceColor } from '@repo/core'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import type { OutlineItem } from '#lib/documents'
-import { collaboratorColor, FRAGMENT, type LiveDocument } from '#lib/live-document'
+import { FRAGMENT, type LiveDocument } from '#lib/live-document'
 import { meQuery } from '#lib/session'
 
 /** What a code editor says about the text it copied (VS Code: `{"mode":"markdown",…}`). */
@@ -66,7 +67,7 @@ export function DocumentEditor({
         user: {
           id: user?.id ?? 'anonymous',
           name: user?.name ?? 'Quelqu’un',
-          color: collaboratorColor(user?.id ?? 'anonymous'),
+          color: presenceColor(user?.id ?? 'anonymous'),
         },
         showCursorLabels: 'activity',
       },

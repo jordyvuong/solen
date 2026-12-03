@@ -50,7 +50,11 @@ const app = createApp({
     audit,
     sso,
     // The realtime server needs the HTTP server, created after the app: bound below.
-    publish: (organizationId, message) => realtime.publish(organizationId, message),
+    publish: (organizationId, message) => {
+      realtime.publish(organizationId, message)
+      // Rights may have changed: the live documents re-check theirs at once.
+      void documents.onPublished(organizationId, message)
+    },
     enqueueEmail: emails.enqueueEmail,
     appUrl: env.APP_URL,
     storages: createStorageResolver(db, env.STORAGE_HOST),

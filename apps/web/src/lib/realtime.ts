@@ -1,3 +1,4 @@
+import { onDocumentChanged, type DocumentChanged } from './documents'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { PROJECTS_KEY } from './projects'
@@ -28,13 +29,7 @@ export function useRealtime() {
         if (message?.type === 'project.changed') {
           void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
         } else if (message?.type === 'document.changed') {
-          void queryClient.invalidateQueries({
-            queryKey: [
-              ...PROJECTS_KEY,
-              String((message as { projectId?: unknown }).projectId),
-              'spec',
-            ],
-          })
+          onDocumentChanged(queryClient, message as DocumentChanged)
         } else if (message?.type === 'storage.changed') {
           void queryClient.invalidateQueries({ queryKey: STORAGE_KEY })
         } else if (message?.type === 'members.changed') {
