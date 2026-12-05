@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   canEditFiles,
+  canReadDocuments,
   canPreview,
   cleanFileName,
   DEFAULT_FOLDERS,
@@ -926,137 +927,222 @@ export function registerFileRoutes(
     res.json(fileView(restored, await names(s.organizationId)))
   })
 
-  // Files of a task (ADR 0006, decision 18): links to project files.
+  // Files linked to something of the project: a task (ADR 0006, decision 18), the
+  // cahier des charges (ADR 0008, decision 11). The file stays a file of the project.
 
-  async function loadTask(projectId: string, taskId: string) {
-    if (!UUID.test(taskId)) throw new HttpError(404, 'not_found')
-    const [task] = await db
-      .select()
-      .from(schema.task)
-      .where(
-        and(
-          eq(schema.task.id, taskId),
-          eq(schema.task.projectId, projectId),
-          isNull(schema.task.deletedAt),
-        ),
-      )
-      .limit(1)
-    if (!task) throw new HttpError(404, 'not_found')
-    return task
+  /** What files are linked to. */
+  interface LinkTarget<T extends { id: string }> {
+    /** The routes' base, under /:projectId. */
+    path: string
+    /** 404 if it is not there, or not for this caller. */
+    load: (project: Project, access: ProjectAccess, params: Request['params']) => Promise<T>
+    /** The linked files not in the trash, first linked first. */
+    linked: (targetId: string) => Promise<{ file: FileRow }[]>
+    link: (
+      executor: Database | Tx,
+      values: {
+        organizationId: string
+        projectId: string
+        targetId: string
+        fileId: string
+        addedBy: string
+      },
+    ) => Promise<unknown>
+    unlink: (targetId: string, fileId: string) => Promise<unknown>
+    /** Where a file dropped on it is kept (made when needed, under the project's lock). */
+    folder: (tx: Tx, project: Project, target: T, userId: string) => Promise<string>
   }
 
-  /** The files linked to a task that the caller sees (a guest: those in Livrables). */
-  router.get('/:projectId/tasks/:taskId/files', async (req, res) => {
-    const { s, project, access } = await projectFor(res, req.params.projectId, false)
-    const task = await loadTask(project.id, req.params.taskId)
-    const [rows, folders, people] = await Promise.all([
+  function registerLinkedFiles<T extends { id: string }>(target: LinkTarget<T>) {
+    const base = `/:projectId/${target.path}`
+
+    /** The linked files the caller sees (a guest: those in Livrables). */
+    router.get(`${base}/files`, async (req: Request, res) => {
+      const { s, project, access } = await projectFor(res, String(req.params.projectId), false)
+      const found = await target.load(project, access, req.params)
+      const [rows, folders, people] = await Promise.all([
+        target.linked(found.id),
+        folderRows(db, project.id),
+        names(s.organizationId),
+      ])
+      const tree = treeOf(folders)
+      const visible = visibleTo(access, tree)
+      res.json({
+        files: rows
+          .map((row) => row.file)
+          .filter((file) => isLive(tree, file.folderId) && visible(file.folderId))
+          .map((file) => fileView(file, people)),
+      })
+    })
+
+    /** Links a file of the project (it stays where it is). */
+    router.post(`${base}/files`, async (req: Request, res) => {
+      const body = parseBody(z.object({ fileId: id }), req.body)
+      const { s, project, access } = await projectFor(res, String(req.params.projectId), true)
+      const found = await target.load(project, access, req.params)
+      const file = await loadFile(project.id, body.fileId)
+      if (file.deletedAt) throw new HttpError(404, 'not_found')
+      await target.link(db, {
+        organizationId: project.organizationId,
+        projectId: project.id,
+        targetId: found.id,
+        fileId: file.id,
+        addedBy: s.userId,
+      })
+      notify(s, project.id)
+      res.status(201).json(fileView(file, await names(s.organizationId)))
+    })
+
+    /** Unlinks a file; it stays in the project. */
+    router.delete(`${base}/files/:fileId`, async (req: Request, res) => {
+      const { s, project, access } = await projectFor(res, String(req.params.projectId), true)
+      const found = await target.load(project, access, req.params)
+      const fileId = String(req.params.fileId)
+      if (!UUID.test(fileId)) throw new HttpError(404, 'not_found')
+      await target.unlink(found.id, fileId)
+      notify(s, project.id)
+      res.status(204).end()
+    })
+
+    /**
+     * A file dropped on it: kept in its folder, then linked. Same checks as any upload;
+     * a file of that name already there gets a new version.
+     */
+    router.post(`${base}/files/upload`, async (req: Request, res) => {
+      const query = parseBody(z.object({ name, type: z.string().max(200).optional() }), req.query)
+      if (!req.is('application/octet-stream')) throw new HttpError(415, 'unsupported_media_type')
+      const { s, project, access } = await projectFor(res, String(req.params.projectId), true)
+      const found = await target.load(project, access, req.params)
+      const fileName = cleanName(query.name)
+      if (isBlockedFileName(fileName)) throw new HttpError(400, 'blocked_file_type')
+      await ensureDefaultFolders(project)
+      const { dir, upload, written, contentType } = await receive(req, res, s, project, {
+        name: fileName,
+        type: query.type,
+      })
+      try {
+        const result = await withMoves((m) =>
+          db.transaction(async (tx) => {
+            await lockProject(tx, project.id)
+            const folderId = await target.folder(tx, project, found, s.userId)
+            const placed = await place(tx, m, {
+              project,
+              dir,
+              folderId,
+              fileName,
+              upload,
+              written,
+              contentType,
+              userId: s.userId,
+            })
+            await target.link(tx, {
+              organizationId: project.organizationId,
+              projectId: project.id,
+              targetId: found.id,
+              fileId: placed.file.id,
+              addedBy: s.userId,
+            })
+            return placed
+          }),
+        )
+        notify(s, project.id)
+        res.status(201).json({
+          ...fileView(result.file, await names(s.organizationId)),
+          replaced: result.replaced,
+        })
+      } finally {
+        await storage.remove(upload)
+      }
+    })
+  }
+
+  registerLinkedFiles<TaskRow>({
+    path: 'tasks/:taskId',
+    async load(project, _access, params) {
+      const taskId = String(params.taskId)
+      if (!UUID.test(taskId)) throw new HttpError(404, 'not_found')
+      const [task] = await db
+        .select()
+        .from(schema.task)
+        .where(
+          and(
+            eq(schema.task.id, taskId),
+            eq(schema.task.projectId, project.id),
+            isNull(schema.task.deletedAt),
+          ),
+        )
+        .limit(1)
+      if (!task) throw new HttpError(404, 'not_found')
+      return task
+    },
+    linked: (taskId) =>
       db
         .select({ file: schema.projectFile })
         .from(schema.taskFile)
         .innerJoin(schema.projectFile, eq(schema.projectFile.id, schema.taskFile.fileId))
-        .where(and(eq(schema.taskFile.taskId, task.id), isNull(schema.projectFile.deletedAt)))
+        .where(and(eq(schema.taskFile.taskId, taskId), isNull(schema.projectFile.deletedAt)))
         .orderBy(asc(schema.taskFile.addedAt)),
-      folderRows(db, project.id),
-      names(s.organizationId),
-    ])
-    const tree = treeOf(folders)
-    const visible = visibleTo(access, tree)
-    res.json({
-      files: rows
-        .map((row) => row.file)
-        .filter((file) => isLive(tree, file.folderId) && visible(file.folderId))
-        .map((file) => fileView(file, people)),
-    })
+    link: (executor, { targetId, ...values }) =>
+      executor
+        .insert(schema.taskFile)
+        .values({ ...values, taskId: targetId })
+        .onConflictDoNothing(),
+    unlink: (taskId, fileId) =>
+      db
+        .delete(schema.taskFile)
+        .where(and(eq(schema.taskFile.taskId, taskId), eq(schema.taskFile.fileId, fileId))),
+    folder: taskFolder,
   })
 
-  /** Links a file of the project to the task (it stays where it is). */
-  router.post('/:projectId/tasks/:taskId/files', async (req, res) => {
-    const body = parseBody(z.object({ fileId: id }), req.body)
-    const { s, project } = await projectFor(res, req.params.projectId, true)
-    const task = await loadTask(project.id, req.params.taskId)
-    const file = await loadFile(project.id, body.fileId)
-    if (file.deletedAt) throw new HttpError(404, 'not_found')
-    await db
-      .insert(schema.taskFile)
-      .values({
-        organizationId: project.organizationId,
-        projectId: project.id,
-        taskId: task.id,
-        fileId: file.id,
-        addedBy: s.userId,
-      })
-      .onConflictDoNothing()
-    notify(s, project.id)
-    res.status(201).json(fileView(file, await names(s.organizationId)))
-  })
-
-  /** Unlinks a file from the task; the file stays in the project. */
-  router.delete('/:projectId/tasks/:taskId/files/:fileId', async (req, res) => {
-    const { s, project } = await projectFor(res, req.params.projectId, true)
-    const task = await loadTask(project.id, req.params.taskId)
-    if (!UUID.test(req.params.fileId)) throw new HttpError(404, 'not_found')
-    await db
-      .delete(schema.taskFile)
-      .where(
-        and(eq(schema.taskFile.taskId, task.id), eq(schema.taskFile.fileId, req.params.fileId)),
-      )
-    notify(s, project.id)
-    res.status(204).end()
-  })
-
-  /**
-   * A file dropped in the task: kept in "Tâches/<RSW-12 Titre>" (made when first
-   * needed, again if it went to the trash), linked to the task. Same checks as
-   * any upload; a file of that name already there gets a new version.
-   */
-  router.post('/:projectId/tasks/:taskId/files/upload', async (req, res) => {
-    const query = parseBody(z.object({ name, type: z.string().max(200).optional() }), req.query)
-    if (!req.is('application/octet-stream')) throw new HttpError(415, 'unsupported_media_type')
-    const { s, project } = await projectFor(res, req.params.projectId, true)
-    const task = await loadTask(project.id, req.params.taskId)
-    const fileName = cleanName(query.name)
-    if (isBlockedFileName(fileName)) throw new HttpError(400, 'blocked_file_type')
-    await ensureDefaultFolders(project)
-    const { dir, upload, written, contentType } = await receive(req, res, s, project, {
-      name: fileName,
-      type: query.type,
-    })
-    try {
-      const result = await withMoves((m) =>
-        db.transaction(async (tx) => {
-          await lockProject(tx, project.id)
-          const folderId = await taskFolder(tx, project, task, s.userId)
-          const placed = await place(tx, m, {
-            project,
-            dir,
-            folderId,
-            fileName,
-            upload,
-            written,
-            contentType,
-            userId: s.userId,
-          })
-          await tx
-            .insert(schema.taskFile)
-            .values({
-              organizationId: project.organizationId,
-              projectId: project.id,
-              taskId: task.id,
-              fileId: placed.file.id,
-              addedBy: s.userId,
-            })
-            .onConflictDoNothing()
-          return placed
-        }),
-      )
-      notify(s, project.id)
-      res.status(201).json({
-        ...fileView(result.file, await names(s.organizationId)),
-        replaced: result.replaced,
-      })
-    } finally {
-      await storage.remove(upload)
-    }
+  // The documents that go with the cahier des charges: a call for tenders, the client's own.
+  registerLinkedFiles({
+    path: 'spec',
+    async load(project, access) {
+      // Who may not read the documents does not learn that there is one.
+      if (!canReadDocuments(access)) throw new HttpError(404, 'not_found')
+      const [spec] = await db
+        .select({ id: schema.document.id })
+        .from(schema.document)
+        .where(and(eq(schema.document.projectId, project.id), eq(schema.document.kind, 'spec')))
+      if (!spec) throw new HttpError(404, 'not_found')
+      return spec
+    },
+    linked: (documentId) =>
+      db
+        .select({ file: schema.projectFile })
+        .from(schema.documentFile)
+        .innerJoin(schema.projectFile, eq(schema.projectFile.id, schema.documentFile.fileId))
+        .where(
+          and(eq(schema.documentFile.documentId, documentId), isNull(schema.projectFile.deletedAt)),
+        )
+        .orderBy(asc(schema.documentFile.addedAt)),
+    link: (executor, { targetId, ...values }) =>
+      executor
+        .insert(schema.documentFile)
+        .values({ ...values, documentId: targetId })
+        .onConflictDoNothing(),
+    unlink: (documentId, fileId) =>
+      db
+        .delete(schema.documentFile)
+        .where(
+          and(
+            eq(schema.documentFile.documentId, documentId),
+            eq(schema.documentFile.fileId, fileId),
+          ),
+        ),
+    // The default folder « Cahier des charges », which never goes to the trash.
+    async folder(tx, project) {
+      const [folder] = await tx
+        .select({ id: schema.projectFolder.id })
+        .from(schema.projectFolder)
+        .where(
+          and(
+            eq(schema.projectFolder.projectId, project.id),
+            eq(schema.projectFolder.kind, 'spec'),
+          ),
+        )
+      return folder!.id
+    },
   })
 
   /** The task's own folder under "Tâches", made when first needed (under the project's lock). */

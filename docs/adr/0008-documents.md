@@ -26,6 +26,8 @@ La v0.2 ajoute les documents : le cahier des charges d'abord, puis les comptes r
     - **Droits** : revérifiés chaque minute, et aussitôt qu'un projet ou les membres changent.
     - **Trafic** : `document.changed` porte l'auteur et la date ; les pages mettent leur cache à jour sans redemander le document à chaque enregistrement.
 
+11. **Documents de référence** (2026-12-05). Un cahier des charges n'est pas toujours écrit dans Ariane : un appel d'offres ou le document du client en tient lieu. Des fichiers du projet se rattachent au cahier des charges (`document_file`), déposés depuis la page (rangés dans le dossier « Cahier des charges », même nom = nouvelle version) ou choisis parmi ceux du projet ; ils font foi avec le texte, qui sert à ce qu'ils ne disent pas (compréhension, précisions, écarts) et peut rester vide (« Partir d'un document reçu »). Un retrait ne touche pas au fichier. Droits : ceux du document ; routes `/api/projects/:id/spec/files`, communes avec les fichiers d'une tâche. Pas de conversion d'un PDF en blocs : sur un appel d'offres le résultat serait peu fiable, et un texte faux qui fait foi est pire que pas de texte.
+
 ## Limites connues
 
 - Hocuspocus tient les documents ouverts en mémoire du processus de l'API : une seule instance de l'API. Plusieurs instances demanderont l'extension Redis de Hocuspocus (Redis est déjà là).
@@ -37,4 +39,4 @@ La v0.2 ajoute les documents : le cahier des charges d'abord, puis les comptes r
 
 ## À venir
 
-Versions figées et comparaison avec la porte « cahier des charges validé en version 1 », exigences liées aux tâches et aux critères, comptes rendus, commentaires, notifications.
+Versions figées (qui figeront aussi la version de chaque document de référence, et empêcheront de l'effacer) et comparaison avec la porte « cahier des charges validé en version 1 », exigences liées aux tâches et aux critères, comptes rendus, commentaires, notifications.

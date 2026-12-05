@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  blankSpec,
   canEditDocuments,
   canReadDocuments,
   documentBytes,
@@ -22,6 +23,13 @@ describe('specTemplate', () => {
     expect(isBlocks(blocks)).toBe(true)
     expect(new Set(blocks.map((block) => block.id)).size).toBe(blocks.length)
     expect(specTemplate()).toEqual(blocks)
+  })
+})
+
+describe('blankSpec', () => {
+  it('is one empty line, a valid document', () => {
+    expect(blankSpec()).toMatchObject([{ type: 'paragraph', content: [] }])
+    expect(isBlocks(blankSpec())).toBe(true)
   })
 })
 

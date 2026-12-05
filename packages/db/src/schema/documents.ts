@@ -6,12 +6,14 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 import { organization, user } from './auth'
+import { projectFile } from './files'
 import { project } from './projects'
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -54,5 +56,28 @@ export const document = pgTable(
     uniqueIndex('document_spec_idx')
       .on(table.projectId)
       .where(sql`${table.kind} = 'spec'`),
+  ],
+)
+
+/**
+ * A project file that goes with a document: a call for tenders, the client's own cahier
+ * des charges, annexes. It stays a file of the project, with its versions.
+ */
+export const documentFile = pgTable(
+  'document_file',
+  {
+    ...owners,
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => document.id, { onDelete: 'cascade' }),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => projectFile.id, { onDelete: 'cascade' }),
+    addedBy: text('added_by').references(() => user.id, { onDelete: 'set null' }),
+    addedAt: timestamp('added_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.documentId, table.fileId] }),
+    index('document_file_file_id_idx').on(table.fileId),
   ],
 )

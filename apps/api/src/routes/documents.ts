@@ -1,4 +1,5 @@
 import {
+  blankSpec,
   canEditDocuments,
   canReadDocuments,
   isReadOnly,
@@ -8,7 +9,8 @@ import {
 import { schema, type Database } from '@repo/db'
 import { and, eq } from 'drizzle-orm'
 import type { Response, Router } from 'express'
-import { HttpError } from '../http/errors'
+import { z } from 'zod'
+import { HttpError, parseBody } from '../http/errors'
 import { loadProject, type Scope } from '../http/projects'
 
 /** What the document routes share with the projects router. */
@@ -78,8 +80,12 @@ export function registerDocumentRoutes(router: Router, { db, scope, publish }: D
     res.json({ document: await specOf(project.id), template: specTemplate(), canEdit })
   })
 
-  /** Starts the cahier des charges from its sections. Asking twice returns the same one. */
+  /**
+   * Starts the cahier des charges, from its sections or blank (`blank`, when a document
+   * received stands for it). Asking twice returns the same one.
+   */
   router.post('/:projectId/spec', async (req, res) => {
+    const body = parseBody(z.object({ blank: z.boolean().optional() }), req.body ?? {})
     const { s, project, access } = await projectFor(res, req.params.projectId)
     if (!canEditDocuments(access)) throw new HttpError(403, 'forbidden')
     if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
@@ -90,7 +96,7 @@ export function registerDocumentRoutes(router: Router, { db, scope, publish }: D
         projectId: project.id,
         kind: 'spec',
         title: SPEC_TITLE,
-        content: specTemplate(),
+        content: body.blank ? blankSpec() : specTemplate(),
         createdBy: s.userId,
         updatedBy: s.userId,
       })

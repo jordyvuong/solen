@@ -448,3 +448,69 @@ describe('a live document that is not trusted', () => {
     await new Promise((resolve) => strict.close(resolve))
   })
 })
+
+describe('documents of reference', () => {
+  const base = () => `/api/projects/${project.id}`
+  const drop = (agent: Agent, name: string, content: string) =>
+    agent
+      .post(`${base()}/spec/files/upload?${new URLSearchParams({ name })}`)
+      .set('Content-Type', 'application/octet-stream')
+      .send(Buffer.from(content))
+  const references = async (agent: Agent) =>
+    (await agent.get(`${base()}/spec/files`).expect(200)).body.files as {
+      id: string
+      name: string
+      version: number
+    }[]
+
+  it('starts blank when a document received stands for it', async () => {
+    const { body } = await lea.post(`${base()}/spec`).send({ blank: true }).expect(201)
+    expect(body.document.content).toMatchObject([{ type: 'paragraph', content: [] }])
+  })
+
+  it('keeps a dropped file in the folder Cahier des charges, a second drop as its version', async () => {
+    await drop(lea, 'appel-offres.pdf', 'A').expect(404)
+    await lea.post(`${base()}/spec`).send({ blank: true }).expect(201)
+    const { body } = await drop(lea, 'appel-offres.pdf', 'A').expect(201)
+    await drop(tom, 'appel-offres.pdf', 'A, rectificatif').expect(201)
+    expect(await references(lea)).toMatchObject([{ id: body.id, version: 2 }])
+    const folders = (await lea.get(`${base()}/files`).expect(200)).body.folders as {
+      id: string
+      kind: string | null
+    }[]
+    expect(body.folderId).toBe(folders.find((folder) => folder.kind === 'spec')!.id)
+  })
+
+  it('links a file of the project and unlinks it, leaving it in place', async () => {
+    await lea.post(`${base()}/spec`).expect(201)
+    const file = (
+      await lea
+        .post(`${base()}/files?name=annexe.pdf`)
+        .set('Content-Type', 'application/octet-stream')
+        .send(Buffer.from('B'))
+        .expect(201)
+    ).body
+    await lea.post(`${base()}/spec/files`).send({ fileId: file.id }).expect(201)
+    await lea.post(`${base()}/spec/files`).send({ fileId: file.id }).expect(201)
+    expect((await references(lea)).map((f) => f.name)).toEqual(['annexe.pdf'])
+    // In the trash it leaves the list; restored, it is back.
+    await lea.delete(`${base()}/files/${file.id}`).expect(204)
+    expect(await references(lea)).toEqual([])
+    await lea.post(`${base()}/files/${file.id}/restore`).expect(200)
+    expect(await references(lea)).toHaveLength(1)
+    await lea.delete(`${base()}/spec/files/${file.id}`).expect(204)
+    expect(await references(lea)).toEqual([])
+    expect((await lea.get(`${base()}/files`).expect(200)).body.files).toHaveLength(1)
+  })
+
+  it('lets the direction read, keeps it from changing, and says nothing to a guest', async () => {
+    await lea.post(`${base()}/spec`).expect(201)
+    const { body } = await drop(lea, 'brief.pdf', 'C').expect(201)
+    expect(await references(eve)).toHaveLength(1)
+    await drop(eve, 'x.pdf', 'x').expect(403)
+    await eve.delete(`${base()}/spec/files/${body.id}`).expect(403)
+    await gil.get(`${base()}/spec/files`).expect(404)
+    await gil.post(`${base()}/spec/files`).send({ fileId: body.id }).expect(403)
+    await zoe.get(`${base()}/spec/files`).expect(404)
+  })
+})

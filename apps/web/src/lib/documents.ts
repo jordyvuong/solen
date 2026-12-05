@@ -30,8 +30,12 @@ export const specQuery = (projectId: string) =>
     queryFn: () => api<SpecView>(`/projects/${projectId}/spec`),
   })
 
-export const startSpec = (projectId: string) =>
-  api<{ document: ProjectDocument }>(`/projects/${projectId}/spec`, { method: 'POST' })
+/** `blank`: a document received stands for the cahier des charges, no sections to fill. */
+export const startSpec = (projectId: string, { blank = false } = {}) =>
+  api<{ document: ProjectDocument }>(`/projects/${projectId}/spec`, {
+    method: 'POST',
+    body: { blank },
+  })
 
 /** Where the live copy of the document stands, as the bar shows it. */
 export type SaveState = 'connecting' | 'saved' | 'saving' | 'offline'

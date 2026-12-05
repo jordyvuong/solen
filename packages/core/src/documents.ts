@@ -39,6 +39,14 @@ export const SPEC_SECTIONS = [
 ] as const
 
 /**
+ * A cahier des charges started from a document received (a call for tenders, the client's
+ * own): no sections to fill, the files are what counts; one line for what they leave out.
+ */
+export function blankSpec(): DocumentBlock[] {
+  return [{ id: 'spec-blank', type: 'paragraph', content: [] }]
+}
+
+/**
  * The blocks a new specification starts with: each section is a heading and an
  * empty paragraph to write in. The ids are stable (`spec-<n>`) so two people
  * opening the empty page see the same blocks.

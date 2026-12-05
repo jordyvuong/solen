@@ -134,6 +134,13 @@
       "when": 1796169393488,
       "tag": "0018_document_live_state",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796481561392,
+      "tag": "0019_document_references",
+      "breakpoints": true
     }
   ]
 }

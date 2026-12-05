@@ -1009,6 +1009,20 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await page.reload()
   await expect(editor.getByText('Le site actuel est trop lent.')).toBeVisible()
 
+  // A document received (a call for tenders) is added beside the text, and removed.
+  const references = page.getByRole('region', { name: 'Documents de référence' })
+  await references.locator('input[type="file"]').setInputFiles({
+    name: 'appel-offres.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Appel d’offres : refonte du site'),
+  })
+  const list = references.getByRole('list', { name: 'Documents de référence' })
+  await expect(list.getByText('appel-offres.txt')).toBeVisible()
+  await page.reload()
+  await expect(list.getByText('appel-offres.txt')).toBeVisible()
+  await references.getByRole('button', { name: /Retirer appel-offres\.txt/ }).click()
+  await expect(list).toHaveCount(0)
+
   // Markdown copied from a code editor becomes headings, lists and emphasis, not a code block.
   await editor.getByText('Périmètre', { exact: true }).click()
   await page.keyboard.press('ArrowDown')

@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
 import { DocumentEditor } from '#components/document-editor'
+import { SpecReferences } from '#components/spec-references'
 import { initials } from '#lib/projects'
 import { useLiveDocument } from '#lib/live-document'
 import { SpecIcon } from '#components/icons'
@@ -65,7 +66,7 @@ function SpecPage() {
   const { live, synced, state, collaborators } = useLiveDocument(spec?.document?.id)
 
   const start = useMutation({
-    mutationFn: () => startSpec(projectId),
+    mutationFn: (blank: boolean) => startSpec(projectId, { blank }),
     onSuccess: ({ document }) =>
       queryClient.setQueryData<SpecView>(specQuery(projectId).queryKey, (current) =>
         current ? { ...current, document } : current,
@@ -141,6 +142,7 @@ function SpecPage() {
                       {when(document.updatedAt)}
                     </p>
                   </header>
+                  <SpecReferences projectId={projectId} canEdit={canEdit} />
                   {live && synced ? (
                     <DocumentEditor
                       key={document.id}
@@ -179,9 +181,18 @@ function SpecPage() {
                       ))}
                     </ol>
                     {canEdit ? (
-                      <Button onClick={() => start.mutate()} disabled={start.isPending}>
-                        Rédiger le cahier des charges
-                      </Button>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button onClick={() => start.mutate(false)} disabled={start.isPending}>
+                          Rédiger le cahier des charges
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => start.mutate(true)}
+                          disabled={start.isPending}
+                        >
+                          Partir d’un document reçu
+                        </Button>
+                      </div>
                     ) : null}
                   </EmptyContent>
                 </Empty>

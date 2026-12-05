@@ -117,13 +117,15 @@ export function uploadFile(
   file: File,
   /**
    * A folder to put it in, `{ version: fileId }` for a new version of that file,
-   * or `{ task: taskId }` to drop it in a task (kept under Tâches, linked to it).
+   * `{ task: taskId }` to drop it in a task (kept under Tâches, linked to it), or
+   * `{ spec: true }` to add it to the cahier des charges (kept in its folder).
    */
   target:
     | string
     | null
     | { version: string }
     | { task: string }
+    | { spec: true }
     | { evidence: { phaseId: string; criterionId: string } },
   onProgress: (progress: number) => void,
 ): Promise<ProjectFile & { replaced: boolean }> {
@@ -136,9 +138,11 @@ export function uploadFile(
     target && typeof target === 'object'
       ? 'task' in target
         ? `/api/projects/${projectId}/tasks/${target.task}/files/upload`
-        : 'evidence' in target
-          ? `/api/projects/${projectId}/phases/${target.evidence.phaseId}/criteria/${target.evidence.criterionId}/evidence`
-          : `/api/projects/${projectId}/files/${target.version}/versions`
+        : 'spec' in target
+          ? `/api/projects/${projectId}/spec/files/upload`
+          : 'evidence' in target
+            ? `/api/projects/${projectId}/phases/${target.evidence.phaseId}/criteria/${target.evidence.criterionId}/evidence`
+            : `/api/projects/${projectId}/files/${target.version}/versions`
       : `/api/projects/${projectId}/files`
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
@@ -340,3 +344,11 @@ export function fileWhere(folders: ProjectFolder[], folderId: string | null) {
   if (path[0]!.kind === 'tasks' && path[1]) return path[1].name.split(' ')[0]!
   return path.at(-1)!.name
 }
+
+/** The documents that go with the cahier des charges (a call for tenders, the client's own). */
+export const specFilesQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: [...PROJECTS_KEY, projectId, 'files', 'spec'],
+    queryFn: async () =>
+      (await api<{ files: ProjectFile[] }>(`/projects/${projectId}/spec/files`)).files,
+  })
