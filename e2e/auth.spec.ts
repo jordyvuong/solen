@@ -1023,6 +1023,21 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await references.getByRole('button', { name: /Retirer appel-offres\.txt/ }).click()
   await expect(list).toHaveCount(0)
 
+  // No one else validates on this project: the manager freezes version 1, read again as it was.
+  await expect(page.getByRole('button', { name: /v1 · brouillon/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Valider le cahier des charges' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Valider', exact: true }).click()
+  await expect(page.getByRole('button', { name: /v1 · validée/ })).toBeVisible()
+  await page.getByRole('button', { name: /v1 · validée/ }).click()
+  await page.getByRole('menuitem', { name: /^v1/ }).click()
+  await expect(page.getByRole('region', { name: 'Version consultée' })).toContainText(
+    'Validée par Claire Dupont',
+  )
+  await expect(editor).toHaveAttribute('contenteditable', 'false')
+  await expect(editor.getByText('Le site actuel est trop lent.')).toBeVisible()
+  await page.getByRole('link', { name: 'Revenir au texte en cours' }).click()
+  await expect(editor).toHaveAttribute('contenteditable', 'true')
+
   // Markdown copied from a code editor becomes headings, lists and emphasis, not a code block.
   await editor.getByText('Périmètre', { exact: true }).click()
   await page.keyboard.press('ArrowDown')

@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { ServerBlockNoteEditor } from '@blocknote/server-util'
 import { HocuspocusProvider } from '@hocuspocus/provider'
 import { DOCUMENT_RESET_CODE, SPEC_SECTIONS } from '@repo/core'
-import { schema } from '@repo/db'
+import { purgeTrashedFiles, schema } from '@repo/db'
 import { eq } from 'drizzle-orm'
 import type { Agent } from 'supertest'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -12,7 +12,7 @@ import * as Y from 'yjs'
 import { createDocumentSync, type DocumentSync } from '../src/document-sync'
 import { createRealtime, type Realtime } from '../src/realtime'
 import { APP_URL } from './env'
-import { addMember, createTestApp, setUp, signIn } from './harness'
+import { addMember, ADMIN, createTestApp, setUp, signIn } from './harness'
 
 const t = createTestApp()
 let server: Server
@@ -30,6 +30,7 @@ beforeAll(async () => {
     publish: (organizationId, message) => t.published.push({ organizationId, message }),
   })
   sync.attach(server)
+  t.live.read = (documentId) => sync.read(documentId)
   await new Promise<void>((resolve) => server.listen(0, resolve))
   socketUrl = `ws://localhost:${(server.address() as AddressInfo).port}/ws/documents`
 })
@@ -512,5 +513,176 @@ describe('documents of reference', () => {
     await gil.get(`${base()}/spec/files`).expect(404)
     await gil.post(`${base()}/spec/files`).send({ fileId: body.id }).expect(403)
     await zoe.get(`${base()}/spec/files`).expect(404)
+  })
+})
+
+describe('versions of the cahier des charges', () => {
+  const base = () => `/api/projects/${project.id}`
+  const versions = async (agent: Agent) =>
+    (await agent.get(`${base()}/spec/versions`).expect(200)).body as {
+      versions: {
+        id: string
+        number: number | null
+        status: string
+        fromLaunch: boolean
+        canDecide: boolean
+        canCancel: boolean
+        files: { fileId: string; name: string; version: number }[]
+        validations: { decision: string; comment: string | null }[]
+      }[]
+      changed: boolean
+      blank: boolean
+      canRequest: boolean
+      direct: boolean
+    }
+  const drop = (name: string, content: string) =>
+    lea
+      .post(`${base()}/spec/files/upload?${new URLSearchParams({ name })}`)
+      .set('Content-Type', 'application/octet-stream')
+      .send(Buffer.from(content))
+      .expect(201)
+  const start = async () => {
+    await lea.post(`${base()}/spec`).send({ blank: true }).expect(201)
+    return (await drop('appel-offres.txt', 'premier')).body as { id: string }
+  }
+  /** Tom becomes an approver of the project: requests of others are his to decide. */
+  const tomApproves = async () => {
+    const [tomRow] = await t.db.select().from(schema.user).where(eq(schema.user.email, TOM.email))
+    await lea.patch(`${base()}/members/${tomRow!.id}`).send({ role: 'approver' }).expect(200)
+  }
+  const ask = (agent: Agent, body: object = {}) => agent.post(`${base()}/spec/versions`).send(body)
+  const decide = (agent: Agent, id: string, body: object) =>
+    agent.post(`${base()}/spec/versions/${id}/decisions`).send(body)
+
+  it('has nothing to validate with the sections alone', async () => {
+    await lea.post(`${base()}/spec`).expect(201)
+    expect(await versions(lea)).toMatchObject({ blank: true, versions: [] })
+    await ask(lea, { decision: 'approve' }).expect(409, { error: 'nothing_to_validate' })
+  })
+
+  it('lets the manager validate directly when no one else would, then only a change', async () => {
+    await start()
+    expect(await versions(lea)).toMatchObject({ direct: true, canRequest: true, changed: true })
+    await ask(lea).expect(409, { error: 'validate_directly' })
+    const { body } = await ask(lea, { decision: 'approve' }).expect(201)
+    expect(body).toMatchObject({ status: 'approved', number: 1 })
+    expect(await versions(lea)).toMatchObject({ changed: false })
+    await ask(lea, { decision: 'approve' }).expect(409, { error: 'unchanged' })
+    await drop('appel-offres.txt', 'rectificatif')
+    expect(await versions(lea)).toMatchObject({ changed: true })
+    expect((await ask(lea, { decision: 'approve' }).expect(201)).body.number).toBe(2)
+  })
+
+  it('waits for the approver, who refuses with a comment or approves', async () => {
+    await tomApproves()
+    await start()
+    await ask(lea, { decision: 'approve' }).expect(403)
+    const first = (await ask(lea, { message: 'À relire' }).expect(201)).body
+    expect(t.emails.at(-1)).toMatchObject({ template: 'gate-requested', to: TOM.email })
+    await ask(lea).expect(409, { error: 'version_pending' })
+    await decide(lea, first.id, { decision: 'approve' }).expect(403)
+    expect((await versions(tom)).versions[0]).toMatchObject({ canDecide: true })
+    const awaiting = (await tom.get('/api/projects/awaiting').expect(200)).body.gates
+    expect(awaiting).toMatchObject([{ id: first.id, kind: 'spec' }])
+    await decide(tom, first.id, { decision: 'reject' }).expect(400, { error: 'comment_required' })
+    await decide(tom, first.id, { decision: 'reject', comment: 'Il manque le budget' }).expect(
+      200,
+      {
+        status: 'rejected',
+      },
+    )
+    expect(t.emails.at(-1)).toMatchObject({ template: 'gate-decided', to: LEA.email })
+    const second = (await ask(lea).expect(201)).body
+    await decide(tom, second.id, { decision: 'approve' }).expect(200, { status: 'approved' })
+    await decide(tom, second.id, { decision: 'approve' }).expect(409, {
+      error: 'version_not_pending',
+    })
+    expect((await versions(lea)).versions).toMatchObject([
+      { number: 1, status: 'approved' },
+      { number: null, status: 'rejected', validations: [{ comment: 'Il manque le budget' }] },
+    ])
+    const actions = (await t.auditLog()).map((entry) => entry.action)
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        'document.validation_requested',
+        'document.version_rejected',
+        'document.version_approved',
+      ]),
+    )
+  })
+
+  it('lets the requester withdraw, and keeps readers and guests out', async () => {
+    await tomApproves()
+    await start()
+    const { body } = await ask(lea).expect(201)
+    await eve.post(`${base()}/spec/versions/${body.id}/cancel`).expect(403)
+    expect(await versions(eve)).toMatchObject({ canRequest: false })
+    await decide(eve, body.id, { decision: 'approve' }).expect(403)
+    await gil.get(`${base()}/spec/versions`).expect(404)
+    await gil.get(`${base()}/spec/versions/${body.id}`).expect(404)
+    await lea.post(`${base()}/spec/versions/${body.id}/cancel`).expect(204)
+    await decide(tom, body.id, { decision: 'approve' }).expect(409, {
+      error: 'version_not_pending',
+    })
+  })
+
+  it('keeps the exact file a version saw, which the trash cannot erase', async () => {
+    const file = await start()
+    const { body } = await ask(lea, { decision: 'approve' }).expect(201)
+    await drop('appel-offres.txt', 'rectificatif')
+    const frozen = `${base()}/spec/versions/${body.id}/files/${file.id}/content`
+    const read = async (agent: Agent) => {
+      const res = await agent
+        .get(frozen)
+        .buffer(true)
+        .parse((response, done) => {
+          const chunks: Buffer[] = []
+          response.on('data', (chunk: Buffer) => chunks.push(chunk))
+          response.on('end', () => done(null, Buffer.concat(chunks)))
+        })
+        .expect(200)
+      return String(res.body)
+    }
+    expect(await read(eve)).toBe('premier')
+    await gil.get(frozen).expect(404)
+    await lea.delete(`${base()}/files/${file.id}`).expect(204)
+    expect(await read(lea)).toBe('premier')
+    await lea
+      .post('/api/trash/delete')
+      .send({ items: [{ type: 'file', id: file.id }] })
+      .expect(409, { error: 'file_held' })
+    await lea.post('/api/trash/delete').send({ all: true }).expect(200, { deleted: 0, kept: 1 })
+    const later = new Date(Date.now() + 90 * 86_400_000)
+    expect(await purgeTrashedFiles(t.db, { storages: t.storages, now: later })).toBe(0)
+    expect(await read(lea)).toBe('premier')
+    // The whole project still goes, versions and all.
+    await lea.post(`${base()}/trash`).expect(204)
+    await lea
+      .post('/api/trash/delete')
+      .send({ items: [{ type: 'project', id: project.id }] })
+      .expect(200)
+    expect(await t.db.select().from(schema.documentVersion)).toEqual([])
+  })
+
+  it('photographs what is on screen, before the live editor saved it', async () => {
+    const { body } = await lea.post(`${base()}/spec`).expect(201)
+    const live = await openLive(body.document.id, cookieOf(lea))
+    live.write('Tapé à l’instant')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    const version = (await ask(lea, { decision: 'approve' }).expect(201)).body
+    const seen = (await lea.get(`${base()}/spec/versions/${version.id}`).expect(200)).body
+    expect(textOf(seen.content)).toContain('Tapé à l’instant')
+    live.close()
+  })
+
+  it('is frozen with the launch the direction approves', async () => {
+    const admin = await signIn(t, ADMIN.email, ADMIN.password)
+    await admin.patch('/api/organization/validations').send({ launchApproval: true }).expect(200)
+    await start()
+    const gate = (await lea.post(`${base()}/gates`).send({}).expect(201)).body
+    await eve.post(`${base()}/gates/${gate.id}/decisions`).send({ decision: 'approve' }).expect(200)
+    expect((await versions(lea)).versions).toMatchObject([
+      { number: 1, status: 'approved', fromLaunch: true, files: [{ name: 'appel-offres.txt' }] },
+    ])
   })
 })

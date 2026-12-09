@@ -172,8 +172,16 @@ function Home() {
                       </div>
                     </div>
                     <Link
-                      to="/projets/$projectId/validations/$gateId"
-                      params={{ projectId: gate.projectId, gateId: gate.id }}
+                      {...(gate.kind === 'spec'
+                        ? {
+                            to: '/projets/$projectId/cahier-des-charges' as const,
+                            params: { projectId: gate.projectId },
+                            search: { version: gate.id },
+                          }
+                        : {
+                            to: '/projets/$projectId/validations/$gateId' as const,
+                            params: { projectId: gate.projectId, gateId: gate.id },
+                          })}
                       className={buttonVariants({ size: 'sm' })}
                     >
                       Examiner

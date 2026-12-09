@@ -1,3 +1,4 @@
+import type { LiveReader } from '../src/http/spec-versions'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -53,6 +54,8 @@ export function createTestApp() {
     audit,
     rateLimit: false,
   })
+  /** The live documents, when a test file runs them (documents.test.ts). */
+  const live: { read?: LiveReader } = {}
   /** Realtime messages the API published, by organization. */
   const published: { organizationId: string; message: Record<string, unknown> }[] = []
   const app = createApp({
@@ -66,6 +69,7 @@ export function createTestApp() {
         emails.push(job)
       },
       appUrl: APP_URL,
+      liveDocument: (documentId) => live.read?.(documentId),
       storages,
       enqueueStorageMigration: async (job) => {
         storageJobs.push(job)
@@ -78,6 +82,7 @@ export function createTestApp() {
 
   return {
     app,
+    live,
     auth,
     db,
     emails,

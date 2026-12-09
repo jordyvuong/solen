@@ -1,6 +1,8 @@
-import type { DocumentBlock, DocumentKind } from '@repo/core'
+import type { DocumentBlock, DocumentKind, VersionStatus } from '@repo/core'
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
+  boolean,
   customType,
   index,
   integer,
@@ -79,5 +81,60 @@ export const documentFile = pgTable(
   (table) => [
     primaryKey({ columns: [table.documentId, table.fileId] }),
     index('document_file_file_id_idx').on(table.fileId),
+  ],
+)
+
+/**
+ * A validation of a document (ADR 0008, decision 12): the photograph taken when it was
+ * asked for. Approved, it is version `number`, never changed. Decisions: `validation`.
+ */
+export const documentVersion = pgTable(
+  'document_version',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...owners,
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => document.id, { onDelete: 'cascade' }),
+    /** 1, 2…: given on approval, null until then and for what was refused or withdrawn. */
+    number: integer('number'),
+    status: text('status').$type<VersionStatus>().notNull().default('pending'),
+    /** Frozen by the approval of the project's launch, not by a request of its own. */
+    fromLaunch: boolean('from_launch').notNull().default(false),
+    content: jsonb('content').$type<DocumentBlock[]>().notNull(),
+    message: text('message'),
+    requestedBy: text('requested_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('document_version_document_id_idx').on(table.documentId, table.createdAt),
+    uniqueIndex('document_version_number_idx').on(table.documentId, table.number),
+    uniqueIndex('document_version_one_pending_idx')
+      .on(table.documentId)
+      .where(sql`${table.status} = 'pending'`),
+  ],
+)
+
+/**
+ * The documents of reference as a version saw them: which version of which file. While the
+ * version waits or stands, the file cannot be erased from the trash.
+ */
+export const documentVersionFile = pgTable(
+  'document_version_file',
+  {
+    ...owners,
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => documentVersion.id, { onDelete: 'cascade' }),
+    fileId: uuid('file_id').references(() => projectFile.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    fileVersion: integer('file_version').notNull(),
+    size: bigint('size', { mode: 'number' }).notNull(),
+    contentType: text('content_type').notNull(),
+  },
+  (table) => [
+    index('document_version_file_version_id_idx').on(table.versionId),
+    index('document_version_file_file_id_idx').on(table.fileId),
   ],
 )

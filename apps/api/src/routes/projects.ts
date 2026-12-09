@@ -40,6 +40,7 @@ import { validationSettings } from '../http/settings'
 import { awaitingGates, gateDetails, registerGateRoutes } from './project-gates'
 import { registerDocumentRoutes } from './documents'
 import { assignedTasks, doneThisWeek, registerTaskRoutes } from './tasks'
+import { awaitingVersions, type LiveReader } from '../http/spec-versions'
 import { HttpError, parseBody } from '../http/errors'
 import {
   loadEditableProject,
@@ -134,6 +135,7 @@ export function projectsRouter({
   publish = () => {},
   enqueueEmail = async () => {},
   appUrl = '',
+  liveDocument,
   storages,
   scanner,
   fileMaxBytes = DEFAULT_FILE_MAX_MB * 1024 * 1024,
@@ -143,6 +145,7 @@ export function projectsRouter({
   publish?: Publish
   enqueueEmail?: (job: EmailJob) => Promise<void>
   appUrl?: string
+  liveDocument?: LiveReader
   /** Where each organization's files live; without it, the file routes are not mounted. */
   storages?: StorageResolver
   /** The antivirus; without it, no file routes either (nothing goes in unchecked). */
@@ -377,7 +380,10 @@ export function projectsRouter({
   /** Requests awaiting the caller's decision, across projects ("Ce qui m'attend"). */
   router.get('/awaiting', async (_req, res) => {
     const s = await scope(res)
-    res.json({ gates: await awaitingGates(db, s) })
+    const [gates, versions] = await Promise.all([awaitingGates(db, s), awaitingVersions(db, s)])
+    res.json({
+      gates: [...gates, ...versions].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+    })
   })
 
   router.post('/', async (req, res) => {
@@ -871,9 +877,18 @@ export function projectsRouter({
     res.status(204).end()
   })
 
-  registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl })
+  registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl, liveDocument })
   registerTaskRoutes(router, { db, scope, audited, notify })
-  registerDocumentRoutes(router, { db, scope, publish })
+  registerDocumentRoutes(router, {
+    db,
+    scope,
+    publish,
+    audited,
+    notify,
+    enqueueEmail,
+    appUrl,
+    liveDocument,
+  })
   if (storages && scanner) {
     registerFileRoutes(router, {
       db,

@@ -29,6 +29,7 @@ export {
   purgeTrashedProjects,
   purgeTrashedTasks,
   type Deleter,
+  heldInTrash,
 } from './maintenance'
 
 export function createDb(url: string) {

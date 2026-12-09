@@ -57,6 +57,7 @@ const app = createApp({
     },
     enqueueEmail: emails.enqueueEmail,
     appUrl: env.APP_URL,
+    liveDocument: (documentId) => documents.read(documentId),
     storages: createStorageResolver(db, env.STORAGE_HOST),
     enqueueStorageMigration: storageJobs.enqueueStorageMigration,
     scanner,

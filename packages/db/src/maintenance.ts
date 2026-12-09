@@ -177,6 +177,52 @@ async function deleteTrashedProjects(
 }
 
 /**
+ * Files and folders of the trash that cannot be erased: a version of the cahier des charges,
+ * approved or waiting, holds one of the files (or the folder does).
+ */
+export async function heldInTrash(
+  db: Pick<Database, 'select'>,
+  { fileIds, folderIds }: { fileIds: string[]; folderIds: string[] },
+) {
+  const held = { files: new Set<string>(), folders: new Set<string>() }
+  if (fileIds.length === 0 && folderIds.length === 0) return held
+  const rows = await db
+    .select({
+      fileId: schema.projectFile.id,
+      folderId: schema.projectFile.folderId,
+      projectId: schema.projectFile.projectId,
+    })
+    .from(schema.documentVersionFile)
+    .innerJoin(
+      schema.documentVersion,
+      eq(schema.documentVersion.id, schema.documentVersionFile.versionId),
+    )
+    .innerJoin(schema.projectFile, eq(schema.projectFile.id, schema.documentVersionFile.fileId))
+    .where(inArray(schema.documentVersion.status, ['pending', 'approved']))
+  if (rows.length === 0) return held
+  const wanted = new Set(fileIds)
+  for (const row of rows) if (wanted.has(row.fileId)) held.files.add(row.fileId)
+  if (folderIds.length === 0) return held
+  const folders = await db
+    .select({ id: schema.projectFolder.id, parentId: schema.projectFolder.parentId })
+    .from(schema.projectFolder)
+    .where(
+      inArray(
+        schema.projectFolder.projectId,
+        rows.map((row) => row.projectId),
+      ),
+    )
+  const parents = new Map(folders.map((folder) => [folder.id, folder.parentId]))
+  const asked = new Set(folderIds)
+  for (const row of rows) {
+    for (let id = row.folderId; id; id = parents.get(id) ?? null) {
+      if (asked.has(id)) held.folders.add(id)
+    }
+  }
+  return held
+}
+
+/**
  * Deletes for good the files and folders left in a project's trash longer than
  * TRASH_RETENTION_DAYS, with their versions; a folder takes what it holds. Each
  * one leaves an audit entry in the same transaction. Returns how many items went.
@@ -268,18 +314,25 @@ async function deleteTrashedFiles(
         .where(and(isNotNull(schema.projectFolder.deletedAt), whereFolders))
         .for('update'),
     ])
-    const files = await deletable(
+    const allFiles = await deletable(
       tx,
       storages,
       deleter,
       selectedFiles.map((row) => ({ ...row, organizationId: row.file.organizationId })),
     )
-    const folders = await deletable(
+    const allFolders = await deletable(
       tx,
       storages,
       deleter,
       selectedFolders.map((row) => ({ ...row, organizationId: row.folder.organizationId })),
     )
+    // What a version of the cahier des charges holds stays, whoever asks.
+    const kept = await heldInTrash(tx, {
+      fileIds: allFiles.map((row) => row.file.id),
+      folderIds: allFolders.map((row) => row.folder.id),
+    })
+    const files = allFiles.filter((row) => !kept.files.has(row.file.id))
+    const folders = allFolders.filter((row) => !kept.folders.has(row.folder.id))
     if (files.length === 0 && folders.length === 0) return 0
 
     const remove = (organizationId: string, ...paths: string[]) => {

@@ -144,7 +144,8 @@ export function personName(project: Project, userId: string | null, viewerId: st
 /** A request awaiting the viewer's decision (GET /api/projects/awaiting). */
 export interface AwaitingGate {
   id: string
-  kind: GateKind
+  /** `spec`: a validation of the cahier des charges; `id` is then the version asked. */
+  kind: GateKind | 'spec'
   phaseId: string | null
   message: string | null
   createdAt: string
@@ -165,6 +166,7 @@ export const awaitingQuery = queryOptions({
 
 /** "Passer de Production à Recette", "Lancer le projet", "Recette du projet". */
 export function awaitingTitle(gate: AwaitingGate) {
+  if (gate.kind === 'spec') return 'Valider le cahier des charges'
   if (gate.kind === 'launch') return 'Lancer le projet'
   if (gate.kind === 'acceptance') return 'Valider la recette'
   return `Passer de ${gate.phaseName ?? 'la phase'} à ${gate.nextPhaseName ?? 'la recette'}`

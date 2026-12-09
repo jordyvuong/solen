@@ -6,17 +6,16 @@ import {
   SPEC_TITLE,
   specTemplate,
 } from '@repo/core'
-import { schema, type Database } from '@repo/db'
+import { schema } from '@repo/db'
 import { and, eq } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
 import { HttpError, parseBody } from '../http/errors'
-import { loadProject, type Scope } from '../http/projects'
+import { loadProject } from '../http/projects'
+import { registerVersionRoutes, type VersionContext } from './document-versions'
 
 /** What the document routes share with the projects router. */
-export interface DocumentContext {
-  db: Database
-  scope: (res: Response) => Promise<Scope>
+export interface DocumentContext extends VersionContext {
   /** Tells the organization's open tabs that a document changed. */
   publish: (organizationId: string, message: Record<string, unknown>) => void
 }
@@ -57,7 +56,10 @@ const documentColumns = {
  * with a block editor. The team writes, the direction reads, guests do not see it.
  * The text is written through the live socket (document-sync.ts), not through these routes.
  */
-export function registerDocumentRoutes(router: Router, { db, scope, publish }: DocumentContext) {
+export function registerDocumentRoutes(router: Router, context: DocumentContext) {
+  const { db, scope, publish } = context
+  registerVersionRoutes(router, context)
+
   /** The project, if the caller may read its documents (404 else: no hint that it exists). */
   async function projectFor(res: Response, projectId: string) {
     const s = await scope(res)

@@ -28,6 +28,14 @@ La v0.2 ajoute les documents : le cahier des charges d'abord, puis les comptes r
 
 11. **Documents de référence** (2026-12-05). Un cahier des charges n'est pas toujours écrit dans Ariane : un appel d'offres ou le document du client en tient lieu. Des fichiers du projet se rattachent au cahier des charges (`document_file`), déposés depuis la page (rangés dans le dossier « Cahier des charges », même nom = nouvelle version) ou choisis parmi ceux du projet ; ils font foi avec le texte, qui sert à ce qu'ils ne disent pas (compréhension, précisions, écarts) et peut rester vide (« Partir d'un document reçu »). Un retrait ne touche pas au fichier. Droits : ceux du document ; routes `/api/projects/:id/spec/files`, communes avec les fichiers d'une tâche. Pas de conversion d'un PDF en blocs : sur un appel d'offres le résultat serait peu fiable, et un texte faux qui fait foi est pire que pas de texte.
 
+12. **Validation et versions** (2026-12-05).
+    - **Demander la validation photographie** le texte (celui à l'écran, même pas encore enregistré) et la version exacte de chaque document de référence (`document_version`, `document_version_file`). Les valideurs jugent cette photo ; l'équipe continue d'écrire. Approuvée, elle devient la version 1, 2… et ne change plus ; une demande refusée ou retirée reste consultable, sans numéro.
+    - **Qui décide** : les règles de la recette (ADR 0004). L'équipe demande, les valideurs du projet décident et doivent tous approuver, jamais sur leur propre demande ; un refus exige un commentaire ; sans personne d'autre pour décider, le chef de projet valide directement (auto-validation tracée). Pas de « validé avec réserves » : un document à corriger se corrige et se redemande. Une seule demande en attente par document, indépendante de la porte en attente sur le projet.
+    - **Lancement** : quand l'organisation demande l'approbation du lancement, l'approuver fige aussi le cahier des charges (une demande encore en attente est retirée) ; vide ou inchangé, rien n'est figé et le lancement passe quand même. Sans ce réglage, démarrer reste libre.
+    - **Rien à valider** : sections vides sans document de référence (409 `nothing_to_validate`), ou rien de changé depuis la version en vigueur (409 `unchanged`).
+    - **Fichiers retenus** : tant qu'une version en attente ou validée le montre, un fichier peut aller à la corbeille mais pas en être effacé (ni à la main, 409 `file_held`, ni par la purge de nuit, ni avec son dossier) ; la version continue de le servir. Effacer le projet entier emporte tout.
+    - **Traces** : journal d'audit (demande, retrait, décisions, version figée), mêmes e-mails que les portes, « Ce qui m'attend » liste les demandes à décider. La lecture d'une version et la décision se font sur la page du cahier des charges (`?version=`, V valide, R refuse).
+
 ## Limites connues
 
 - Hocuspocus tient les documents ouverts en mémoire du processus de l'API : une seule instance de l'API. Plusieurs instances demanderont l'extension Redis de Hocuspocus (Redis est déjà là).
@@ -39,4 +47,4 @@ La v0.2 ajoute les documents : le cahier des charges d'abord, puis les comptes r
 
 ## À venir
 
-Versions figées (qui figeront aussi la version de chaque document de référence, et empêcheront de l'effacer) et comparaison avec la porte « cahier des charges validé en version 1 », exigences liées aux tâches et aux critères, comptes rendus, commentaires, notifications.
+Comparaison de deux versions, exigences liées aux tâches et aux critères, comptes rendus, commentaires, notifications.

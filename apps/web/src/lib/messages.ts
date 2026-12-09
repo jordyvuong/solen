@@ -67,6 +67,14 @@ const AUTH_MESSAGES: Record<string, string> = {
   not_accepted: 'La recette doit être validée avant de clôturer le projet.',
   already_accepted: 'La recette de ce projet est déjà validée.',
   no_gate_to_request: 'Il n’y a rien à faire valider à cette étape du projet.',
+  nothing_to_validate: 'Écrivez le texte ou ajoutez un document de référence avant de valider.',
+  unchanged: 'Rien n’a changé depuis la dernière version validée.',
+  version_pending: 'Une validation du cahier des charges est déjà en attente.',
+  version_not_pending: 'Cette demande a déjà été décidée ou retirée.',
+  document_unreadable:
+    'Le texte en cours ne peut pas être lu. Rechargez la page, puis demandez à nouveau.',
+  file_held:
+    'Ce fichier est retenu par une version du cahier des charges : il ne peut pas être effacé.',
   validate_directly: 'Personne d’autre ne valide cette phase : validez-la directement.',
   no_current_phase: 'Aucune phase n’est en cours.',
   too_many_criteria: 'Une phase compte au plus 20 critères.',

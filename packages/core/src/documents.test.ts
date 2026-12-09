@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   blankSpec,
+  isBlankPhotograph,
+  samePhotograph,
   canEditDocuments,
   canReadDocuments,
   documentBytes,
@@ -96,5 +98,29 @@ describe('documentBytes', () => {
     expect(documentBytes('€')).toBe(5)
     expect(documentBytes('😀')).toBe(6)
     expect(documentBytes([])).toBe(2)
+  })
+})
+
+describe('photographs of a version', () => {
+  const file = { fileId: 'f', version: 1 }
+  const written = [{ id: 'a', type: 'paragraph', content: [{ type: 'text', text: 'x' }] }]
+
+  it('is blank with the sections alone, not with text or a document of reference', () => {
+    expect(isBlankPhotograph({ content: specTemplate(), files: [] })).toBe(true)
+    expect(isBlankPhotograph({ content: blankSpec(), files: [] })).toBe(true)
+    expect(isBlankPhotograph({ content: blankSpec(), files: [file] })).toBe(false)
+    expect(isBlankPhotograph({ content: written, files: [] })).toBe(false)
+    const nested = [{ id: 'h', type: 'heading', content: [], children: written }]
+    expect(isBlankPhotograph({ content: nested, files: [] })).toBe(false)
+    const table = [{ id: 't', type: 'table', content: { type: 'tableContent', rows: [] } }]
+    expect(isBlankPhotograph({ content: table, files: [] })).toBe(false)
+  })
+
+  it('compares text and files, whatever the order of keys and files', () => {
+    const a = { content: written, files: [file, { fileId: 'g', version: 2 }] }
+    const reordered = [{ content: [{ text: 'x', type: 'text' }], type: 'paragraph', id: 'a' }]
+    expect(samePhotograph(a, { content: reordered, files: [...a.files].reverse() })).toBe(true)
+    expect(samePhotograph(a, { ...a, files: [file, { fileId: 'g', version: 3 }] })).toBe(false)
+    expect(samePhotograph(a, { ...a, content: blankSpec() })).toBe(false)
   })
 })

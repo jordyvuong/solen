@@ -746,6 +746,40 @@ export function registerFileRoutes(
   })
 
   /**
+   * A document of reference as a version of the cahier des charges saw it: that version of
+   * the file, even replaced since, or in the trash. For whoever reads the documents.
+   */
+  router.get('/:projectId/spec/versions/:versionId/files/:fileId/content', async (req, res) => {
+    const { project, access } = await projectFor(res, req.params.projectId, false)
+    const { versionId, fileId } = req.params
+    if (!canReadDocuments(access) || !UUID.test(versionId) || !UUID.test(fileId)) {
+      throw new HttpError(404, 'not_found')
+    }
+    const [held] = await db
+      .select({ number: schema.documentVersionFile.fileVersion })
+      .from(schema.documentVersionFile)
+      .where(
+        and(
+          eq(schema.documentVersionFile.versionId, versionId),
+          eq(schema.documentVersionFile.fileId, fileId),
+          eq(schema.documentVersionFile.projectId, project.id),
+        ),
+      )
+      .limit(1)
+    if (!held) throw new HttpError(404, 'not_found')
+    const file = await loadFile(project.id, fileId)
+    if (!project.filesDir) throw new HttpError(404, 'not_found')
+    const version = await loadVersion(file, String(held.number))
+    const tree = treeOf(await folderRows(db, project.id))
+    serve(res, await storage.read(versionLocation(project.filesDir, tree, file, version)), {
+      name: version.name,
+      size: version.size,
+      contentType: version.contentType,
+      download: req.query.download === 'true',
+    })
+  })
+
+  /**
    * Brings back an old version: its contents become a new version on top, so
    * nothing is lost, the version it replaces included.
    */

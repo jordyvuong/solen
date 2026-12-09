@@ -405,6 +405,11 @@ export function createDocumentSync({
 
   return {
     attach,
+    /** The text of an open document, ahead of its last save (see `LiveReader`). */
+    read(documentId: string) {
+      const document = hocuspocus.documents.get(documentId)
+      return document ? blocksOf(document) : undefined
+    },
     /** Re-checks the connections now (otherwise every minute). */
     recheck,
     /** What the API publishes: a change of project or members may change who reads or writes. */

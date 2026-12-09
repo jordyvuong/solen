@@ -16,6 +16,9 @@ import { useState } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
 import { DocumentEditor } from '#components/document-editor'
 import { SpecReferences } from '#components/spec-references'
+import { RequestValidation, VersionMenu } from '#components/spec-version-bar'
+import { SpecVersionView } from '#components/spec-version-view'
+import { specVersionsQuery, type Versions } from '#lib/document-versions'
 import { initials } from '#lib/projects'
 import { useLiveDocument } from '#lib/live-document'
 import { SpecIcon } from '#components/icons'
@@ -27,11 +30,15 @@ import { projectQuery } from '#lib/projects'
 
 export const Route = createFileRoute('/_app/projets/$projectId_/cahier-des-charges')({
   staticData: { title: 'Projets' },
+  // `?version=<id>` reads a version (or a request) again, as it was photographed.
+  validateSearch: (search: Record<string, unknown>): { version?: string } =>
+    typeof search.version === 'string' && search.version ? { version: search.version } : {},
   loader: async ({ context, params }) => {
     try {
       const [project] = await Promise.all([
         context.queryClient.ensureQueryData(projectQuery(params.projectId)),
         context.queryClient.ensureQueryData(specQuery(params.projectId)),
+        context.queryClient.ensureQueryData(specVersionsQuery(params.projectId)),
       ])
       return { crumb: project.name, section: 'Cahier des charges' }
     } catch (error) {
@@ -59,6 +66,8 @@ export const Route = createFileRoute('/_app/projets/$projectId_/cahier-des-charg
  */
 function SpecPage() {
   const { projectId } = Route.useParams()
+  const { version } = Route.useSearch()
+  const { data: versions } = useQuery(specVersionsQuery(projectId))
   const queryClient = useQueryClient()
   const { data: spec } = useQuery(specQuery(projectId))
   const { data: project } = useQuery(projectQuery(projectId))
@@ -93,6 +102,7 @@ function SpecPage() {
             {canEdit ? STATE_LABEL[state] : 'Lecture seule'}
           </span>
         ) : null}
+        {document && versions ? <VersionMenu projectId={projectId} data={versions} /> : null}
         <span className="flex-1" />
         {collaborators.length > 0 ? (
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -120,10 +130,13 @@ function SpecPage() {
               Comparer avec une version
               <SoonTag className="ml-1" />
             </Button>
-            <Button variant="outline" size="sm" disabled>
-              Demander la validation
-              <SoonTag className="ml-1" />
-            </Button>
+            {versions ? (
+              <RequestValidation
+                projectId={projectId}
+                data={versions}
+                saving={state === 'saving'}
+              />
+            ) : null}
           </>
         ) : null}
       </div>
@@ -131,7 +144,14 @@ function SpecPage() {
         <div className="mx-auto flex w-full max-w-[1000px] items-start gap-12">
           <div className="min-w-0 flex-1">
             <div className="mx-auto w-full max-w-3xl">
-              {document ? (
+              {document && version && versions ? (
+                <SpecVersionView
+                  projectId={projectId}
+                  versionId={version}
+                  data={versions}
+                  onOutline={setOutline}
+                />
+              ) : document ? (
                 <>
                   <header className="mb-8">
                     <h1 className="text-3xl leading-tight font-bold tracking-tight">
@@ -142,6 +162,7 @@ function SpecPage() {
                       {when(document.updatedAt)}
                     </p>
                   </header>
+                  {versions ? <LastRefusal projectId={projectId} data={versions} /> : null}
                   <SpecReferences projectId={projectId} canEdit={canEdit} />
                   {live && synced ? (
                     <DocumentEditor
@@ -203,6 +224,27 @@ function SpecPage() {
         </div>
       </div>
     </>
+  )
+}
+
+/** The last request was refused and nothing was asked since: say why, above the text. */
+function LastRefusal({ projectId, data }: { projectId: string; data: Versions }) {
+  const last = data.versions.find((version) => version.status !== 'cancelled')
+  if (last?.status !== 'rejected') return null
+  const refusal = last.validations.find((v) => v.decision === 'reject')
+  return (
+    <p className="mb-6 rounded-lg border border-destructive/40 px-3.5 py-2.5 text-sm">
+      Dernière demande refusée par {refusal?.approverName ?? 'un ancien membre'} : «{' '}
+      {refusal?.comment} »{' '}
+      <Link
+        to="/projets/$projectId/cahier-des-charges"
+        params={{ projectId }}
+        search={{ version: last.id }}
+        className="underline underline-offset-4"
+      >
+        Voir ce qui a été refusé
+      </Link>
+    </p>
   )
 }
 

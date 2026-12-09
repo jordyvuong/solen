@@ -76,6 +76,11 @@ export function onDocumentChanged(queryClient: QueryClient, change: DocumentChan
     return
   }
   const document = current!.document!
+  // The text was the version in force: from now on it differs, the bar says so.
+  const versions = queryClient.getQueryData<{ changed: boolean }>([...queryKey, 'versions'])
+  if (versions && !versions.changed) {
+    void queryClient.invalidateQueries({ queryKey: [...queryKey, 'versions'], exact: true })
+  }
   queryClient.setQueryData<SpecView>(queryKey, {
     ...current!,
     document: {

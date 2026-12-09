@@ -17,6 +17,7 @@ import { membersRouter } from './routes/members'
 import { organizationRouter } from './routes/organization'
 import { storageRouter } from './routes/storage'
 import { projectsRouter, type Publish } from './routes/projects'
+import type { LiveReader } from './http/spec-versions'
 import { setupRouter } from './routes/setup'
 import { linksRouter } from './routes/links'
 import { trashRouter } from './routes/trash'
@@ -38,6 +39,8 @@ export interface AppDeps {
     enqueueEmail?: (job: EmailJob) => Promise<void>
     /** Public URL of the app, for the links in those emails. */
     appUrl?: string
+    /** The documents open in the live editor (document-sync.ts): their text ahead of the save. */
+    liveDocument?: LiveReader
     /** Where each organization's files live (@repo/storage), and the largest one accepted, in bytes. */
     storages?: StorageResolver
     /** Hands an organization's storage change to the worker, which copies the files. */

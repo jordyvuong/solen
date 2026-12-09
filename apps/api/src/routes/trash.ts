@@ -17,6 +17,7 @@ import {
   type Database,
   type Deleter,
   type StorageResolver,
+  heldInTrash,
 } from '@repo/db'
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { Router, type Request, type Response } from 'express'
@@ -269,6 +270,19 @@ export function trashRouter({
       })
     }
 
+    // A file the cahier des charges was validated on stays: picked by hand it is refused,
+    // emptying the trash passes over it. A project erased takes everything.
+    const erased = new Set(
+      chosen.filter((item) => item.type === 'project').map((item) => item.projectId),
+    )
+    const idsOf = (type: TrashType) =>
+      chosen.filter((item) => item.type === type && !erased.has(item.projectId)).map((i) => i.id)
+    const held = await heldInTrash(db, { fileIds: idsOf('file'), folderIds: idsOf('folder') })
+    const isHeld = (item: TrashItem) => held.files.has(item.id) || held.folders.has(item.id)
+    const kept = chosen.filter(isHeld).length
+    if (kept > 0 && !('all' in body)) throw new HttpError(409, 'file_held')
+    chosen = chosen.filter((item) => !isHeld(item))
+
     const session = sessionOf(res)
     const deleter: Deleter = {
       organizationId: s.organizationId,
@@ -299,7 +313,7 @@ export function trashRouter({
     for (const projectId of new Set(chosen.map((item) => item.projectId))) {
       publish(s.organizationId, { type: 'project.changed', projectId })
     }
-    res.json({ deleted })
+    res.json({ deleted, kept })
   })
 
   return router

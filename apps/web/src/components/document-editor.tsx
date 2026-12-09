@@ -15,6 +15,7 @@ import '@blocknote/shadcn/style.css'
 import { presenceColor } from '@repo/core'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
+import { outlineOf } from '#lib/document-outline'
 import type { OutlineItem } from '#lib/documents'
 import { FRAGMENT, type LiveDocument } from '#lib/live-document'
 import { meQuery } from '#lib/session'
@@ -122,18 +123,10 @@ export function DocumentEditor({
     [live],
   )
 
-  const publishOutline = useCallback(() => {
-    onOutline?.(
-      editor.document.flatMap((block) => {
-        if (block.type !== 'heading') return []
-        const text = (block.content as { type: string; text?: string }[])
-          .map((part) => (part.type === 'text' ? (part.text ?? '') : ''))
-          .join('')
-          .trim()
-        return text ? [{ id: block.id, text, level: Number(block.props.level) }] : []
-      }),
-    )
-  }, [editor, onOutline])
+  const publishOutline = useCallback(
+    () => onOutline?.(outlineOf(editor.document)),
+    [editor, onOutline],
+  )
   useEffect(publishOutline, [publishOutline])
 
   const dark =

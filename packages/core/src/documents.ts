@@ -149,3 +149,56 @@ export function presenceColor(userId: string): string {
   for (const character of userId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0
   return PRESENCE_COLORS[hash % PRESENCE_COLORS.length]!
 }
+
+/**
+ * A validation of the cahier des charges (ADR 0008, decision 12): asked for on a photograph
+ * of the text and of its documents of reference; approved, the photograph is version n.
+ */
+export const VERSION_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const
+export type VersionStatus = (typeof VERSION_STATUSES)[number]
+
+/** What a version photographs: the text, and which version of each file goes with it. */
+export interface Photograph {
+  content: readonly DocumentBlock[]
+  files: readonly { fileId: string; version: number }[]
+}
+
+/** Something is written under the headings: sections alone are a blank form. */
+function hasText(blocks: readonly DocumentBlock[]): boolean {
+  return blocks.some((block) => {
+    const { type, content, props, children } = block as DocumentBlock & {
+      content?: unknown
+      props?: { url?: unknown }
+    }
+    if (children && hasText(children)) return true
+    if (type === 'heading') return false
+    if (Array.isArray(content)) return content.length > 0
+    return Boolean(content) || Boolean(props?.url)
+  })
+}
+
+/** Nothing to judge: no text, no document of reference. */
+export function isBlankPhotograph({ content, files }: Photograph) {
+  return files.length === 0 && !hasText(content)
+}
+
+/** The same value whatever the order of the keys (the database does not keep it). */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  return `{${Object.entries(value)
+    .filter(([, entry]) => entry !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
+    .join(',')}}`
+}
+
+/** Nothing changed between two photographs: neither the text nor the files. */
+export function samePhotograph(a: Photograph, b: Photograph) {
+  const files = (photograph: Photograph) =>
+    photograph.files
+      .map((file) => `${file.fileId}:${file.version}`)
+      .sort()
+      .join(' ')
+  return files(a) === files(b) && canonical(a.content) === canonical(b.content)
+}

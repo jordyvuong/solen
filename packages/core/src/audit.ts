@@ -60,6 +60,11 @@ export const AUDIT_ACTIONS = [
   'storage.migration_started',
   'storage.migrated',
   'storage.migration_failed',
+  // The cahier des charges: a validation asked, withdrawn, and how it ended.
+  'document.validation_requested',
+  'document.validation_cancelled',
+  'document.version_approved',
+  'document.version_rejected',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

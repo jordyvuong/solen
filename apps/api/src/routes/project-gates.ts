@@ -37,6 +37,7 @@ import { HttpError, parseBody } from '../http/errors'
 import { loadEditableProject, loadProject, type Scope } from '../http/projects'
 import { sessionOf } from '../http/session'
 import { validationSettings } from '../http/settings'
+import { freezeAtLaunch, photographSpec, type LiveReader } from '../http/spec-versions'
 import { insertTasks } from '../http/tasks'
 
 /** What the gate routes share with the projects router. */
@@ -47,6 +48,7 @@ export interface GateContext {
   notify: (s: Scope, projectId: string) => void
   enqueueEmail: (job: EmailJob) => Promise<void>
   appUrl: string
+  liveDocument?: LiveReader
 }
 
 type Project = typeof schema.project.$inferSelect
@@ -186,7 +188,7 @@ export async function gateDetails(db: Database, projectId: string) {
 /** Criteria, approvers, gate requests and decisions, start and close of a project. */
 export function registerGateRoutes(
   router: Router,
-  { db, scope, audited, notify, enqueueEmail, appUrl }: GateContext,
+  { db, scope, audited, notify, enqueueEmail, appUrl, liveDocument }: GateContext,
 ) {
   const projectUrl = (project: Project) => `${appUrl}/projets/${project.id}`
 
@@ -848,6 +850,12 @@ export function registerGateRoutes(
       }
     }
 
+    // Approving the launch approves the cahier des charges with it (ADR 0008).
+    const spec =
+      found.kind === 'launch' && body.decision !== 'reject'
+        ? await photographSpec(db, project.id, liveDocument)
+        : null
+
     const outcome = await audited(req, res, s, async (tx) => {
       const [inserted] = await tx
         .insert(schema.validation)
@@ -905,6 +913,21 @@ export function registerGateRoutes(
           targetId: project.id,
           metadata: { gateId: found.id, kind: found.kind, phaseId: found.phaseId, status },
         })
+      }
+      if (spec && (status === 'approved' || status === 'approved_with_reservations')) {
+        const frozen = await freezeAtLaunch(tx, s, project.id, spec, {
+          message: found.message,
+          requestedBy: found.requestedBy,
+          comment: body.comment ?? null,
+        })
+        if (frozen) {
+          entries.push({
+            action: 'document.version_approved',
+            targetType: 'project',
+            targetId: project.id,
+            metadata: { versionId: frozen.id, number: frozen.number, gateId: found.id },
+          })
+        }
       }
       return { result: status, entry: entries }
     })

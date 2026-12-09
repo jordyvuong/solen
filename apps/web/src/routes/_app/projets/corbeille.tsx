@@ -172,7 +172,7 @@ function TrashPage() {
 
   const erase = useMutation({
     mutationFn: ({ items, all: everything }: { items: TrashItem[]; all: boolean }) =>
-      api<{ deleted: number }>('/trash/delete', {
+      api<{ deleted: number; kept: number }>('/trash/delete', {
         method: 'POST',
         body: everything
           ? {
@@ -186,12 +186,19 @@ function TrashPage() {
       await queryClient.cancelQueries({ queryKey: trashQuery.queryKey })
       return { previous: optimistic(new Set(items.map(itemKey))) }
     },
-    onSuccess: (_result, { items }) =>
+    onSuccess: ({ deleted, kept }, { items }) => {
+      if (kept > 0) {
+        toast.info(`${deleted} supprimé${deleted > 1 ? 's' : ''} définitivement`, {
+          description: `${kept} conservé${kept > 1 ? 's' : ''} : retenu${kept > 1 ? 's' : ''} par une version du cahier des charges.`,
+        })
+        return
+      }
       toast.success(
         items.length === 1
           ? `« ${items[0]!.name} » est supprimé définitivement.`
           : `${items.length} éléments supprimés définitivement`,
-      ),
+      )
+    },
     onError: (error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(trashQuery.queryKey, context.previous)
       toast.error(errorMessage(error))

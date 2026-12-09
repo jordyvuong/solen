@@ -193,16 +193,16 @@ describe('deleting for good, now', () => {
     await lea
       .post('/api/trash/delete')
       .send({ all: true, type: 'file' })
-      .expect(200, { deleted: 2 })
+      .expect(200, { deleted: 2, kept: 0 })
     expect((await trash(lea)).items.map((item) => item.type)).toEqual(['project', 'task'])
     await lea
       .post('/api/trash/delete')
       .send({ all: true, projectId: other.id })
-      .expect(200, { deleted: 1 })
-    await lea.post('/api/trash/delete').send({ all: true }).expect(200, { deleted: 1 })
+      .expect(200, { deleted: 1, kept: 0 })
+    await lea.post('/api/trash/delete').send({ all: true }).expect(200, { deleted: 1, kept: 0 })
     expect((await trash(lea)).items).toEqual([])
     // Guests empty nothing: their trash is empty.
-    await gil.post('/api/trash/delete').send({ all: true }).expect(200, { deleted: 0 })
+    await gil.post('/api/trash/delete').send({ all: true }).expect(200, { deleted: 0, kept: 0 })
   })
 })
 
