@@ -90,4 +90,41 @@ describe('renderEmail', () => {
     expect(email.text).toContain('est refusée, par Sophie')
     expect(email.text).toContain('Il manque le rendu de la chapelle.')
   })
+
+  it('tells someone they are named in a comment, escaping what it says', () => {
+    const email = renderEmail({
+      template: 'document-mention',
+      to: 'tom@example.com',
+      data: {
+        name: 'Thomas',
+        authorName: 'Léa <Martin>',
+        projectName: 'Refonte du site web',
+        comment: 'Voir avec @Thomas : <b>2 s</b> ?',
+        url: 'https://projets.example.com/projets/1/cahier-des-charges',
+      },
+    })
+    expect(email.subject).toBe('Léa <Martin> vous a mentionné : Refonte du site web')
+    expect(email.text).toContain('« Voir avec @Thomas : <b>2 s</b> ? »')
+    expect(email.html).toContain('Voir avec @Thomas : &lt;b&gt;2 s&lt;/b&gt; ?')
+    expect(email.html).toContain('Léa &lt;Martin&gt;')
+  })
+
+  it('tells someone they are named in a comment on a task', () => {
+    const email = renderEmail({
+      template: 'task-mention',
+      to: 'tom@example.com',
+      data: {
+        name: 'Thomas',
+        authorName: 'Léa',
+        projectName: 'Refonte du site web',
+        taskKey: 'RSW-12',
+        taskTitle: 'Valider <la> maquette',
+        comment: 'Peux-tu regarder, @Thomas ?',
+        url: 'https://projets.example.com/projets/1/taches?tache=RSW-12',
+      },
+    })
+    expect(email.subject).toBe('Léa vous a mentionné : RSW-12')
+    expect(email.text).toContain('tâche RSW-12 « Valider <la> maquette »')
+    expect(email.html).toContain('Valider &lt;la&gt; maquette')
+  })
 })

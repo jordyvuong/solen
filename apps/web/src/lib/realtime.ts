@@ -1,3 +1,4 @@
+import { commentsKey } from './document-comments'
 import { onDocumentChanged, type DocumentChanged } from './documents'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -30,6 +31,10 @@ export function useRealtime() {
           void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
         } else if (message?.type === 'document.changed') {
           onDocumentChanged(queryClient, message as DocumentChanged)
+        } else if (message?.type === 'document.comments') {
+          void queryClient.invalidateQueries({
+            queryKey: commentsKey(String((message as { projectId?: unknown }).projectId)),
+          })
         } else if (message?.type === 'storage.changed') {
           void queryClient.invalidateQueries({ queryKey: STORAGE_KEY })
         } else if (message?.type === 'members.changed') {

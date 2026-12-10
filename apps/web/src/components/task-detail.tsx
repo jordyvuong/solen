@@ -11,7 +11,6 @@ import {
   type TaskStatus,
 } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
-import { shortcutLabel } from '#lib/shortcuts'
 import { TaskFiles } from '#components/task-files'
 import { Checkbox } from '@repo/ui/components/checkbox'
 import { DateField } from '@repo/ui/components/date-field'
@@ -22,7 +21,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@repo/ui/components/dropdown-menu'
-import { Kbd } from '@repo/ui/components/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import {
   Select,
@@ -31,7 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@repo/ui/components/select'
-import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -45,7 +42,9 @@ import {
   Plus,
   X,
 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { CommentBody, CommentBox } from '#components/comment-box'
+import { mentionedNames, type Person } from '#lib/mentions'
 import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
 import { formatDay, phaseColor, type Project } from '#lib/projects'
@@ -229,6 +228,7 @@ export function TaskDetail({
           taskId={taskId}
           base={base}
           me={project.members.find((m) => m.userId === meId)}
+          people={peopleOf(project)}
         />
       ) : null}
     </PanelFrame>
@@ -498,7 +498,7 @@ export function TaskWindow({
                 taskId={taskId}
                 base={base}
                 me={project.members.find((m) => m.userId === meId)}
-                wide
+                people={peopleOf(project)}
               />
             ) : null}
           </>
@@ -1499,6 +1499,7 @@ function ActivityList({
             base={base}
             taskId={task.id}
             projectId={project.id}
+            people={peopleOf(project)}
           />
         ),
       )}
@@ -1513,6 +1514,7 @@ function Comment({
   base,
   taskId,
   projectId,
+  people,
 }: {
   comment: TaskComment
   mine: boolean
@@ -1520,24 +1522,30 @@ function Comment({
   base: string
   taskId: string
   projectId: string
+  people: Person[]
 }) {
   const change = useTaskChange(projectId)
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(comment.body)
   const pending = comment.id.startsWith('pending-')
   const name = comment.authorName ?? 'Ancien membre'
 
-  function save() {
-    const body = draft.trim()
+  function save(body: string) {
     setEditing(false)
-    if (!body || body === comment.body) return setDraft(comment.body)
+    if (!body || body === comment.body) return
     change.mutate({
       detail: {
         taskId,
         apply: (t) => ({
           ...t,
           comments: t.comments.map((c) =>
-            c.id === comment.id ? { ...c, body, editedAt: new Date().toISOString() } : c,
+            c.id === comment.id
+              ? {
+                  ...c,
+                  body,
+                  mentions: mentionedNames(body, people),
+                  editedAt: new Date().toISOString(),
+                }
+              : c,
           ),
         }),
       },
@@ -1591,75 +1599,62 @@ function Comment({
           ) : null}
         </div>
         {editing ? (
-          <div className="mt-1.5 flex flex-col gap-2">
-            <Textarea
-              value={draft}
+          <div className="mt-1.5">
+            <CommentBox
               autoFocus
-              maxLength={COMMENT_BODY_MAX}
-              aria-label="Modifier le commentaire"
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) save()
-                else if (event.key === 'Escape') {
-                  event.stopPropagation()
-                  setEditing(false)
-                  setDraft(comment.body)
-                }
-              }}
+              people={people}
+              label="Modifier le commentaire"
+              placeholder=""
+              submit="Enregistrer"
+              initial={comment.body}
+              limit={COMMENT_BODY_MAX}
+              onSubmit={save}
+              onCancel={() => setEditing(false)}
             />
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setEditing(false)
-                  setDraft(comment.body)
-                }}
-              >
-                Annuler
-              </Button>
-              <Button size="sm" onClick={save}>
-                Enregistrer
-              </Button>
-            </div>
           </div>
         ) : (
-          <p className="mt-1 text-sm whitespace-pre-line text-foreground-2">{comment.body}</p>
+          <div className="mt-1">
+            <CommentBody text={comment.body} mentions={comment.mentions} />
+          </div>
         )}
       </div>
     </li>
   )
 }
 
-/** "Commenter" at the bottom of the panel: Ctrl Entrée sends. */
+/** Who a comment on a task can name: the project's team. */
+function peopleOf(project: Project): Person[] {
+  return project.members.map((member) => ({
+    id: member.userId,
+    name: member.name,
+    image: member.image,
+  }))
+}
+
+/** "Commenter" at the bottom of the panel: `@` names someone, Ctrl Entrée sends. */
 function CommentComposer({
   projectId,
   taskId,
   base,
   me,
-  wide,
+  people,
 }: {
   projectId: string
   taskId: string
   base: string
   me?: { name: string; image: string | null }
-  /** In the large window: the shortcut always shown. */
-  wide?: boolean
+  people: Person[]
 }) {
   const change = useTaskChange(projectId)
-  const [body, setBody] = useState('')
-  const id = useId()
 
-  function send() {
-    const text = body.trim()
-    if (!text) return
-    setBody('')
+  function send(text: string) {
     const pending: TaskComment = {
       id: `pending-${Date.now()}`,
       authorId: null,
       authorName: me?.name ?? null,
       authorImage: me?.image ?? null,
       body: text,
+      mentions: mentionedNames(text, people),
       createdAt: new Date().toISOString(),
       editedAt: null,
     }
@@ -1671,47 +1666,17 @@ function CommentComposer({
   }
 
   return (
-    <div
-      className={cn(
-        'flex flex-none gap-2.5 border-t px-5',
-        wide ? 'items-center py-3' : 'items-start py-3.5',
-      )}
-    >
-      {me ? (
-        <UserAvatar name={me.name} image={me.image} size="sm" className={cn(!wide && 'mt-2')} />
-      ) : null}
-      <div className={cn('min-w-0 flex-1', wide && 'flex items-center gap-3')}>
-        <label htmlFor={id} className="sr-only">
-          Commenter
-        </label>
-        <Textarea
-          id={id}
-          value={body}
-          rows={1}
-          maxLength={COMMENT_BODY_MAX}
-          placeholder="Commenter"
-          onChange={(event) => setBody(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault()
-              send()
-            } else if (event.key === 'Escape') {
-              event.stopPropagation()
-              event.currentTarget.blur()
-            }
-          }}
-          className="max-h-40 min-h-[38px] flex-1"
+    <div className="flex flex-none items-start gap-2.5 border-t px-5 py-3.5">
+      {me ? <UserAvatar name={me.name} image={me.image} size="sm" className="mt-2" /> : null}
+      <div className="min-w-0 flex-1">
+        <CommentBox
+          people={people}
+          label="Commenter"
+          placeholder="Commenter… @ pour nommer quelqu’un"
+          submit="Envoyer"
+          limit={COMMENT_BODY_MAX}
+          onSubmit={send}
         />
-        {body.trim() || wide ? (
-          <div className={cn('flex flex-none items-center justify-end gap-2', !wide && 'mt-2')}>
-            <span className="text-xs text-muted-foreground">
-              <Kbd>{shortcutLabel(['Mod', 'Enter'])}</Kbd>
-            </span>
-            <Button size="sm" onClick={send} disabled={!body.trim()}>
-              Envoyer
-            </Button>
-          </div>
-        ) : null}
       </div>
     </div>
   )

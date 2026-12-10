@@ -1,0 +1,1 @@
+ALTER TABLE "task_comment" ADD COLUMN "mentions" jsonb DEFAULT '[]'::jsonb NOT NULL;

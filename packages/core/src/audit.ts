@@ -65,6 +65,8 @@ export const AUDIT_ACTIONS = [
   'document.validation_cancelled',
   'document.version_approved',
   'document.version_rejected',
+  // A comment on the cahier des charges, deleted (its author's own, or by a manager).
+  'document.comment_deleted',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

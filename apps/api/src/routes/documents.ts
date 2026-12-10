@@ -12,6 +12,7 @@ import type { Response, Router } from 'express'
 import { z } from 'zod'
 import { HttpError, parseBody } from '../http/errors'
 import { loadProject } from '../http/projects'
+import { registerCommentRoutes } from './document-comments'
 import { registerVersionRoutes, type VersionContext } from './document-versions'
 
 /** What the document routes share with the projects router. */
@@ -59,6 +60,7 @@ const documentColumns = {
 export function registerDocumentRoutes(router: Router, context: DocumentContext) {
   const { db, scope, publish } = context
   registerVersionRoutes(router, context)
+  registerCommentRoutes(router, context)
 
   /** The project, if the caller may read its documents (404 else: no hint that it exists). */
   async function projectFor(res: Response, projectId: string) {

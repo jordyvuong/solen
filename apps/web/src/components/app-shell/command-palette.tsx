@@ -12,8 +12,18 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { shortcutLabel } from '#lib/shortcuts'
 import { canEditTasks, isReadOnly } from '@repo/core'
-import { useMatch, useNavigate, useParams } from '@tanstack/react-router'
-import { CalendarRange, GitCompare, LogOut, Pencil, Plus } from 'lucide-react'
+import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
+import {
+  CalendarRange,
+  GitCompare,
+  LogOut,
+  MessageSquarePlus,
+  PanelLeft,
+  Pencil,
+  Plus,
+} from 'lucide-react'
+import { useMediaQuery } from '#lib/media-query'
+import { togglePlan } from '#lib/plan-visibility'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
 import {
@@ -55,8 +65,6 @@ export function CommandPalette({
   const navigate = useNavigate()
   const openNewProject = useNewProject()
   const { data: projects = [] } = useQuery({ ...projectsQuery, enabled: open })
-  // On a project page: its edit panels (the page only opens them for those who may edit).
-  const current = useMatch({ from: '/_app/projets/$projectId', shouldThrow: false })
   // Tasks: the user's own across projects, and every task of the project on screen.
   const { projectId: shownProjectId } = useParams({ strict: false })
   const { data: mine } = useQuery({ ...assignedTasksQuery, enabled: open })
@@ -77,9 +85,14 @@ export function CommandPalette({
     shownProject &&
     canEditTasks({ orgRole: me.role ?? 'member', projectRole: shownProject.myRole }) &&
     !isReadOnly(shownProject.status)
-  const currentProject = current
-    ? projects.find((project) => project.id === current.params.projectId)
-    : undefined
+  // On any page of a project (not only its overview): its parts, and, for whoever may edit
+  // it, its edit panels (the overview only opens them for those who may).
+  const currentProject = shownProject
+  // The Plan only folds when it has a column of its own.
+  const roomForPlan = useMediaQuery('(min-width: 1536px)')
+  const onSpec = useRouterState({
+    select: (state) => state.location.pathname.endsWith('/cahier-des-charges'),
+  })
   const canEditCurrent = currentProject?.myRole === 'project_manager' || me.role === 'admin'
   const run = (action: () => void) => () => {
     onOpenChange(false)
@@ -212,36 +225,40 @@ export function CommandPalette({
               </CommandGroup>
             </>
           ) : null}
-          {currentProject && canEditCurrent ? (
+          {currentProject ? (
             <>
               <CommandSeparator />
               <CommandGroup heading={currentProject.name}>
-                <CommandItem
-                  keywords={['renommer', 'client', 'dates', 'code', 'icône']}
-                  onSelect={run(() =>
-                    navigate({
-                      to: '/projets/$projectId',
-                      params: { projectId: currentProject.id },
-                      search: { modifier: 'projet' },
-                    }),
-                  )}
-                >
-                  <Pencil />
-                  Modifier le projet
-                </CommandItem>
-                <CommandItem
-                  keywords={['étapes', 'calendrier', 'responsable']}
-                  onSelect={run(() =>
-                    navigate({
-                      to: '/projets/$projectId',
-                      params: { projectId: currentProject.id },
-                      search: { modifier: 'phases' },
-                    }),
-                  )}
-                >
-                  <CalendarRange />
-                  Modifier les phases
-                </CommandItem>
+                {canEditCurrent ? (
+                  <>
+                    <CommandItem
+                      keywords={['renommer', 'client', 'dates', 'code', 'icône']}
+                      onSelect={run(() =>
+                        navigate({
+                          to: '/projets/$projectId',
+                          params: { projectId: currentProject.id },
+                          search: { modifier: 'projet' },
+                        }),
+                      )}
+                    >
+                      <Pencil />
+                      Modifier le projet
+                    </CommandItem>
+                    <CommandItem
+                      keywords={['étapes', 'calendrier', 'responsable']}
+                      onSelect={run(() =>
+                        navigate({
+                          to: '/projets/$projectId',
+                          params: { projectId: currentProject.id },
+                          search: { modifier: 'phases' },
+                        }),
+                      )}
+                    >
+                      <CalendarRange />
+                      Modifier les phases
+                    </CommandItem>
+                  </>
+                ) : null}
                 <CommandItem
                   keywords={['fichiers', 'déposer', 'documents', 'livrables', 'factures']}
                   onSelect={run(() =>
@@ -290,6 +307,31 @@ export function CommandPalette({
                     Comparer le cahier des charges à la dernière version
                   </CommandItem>
                 )}
+                {currentProject.myRole === 'guest' ? null : (
+                  <CommandItem
+                    keywords={['cahier', 'charges', 'commentaire', 'commenter', 'discussion']}
+                    onSelect={run(() =>
+                      navigate({
+                        to: '/projets/$projectId/cahier-des-charges',
+                        params: { projectId: currentProject.id },
+                        search: { commenter: true },
+                      }),
+                    )}
+                  >
+                    <MessageSquarePlus />
+                    Commenter le cahier des charges
+                  </CommandItem>
+                )}
+                {onSpec && roomForPlan ? (
+                  <CommandItem
+                    keywords={['plan', 'titres', 'sommaire', 'afficher', 'masquer', 'cacher']}
+                    onSelect={run(togglePlan)}
+                  >
+                    <PanelLeft />
+                    Afficher ou masquer le plan
+                    <CommandShortcut>P</CommandShortcut>
+                  </CommandItem>
+                ) : null}
               </CommandGroup>
             </>
           ) : null}

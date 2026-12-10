@@ -189,6 +189,36 @@ describe('working on a task', () => {
     expect(detail.comments).toMatchObject([{ authorName: GIL.name, body: 'Pour quand, svp ?' }])
   })
 
+  it('writes to the people a comment names with @, once, never to its author', async () => {
+    const project = await startedProject()
+    const task = (
+      await lea.post(`/api/projects/${project.id}/tasks`).send({ title: 'Rendu' }).expect(201)
+    ).body as Task
+    const url = `/api/projects/${project.id}/tasks/${task.id}/comments`
+    t.emails.length = 0
+    const comment = (
+      await lea
+        .post(url)
+        .send({ body: `Peux-tu regarder, @${TOM.name} ? Et @${LEA.name} ?` })
+        .expect(201)
+    ).body
+    const mails = () => t.emails.filter((job) => job.template === 'task-mention')
+    expect(mails()).toHaveLength(1)
+    expect(mails()[0]).toMatchObject({
+      to: TOM.email,
+      data: { authorName: LEA.name, taskTitle: 'Rendu', taskKey: expect.stringMatching(/-\d+$/) },
+    })
+    const detail = (await lea.get(`/api/projects/${project.id}/tasks/${task.id}`)).body
+    expect(detail.comments[0].mentions).toEqual([TOM.name])
+    // An edit writes only to the names it adds; someone outside the project is never named.
+    t.emails.length = 0
+    await lea
+      .patch(`${url}/${comment.id}`)
+      .send({ body: `Peux-tu regarder, @${TOM.name} ? @${GIL.name} aussi, pas @${EVE.name}.` })
+      .expect(200)
+    expect(mails()).toMatchObject([{ to: GIL.email }])
+  })
+
   it('is deleted with a trace, and restored', async () => {
     const project = await startedProject()
     const task = (

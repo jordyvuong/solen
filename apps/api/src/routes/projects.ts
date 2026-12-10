@@ -878,7 +878,7 @@ export function projectsRouter({
   })
 
   registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl, liveDocument })
-  registerTaskRoutes(router, { db, scope, audited, notify })
+  registerTaskRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl })
   registerDocumentRoutes(router, {
     db,
     scope,

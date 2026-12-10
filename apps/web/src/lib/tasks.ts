@@ -56,6 +56,8 @@ export interface TaskComment {
   authorName: string | null
   authorImage: string | null
   body: string
+  /** The names the text mentions with `@`. */
+  mentions: string[]
   createdAt: string
   editedAt: string | null
 }

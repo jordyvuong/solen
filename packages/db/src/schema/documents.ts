@@ -138,3 +138,48 @@ export const documentVersionFile = pgTable(
     index('document_version_file_file_id_idx').on(table.fileId),
   ],
 )
+
+/**
+ * A conversation on the cahier des charges (ADR 0008, decision 14), about a passage or the
+ * whole document. The passage is two Yjs relative positions (they follow the text as it is
+ * edited) and the words quoted when the thread began.
+ */
+export const documentThread = pgTable(
+  'document_thread',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...owners,
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => document.id, { onDelete: 'cascade' }),
+    /** `{ from, to }` as Yjs relative positions; null for a comment on the whole document. */
+    anchor: jsonb('anchor').$type<{ from: Record<string, unknown>; to: Record<string, unknown> }>(),
+    quote: text('quote'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    /** Last reply or change: the order of threads that point nowhere. */
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    resolvedBy: text('resolved_by').references(() => user.id, { onDelete: 'set null' }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (table) => [index('document_thread_document_id_idx').on(table.documentId, table.createdAt)],
+)
+
+/** One message of a thread; the first is the comment itself. */
+export const documentComment = pgTable(
+  'document_comment',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...owners,
+    threadId: uuid('thread_id')
+      .notNull()
+      .references(() => documentThread.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    /** The people the text names with `@`, found by the server. */
+    mentions: jsonb('mentions').$type<string[]>().notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+  },
+  (table) => [index('document_comment_thread_id_idx').on(table.threadId, table.createdAt)],
+)

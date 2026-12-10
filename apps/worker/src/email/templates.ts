@@ -85,6 +85,32 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ),
       }
     }
+    case 'task-mention': {
+      const { name, authorName, projectName, taskKey, taskTitle, comment, url } = job.data
+      const line = `${authorName} vous a mentionné dans un commentaire de la tâche ${taskKey} « ${taskTitle} » du projet « ${projectName} ».`
+      return {
+        subject: `${authorName} vous a mentionné : ${taskKey}`,
+        text: `Bonjour ${name},\n\n${line}\n\n« ${comment} »\n\nRépondre : ${url}`,
+        html: layout(
+          [`Bonjour ${escapeHtml(name)},`, escapeHtml(line), `« ${escapeHtml(comment)} »`],
+          { label: 'Répondre', url },
+          'Vous recevez ce message parce que votre nom est suivi d’un @ dans ce commentaire.',
+        ),
+      }
+    }
+    case 'document-mention': {
+      const { name, authorName, projectName, comment, url } = job.data
+      const line = `${authorName} vous a mentionné dans un commentaire du cahier des charges du projet « ${projectName} ».`
+      return {
+        subject: `${authorName} vous a mentionné : ${projectName}`,
+        text: `Bonjour ${name},\n\n${line}\n\n« ${comment} »\n\nRépondre : ${url}`,
+        html: layout(
+          [`Bonjour ${escapeHtml(name)},`, escapeHtml(line), `« ${escapeHtml(comment)} »`],
+          { label: 'Répondre', url },
+          'Vous recevez ce message parce que votre nom est suivi d’un @ dans ce commentaire.',
+        ),
+      }
+    }
     case 'reset-password': {
       const { name, url } = job.data
       return {

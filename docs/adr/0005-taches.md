@@ -20,4 +20,5 @@ Les tâches sont le dernier gros morceau de la v0.1. Le cahier des charges les v
 ## Conséquences
 
 - Règles pures : `packages/core/src/tasks.ts` ; schéma : `packages/db/src/schema/tasks.ts` ; routes : `apps/api/src/routes/tasks.ts` (sous `/api/projects/:id/tasks`), `GET /api/projects/assigned-tasks` pour « Mes tâches ».
-- Plus tard : vues calendrier et Gantt, mentions (@) dans les commentaires, fichiers joints, tâches types des modèles, PR GitHub liées.
+- Plus tard : vues calendrier et Gantt, mentions (@) dans la description d'une tâche, fichiers joints, tâches types des modèles, PR GitHub liées.
+- Mentions (@) dans les commentaires : les membres du projet, invités compris, sont nommables ; le serveur retrouve les noms (`mentionsIn`, `packages/core`), les garde dans `task_comment.mentions` et écrit une fois à chaque personne nommée, jamais à l'auteur ; une modification n'écrit qu'aux noms ajoutés.

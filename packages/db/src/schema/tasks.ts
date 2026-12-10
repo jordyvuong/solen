@@ -121,6 +121,8 @@ export const taskComment = pgTable(
       .references(() => task.id, { onDelete: 'cascade' }),
     authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
     body: text('body').notNull(),
+    /** The people the text names with `@`, found by the server. */
+    mentions: jsonb('mentions').$type<string[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     editedAt: timestamp('edited_at', { withTimezone: true }),
   },

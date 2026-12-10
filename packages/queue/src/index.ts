@@ -71,6 +71,34 @@ export const emailJobSchema = z.discriminatedUnion('template', [
       url: z.url(),
     }),
   }),
+  /** To someone named with `@` in a comment on a task. */
+  z.object({
+    template: z.literal('task-mention'),
+    to: z.email(),
+    data: z.object({
+      name: z.string(),
+      authorName: z.string(),
+      projectName: z.string(),
+      /** « RSW-12 ». */
+      taskKey: z.string(),
+      taskTitle: z.string(),
+      comment: z.string(),
+      url: z.url(),
+    }),
+  }),
+  /** To someone named with `@` in a comment on a document. */
+  z.object({
+    template: z.literal('document-mention'),
+    to: z.email(),
+    data: z.object({
+      name: z.string(),
+      authorName: z.string(),
+      projectName: z.string(),
+      /** The comment, as written. */
+      comment: z.string(),
+      url: z.url(),
+    }),
+  }),
 ])
 
 export const storageMigrationJobSchema = z.object({

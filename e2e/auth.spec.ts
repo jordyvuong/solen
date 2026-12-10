@@ -1085,6 +1085,63 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await comparison.getByRole('button', { name: /Revenir à l’édition/ }).click()
   await expect(editor).toHaveAttribute('contenteditable', 'true')
 
+  // A comment on a passage: lit up in the text, written in the column, answered, resolved.
+  await editor.getByText('Le site actuel est trop lent.').dblclick()
+  await page.getByRole('button', { name: 'Commenter', exact: true }).click()
+  const box = page.getByRole('combobox', { name: 'Votre commentaire' })
+  await box.fill('Précisez : combien de secondes ?')
+  await box.press('Control+Enter')
+  const thread = page.locator('[data-thread-card]')
+  await expect(thread.getByText('Précisez : combien de secondes ?')).toBeVisible()
+  await expect(editor.locator('.comment-mark').first()).toBeVisible()
+  await thread.getByRole('button', { name: 'Répondre…' }).click()
+  const reply = page.getByRole('combobox', { name: 'Votre réponse' })
+  await reply.fill('Moins de deux secondes, voir avec @Cl')
+  await reply.fill('')
+  // `@` offers the team, in the column itself (not a list cut by it).
+  await reply.pressSequentially('Voir @')
+  await expect(page.getByRole('option', { name: /Claire Dupont/ })).toBeInViewport()
+  await reply.fill('Moins de deux secondes.')
+  await reply.press('Control+Enter')
+  await expect(thread.getByText('Moins de deux secondes.')).toBeVisible()
+  // It is kept: another load of the page finds it where it was.
+  await page.reload()
+  // The column opens on the Plan; the highlighted passage brings its discussion forward.
+  await expect(page.getByRole('tab', { name: /^Plan/ })).toHaveAttribute('aria-selected', 'true')
+  // With room for three columns, the title of the Plan folds its list up, and back.
+  await page.setViewportSize({ width: 1700, height: 900 })
+  const planTitle = page.getByRole('button', { name: 'Plan', exact: true })
+  const planList = page.getByRole('navigation', { name: 'Plan du document' })
+  await expect(planList).toBeVisible()
+  await planTitle.click()
+  await expect(planTitle).toHaveAttribute('aria-expanded', 'false')
+  await expect(planList).toBeHidden()
+  await page.reload()
+  // The choice is kept (wait for the page, then for the folded title).
+  await expect(planTitle).toHaveAttribute('aria-expanded', 'false')
+  await page.keyboard.press('p')
+  await expect(planTitle).toHaveAttribute('aria-expanded', 'true')
+  await expect(planList).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  // P switches between the Plan and the comments, when there is no room for both.
+  await expect(page.getByRole('tab', { name: /^Plan/ })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('p')
+  await expect(page.getByRole('tab', { name: /^Plan/ })).toHaveAttribute('aria-selected', 'false')
+  await page.keyboard.press('p')
+  await expect(page.getByRole('tab', { name: /^Plan/ })).toHaveAttribute('aria-selected', 'true')
+  await editor.locator('.comment-mark').first().click()
+  await expect(thread.getByText('Moins de deux secondes.')).toBeVisible()
+  await expect(editor.locator('.comment-mark').first()).toBeVisible()
+  await thread.getByRole('button', { name: 'Résoudre la discussion' }).click()
+  await expect(page.getByRole('button', { name: /Résolus · 1/ })).toBeVisible()
+  await expect(editor.locator('.comment-mark')).toHaveCount(0)
+  // Ctrl K opens a box for the whole document.
+  await page.keyboard.press('Control+k')
+  await page.getByRole('option', { name: 'Commenter le cahier des charges', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Votre commentaire' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('combobox', { name: 'Votre commentaire' })).toHaveCount(0)
+
   // A colleague (here, the same person in another window) writes: this page follows, untouched.
   const other = await browser.newContext()
   const second = await other.newPage()

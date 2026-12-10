@@ -1,4 +1,5 @@
 import {
+  canBeMentioned,
   canEditTasks,
   canViewProject,
   CHECKLIST_LABEL_MAX,
@@ -18,12 +19,15 @@ import {
   isIsoDate,
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
+import type { EmailJob } from '@repo/queue'
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
 import type { Audited, Tx } from '../http/audited'
 import { HttpError, parseBody } from '../http/errors'
 import { loadProject, type Scope } from '../http/projects'
+import { namedIn, tellMentioned } from '../http/mentions'
+import { sessionOf } from '../http/session'
 import { insertTasks, syncCriterion } from '../http/tasks'
 
 /** What the task routes share with the projects router. */
@@ -32,6 +36,8 @@ export interface TaskContext {
   scope: (res: Response) => Promise<Scope>
   audited: Audited
   notify: (s: Scope, projectId: string) => void
+  enqueueEmail: (job: EmailJob) => Promise<void>
+  appUrl: string
 }
 
 type Project = typeof schema.project.$inferSelect
@@ -83,7 +89,10 @@ const EVENT_KIND: Record<(typeof TRACKED)[number], string> = {
 }
 
 /** Tasks of a project: board, detail, sub-tasks, dependencies, comments, activity. */
-export function registerTaskRoutes(router: Router, { db, scope, audited, notify }: TaskContext) {
+export function registerTaskRoutes(
+  router: Router,
+  { db, scope, audited, notify, enqueueEmail, appUrl }: TaskContext,
+) {
   /** The project, if the caller sees it; `write` also needs a team member and an open project. */
   async function projectFor(res: Response, projectId: string, write: boolean) {
     const s = await scope(res)
@@ -504,6 +513,51 @@ export function registerTaskRoutes(router: Router, { db, scope, audited, notify 
 
   // Comments: whoever sees the project, guests included (they "commentent").
 
+  /** Who a comment may name: the project's team (guests too, they follow their tasks). */
+  async function mentionable(projectId: string) {
+    const members = await db
+      .select({
+        id: schema.user.id,
+        name: schema.user.name,
+        email: schema.user.email,
+        role: schema.projectMember.role,
+      })
+      .from(schema.projectMember)
+      .innerJoin(schema.user, eq(schema.user.id, schema.projectMember.userId))
+      .where(eq(schema.projectMember.projectId, projectId))
+    return members.filter((member) => canBeMentioned(member.role, 'task'))
+  }
+
+  /** Writes to the people a comment names (`named`, found by `namedIn`). */
+  function tell(params: {
+    project: Project
+    task: Task
+    people: Awaited<ReturnType<typeof mentionable>>
+    named: string[]
+    authorName: string
+    text: string
+  }) {
+    const key = taskKey(params.project.code, params.task.number)
+    return tellMentioned({
+      people: params.people,
+      named: params.named,
+      enqueueEmail,
+      build: (person) => ({
+        template: 'task-mention',
+        to: person.email,
+        data: {
+          name: person.name,
+          authorName: params.authorName,
+          projectName: params.project.name,
+          taskKey: key,
+          taskTitle: params.task.title,
+          comment: params.text,
+          url: `${appUrl}/projets/${params.project.id}/taches?tache=${key}`,
+        },
+      }),
+    })
+  }
+
   router.post('/:projectId/tasks/:taskId/comments', async (req, res) => {
     const body = parseBody(
       z.object({ body: z.string().trim().min(1).max(COMMENT_BODY_MAX) }),
@@ -512,6 +566,8 @@ export function registerTaskRoutes(router: Router, { db, scope, audited, notify 
     const { s, project } = await projectFor(res, req.params.projectId, false)
     if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
     const task = await loadTask(project.id, req.params.taskId)
+    const people = await mentionable(project.id)
+    const mentions = namedIn(body.body, people, s.userId)
     const [comment] = await db
       .insert(schema.taskComment)
       .values({
@@ -520,9 +576,18 @@ export function registerTaskRoutes(router: Router, { db, scope, audited, notify 
         taskId: task.id,
         authorId: s.userId,
         body: body.body,
+        mentions,
       })
       .returning()
     notify(s, project.id)
+    await tell({
+      project,
+      task,
+      people,
+      named: mentions,
+      authorName: sessionOf(res).user.name,
+      text: body.body,
+    })
     res.status(201).json(comment)
   })
 
@@ -536,19 +601,36 @@ export function registerTaskRoutes(router: Router, { db, scope, audited, notify 
     if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
     const task = await loadTask(project.id, req.params.taskId)
     if (!UUID.test(req.params.commentId)) throw new HttpError(404, 'not_found')
+    const mine = and(
+      eq(schema.taskComment.id, req.params.commentId),
+      eq(schema.taskComment.taskId, task.id),
+      eq(schema.taskComment.authorId, s.userId),
+    )
+    const [[before], people] = await Promise.all([
+      db.select({ mentions: schema.taskComment.mentions }).from(schema.taskComment).where(mine),
+      mentionable(project.id),
+    ])
+    if (!before) throw new HttpError(404, 'not_found')
+    const mentions = namedIn(body.body, people, s.userId)
     const [comment] = await db
       .update(schema.taskComment)
-      .set({ body: body.body, editedAt: new Date() })
-      .where(
-        and(
-          eq(schema.taskComment.id, req.params.commentId),
-          eq(schema.taskComment.taskId, task.id),
-          eq(schema.taskComment.authorId, s.userId),
-        ),
-      )
+      .set({ body: body.body, mentions, editedAt: new Date() })
+      .where(mine)
       .returning()
     if (!comment) throw new HttpError(404, 'not_found')
     notify(s, project.id)
+    // Only the names the edit adds are written to: the others were, when it was first sent.
+    const added = mentions.filter((id) => !before.mentions.includes(id))
+    if (added.length > 0) {
+      await tell({
+        project,
+        task,
+        people,
+        named: added,
+        authorName: sessionOf(res).user.name,
+        text: body.body,
+      })
+    }
     res.json(comment)
   })
 
@@ -671,6 +753,7 @@ async function detail(db: Database, project: Project, task: Task) {
         authorName: schema.user.name,
         authorImage: schema.user.image,
         body: schema.taskComment.body,
+        mentions: schema.taskComment.mentions,
         createdAt: schema.taskComment.createdAt,
         editedAt: schema.taskComment.editedAt,
       })
@@ -693,6 +776,18 @@ async function detail(db: Database, project: Project, task: Task) {
       .orderBy(desc(schema.taskEvent.createdAt))
       .limit(100),
   ])
+  // The names behind the `@`s, to show them as names.
+  const mentioned = [...new Set(comments.flatMap((comment) => comment.mentions))]
+  const names = new Map(
+    mentioned.length === 0
+      ? []
+      : (
+          await db
+            .select({ id: schema.user.id, name: schema.user.name })
+            .from(schema.user)
+            .where(inArray(schema.user.id, mentioned))
+        ).map((person) => [person.id, person.name] as const),
+  )
   const keyed = (t: { id: string; number: number; title: string; status: string }) => ({
     ...t,
     key: taskKey(project.code, t.number),
@@ -703,7 +798,10 @@ async function detail(db: Database, project: Project, task: Task) {
     checklist,
     blockedBy: blockedBy.map(keyed),
     blocking: blocking.map(keyed),
-    comments,
+    comments: comments.map(({ mentions, ...comment }) => ({
+      ...comment,
+      mentions: mentions.flatMap((id) => names.get(id) ?? []),
+    })),
     events: events.reverse(),
   }
 }

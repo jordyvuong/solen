@@ -15,7 +15,7 @@ import { cn } from '@repo/ui/lib/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router'
 import { ChevronDown, Plus } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
 import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { TasksDoneIcon } from '#components/icons'
@@ -27,6 +27,7 @@ import { showUndoToast } from '#components/undo-toast'
 import { api, ApiError } from '#lib/api'
 import { currentPhase } from '#lib/gates'
 import { errorMessage } from '#lib/messages'
+import { useMediaQuery } from '#lib/media-query'
 import { phaseColor, PROJECTS_KEY, projectQuery } from '#lib/projects'
 import {
   isPendingTask,
@@ -96,18 +97,6 @@ export const Route = createFileRoute('/_app/projets/$projectId_/taches')({
   ),
   component: TasksPage,
 })
-
-/** Matches a media query, kept in sync as the window resizes. */
-function useMediaQuery(query: string) {
-  return useSyncExternalStore(
-    (onChange) => {
-      const list = window.matchMedia(query)
-      list.addEventListener('change', onChange)
-      return () => list.removeEventListener('change', onChange)
-    },
-    () => window.matchMedia(query).matches,
-  )
-}
 
 /** A field, menu or dialog is using the keys: the page's shortcuts stay quiet. */
 function typing(target: EventTarget | null) {

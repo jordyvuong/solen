@@ -8,13 +8,17 @@ import {
   FormattingToolbarController,
   getFormattingToolbarItems,
   useBlockNoteEditor,
+  useComponentsContext,
   useCreateBlockNote,
 } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/shadcn'
 import '@blocknote/shadcn/style.css'
-import { presenceColor } from '@repo/core'
+import { presenceColor, quoteOf } from '@repo/core'
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect } from 'react'
+import { MessageSquarePlus } from 'lucide-react'
+import { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
+import { createCommentMarks, anchorOf, type Place } from '#lib/comment-marks'
+import type { Draft, ThreadView } from '#lib/document-comments'
 import { outlineOf } from '#lib/document-outline'
 import type { OutlineItem } from '#lib/documents'
 import { FRAGMENT, type LiveDocument } from '#lib/live-document'
@@ -59,6 +63,25 @@ const HIDDEN_TOOLBAR_ITEMS = new Set([
   'unnestBlockButton',
 ])
 
+/** Starts a comment on what is selected; false when nothing is. */
+const StartComment = createContext<(() => boolean) | null>(null)
+
+/** The toolbar's « Commenter »: the team only (the context is absent for readers). */
+function CommentButton() {
+  const Components = useComponentsContext()
+  const start = useContext(StartComment)
+  if (!Components || !start) return null
+  return (
+    <Components.FormattingToolbar.Button
+      className="bn-button"
+      label="Commenter"
+      mainTooltip="Commenter (Ctrl Alt M)"
+      icon={<MessageSquarePlus size={16} />}
+      onClick={start}
+    />
+  )
+}
+
 const separator = (key: string) => <span key={key} aria-hidden="true" className="bn-separator" />
 
 /** The bar over a selection: block type, then text styles, then color and link. */
@@ -84,7 +107,22 @@ function SelectionToolbar() {
     <BasicTextStyleButton key="codeStyleButton" basicTextStyle="code" />,
     separator('separator-styles'),
   )
+  items.push(separator('separator-comment'), <CommentButton key="commentButton" />)
   return <FormattingToolbar>{items}</FormattingToolbar>
+}
+
+/** What the editor needs of the comments: to mark their passages, and to start one. */
+export interface EditorComments {
+  canComment: boolean
+  threads: ThreadView[]
+  /** The thread in focus, its passage stronger. */
+  activeId: string | null
+  /** A selection being commented, marked while the box is open. */
+  draft: Draft | null
+  onActive: (threadId: string | null) => void
+  onStart: (draft: Draft) => void
+  /** Where each thread is in the text, as it changes (null: its passage is gone). */
+  onPlaces: (places: Map<string, Place | null>) => void
 }
 
 /**
@@ -97,18 +135,24 @@ export function DocumentEditor({
   live,
   canEdit,
   onOutline,
+  comments,
 }: {
   live: LiveDocument
   canEdit: boolean
   /** Told the headings of the document, when it opens and as it changes. */
   onOutline?: (items: OutlineItem[]) => void
+  comments?: EditorComments
 }) {
   const { data: me } = useQuery(meQuery)
   const user = me?.user
+  // A new copy of the document is a new editor, and new highlights.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const marks = useMemo(() => createCommentMarks(), [live])
   const editor = useCreateBlockNote(
     withCollaboration({
       dictionary: fr,
       pasteHandler,
+      extensions: [marks.extension],
       collaboration: {
         provider: { awareness: live.provider.awareness ?? undefined },
         fragment: live.ydoc.getXmlFragment(FRAGMENT),
@@ -122,6 +166,41 @@ export function DocumentEditor({
     }),
     [live],
   )
+
+  const canComment = Boolean(canEdit && comments?.canComment)
+  /** Comments on what is selected; false when nothing is. */
+  const start = () => {
+    if (!canComment) return false
+    const { selection, doc } = editor.prosemirrorState
+    if (selection.empty) return false
+    const anchor = anchorOf(editor.prosemirrorState, selection.from, selection.to)
+    if (!anchor) return false
+    comments?.onStart({
+      anchor,
+      quote: quoteOf(doc.textBetween(selection.from, selection.to, ' ')) || null,
+    })
+    return true
+  }
+  useEffect(() => {
+    Object.assign(marks.handlers, {
+      onPlaces: (places: Map<string, Place | null>) => comments?.onPlaces(places),
+      onClick: (id: string) => comments?.onActive(id),
+      onShortcut: start,
+    })
+  })
+
+  const threads = comments?.threads
+  const activeId = comments?.activeId ?? null
+  const draft = comments?.draft?.anchor ?? null
+  useEffect(() => {
+    marks.set({
+      threads: (threads ?? []).flatMap((thread) =>
+        thread.anchor && !thread.resolvedAt ? [{ id: thread.id, anchor: thread.anchor }] : [],
+      ),
+      activeId,
+      draft,
+    })
+  }, [marks, threads, activeId, draft])
 
   const publishOutline = useCallback(
     () => onOutline?.(outlineOf(editor.document)),
@@ -141,7 +220,9 @@ export function DocumentEditor({
         onChange={publishOutline}
         formattingToolbar={false}
       >
-        <FormattingToolbarController formattingToolbar={SelectionToolbar} />
+        <StartComment.Provider value={canComment ? start : null}>
+          <FormattingToolbarController formattingToolbar={SelectionToolbar} />
+        </StartComment.Provider>
       </BlockNoteView>
     </div>
   )
