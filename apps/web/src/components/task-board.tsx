@@ -265,7 +265,7 @@ function Column({
     <section
       aria-label={label}
       data-status={status}
-      className="flex max-h-full min-w-[220px] flex-[1_1_0] flex-col rounded-2xl border bg-background/70"
+      className="flex max-h-full min-w-[264px] flex-[1_1_0] flex-col rounded-2xl border bg-background/70"
     >
       <div className="flex h-12 flex-none items-center gap-2 pr-2 pl-3.5 text-[13px] font-semibold">
         <StatusMark status={status} />
@@ -285,7 +285,10 @@ function Column({
         ) : null}
       </div>
       {/* The whole column receives a card, even empty. */}
-      <div ref={setNodeRef} className="flex min-h-0 flex-col gap-2 overflow-y-auto px-2 pb-2">
+      <div
+        ref={setNodeRef}
+        className="scrollbar-none flex min-h-0 flex-col gap-2 overflow-y-auto px-2 pb-2"
+      >
         {children}
         {empty ? (
           <div
@@ -410,7 +413,7 @@ function CardBody({
       <span className="flex flex-col gap-1">
         <span
           className={cn(
-            'text-sm leading-[1.35] font-medium',
+            'line-clamp-3 text-sm leading-[1.35] font-medium',
             done && 'text-muted-foreground line-through decoration-subtle',
           )}
         >

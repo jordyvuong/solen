@@ -88,7 +88,7 @@ Les composants de `packages/ui` sont ceux de shadcn (style base-nova, sur Base U
 | Pastille d'état | `badge` | variante de couleur + libellé (`success` ajoutée par Ariane) |
 | Raccourci | `kbd` | bordure fine, 11 px |
 | Carte | `card` | bordure fine, pas d'ombre |
-| Menu latéral | `sidebar` | menu unique de 264 px : organisation en haut, navigation et projets, profil en bas ; repliable en icônes (Ctrl+B) |
+| Menu latéral | `sidebar` | menu unique de 240 px : organisation en haut, navigation et projets, profil en bas ; repliable en icônes (Ctrl+B) |
 | Palette de commandes | `command` (cmdk) | Ctrl+K partout |
 | Onglets / vues | `toggle-group` | Liste, Tableau, Calendrier |
 | Panneau de détail | `sheet` non modal | 400 px à droite, la liste reste utilisable |

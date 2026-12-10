@@ -78,7 +78,7 @@ export function TaskList({
           <section
             key={status}
             aria-labelledby={id}
-            className="overflow-hidden rounded-2xl border bg-background/70"
+            className="flex-none overflow-hidden rounded-2xl border bg-background/70"
           >
             <div className="flex h-11 items-center gap-2 pr-2 pl-2.5 text-[13px] font-semibold">
               <button

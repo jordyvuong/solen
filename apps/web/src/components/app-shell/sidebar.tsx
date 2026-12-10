@@ -50,7 +50,7 @@ const memberCount = (count: number) => `${count} membre${count > 1 ? 's' : ''}`
 /**
  * Single side menu (DESIGN.md, Main and settings mockups): organization on top,
  * navigation and projects, profile with help and notifications at the bottom.
- * 264 px wide, or a column of icons when collapsed (Ctrl B).
+ * 240 px wide, or a column of icons when collapsed (Ctrl B).
  */
 export function Sidebar({
   me,
@@ -94,7 +94,7 @@ export function Sidebar({
   return (
     <nav
       aria-label="Navigation principale"
-      className={cn('flex h-full flex-col pt-1.5 pb-1', collapsed ? 'items-center px-2' : 'px-1')}
+      className={cn('flex h-full flex-col pt-1.5 pb-1', collapsed ? 'items-center px-2' : 'px-0')}
     >
       {collapsed ? (
         <div className="flex flex-col items-center gap-2 pb-3.5">
@@ -263,7 +263,7 @@ function ProjectList({
       <button
         type="button"
         onClick={onCreate}
-        className="flex h-[38px] w-full items-center gap-3 rounded-lg border border-dashed px-2.5 text-sm text-muted-foreground outline-none hover:border-input hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/18"
+        className="flex h-[34px] w-full items-center gap-3 rounded-lg border border-dashed px-2.5 text-sm text-muted-foreground outline-none hover:border-input hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/18"
       >
         <Plus aria-hidden className="size-4" />
         Créer un projet
@@ -389,7 +389,7 @@ function ProjectItem({
 
 // Relative: the sr-only text inside stays with its entry, not at the bottom of the page.
 const subItem =
-  'relative flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-sm [&_svg]:size-[18px] [&_svg]:shrink-0'
+  'relative flex h-8 w-full items-center gap-3 rounded-lg px-2.5 text-sm [&_svg]:size-[18px] [&_svg]:shrink-0'
 
 /**
  * The parts of the open project (Tâches mockup): overview, tasks with what is
@@ -488,7 +488,7 @@ function ProjectSubmenu({ projectId, onNavigate }: { projectId: string; onNaviga
 
 const itemBase =
   'relative flex items-center rounded-lg text-sm [&_svg]:size-[18px] [&_svg]:shrink-0'
-const itemWide = 'h-[38px] w-full gap-3 px-2.5'
+const itemWide = 'h-[34px] w-full gap-3 px-2.5'
 const itemIcon = 'size-10 justify-center'
 
 /** A menu entry: a link when its page exists, otherwise dimmed and marked "Bientôt". */

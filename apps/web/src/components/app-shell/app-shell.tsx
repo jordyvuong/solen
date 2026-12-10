@@ -8,6 +8,7 @@ import { useCanGoBack, useMatches, useRouter } from '@tanstack/react-router'
 import { Menu, Search, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { NewProjectProvider } from '#components/new-project-dialog'
+import { usePointerFocusRelease } from '#lib/pointer-focus'
 import type { Me } from '#lib/session'
 import { CommandPalette } from './command-palette'
 import { Sidebar } from './sidebar'
@@ -79,6 +80,7 @@ export function AppShell({
     })
   }
 
+  usePointerFocusRelease()
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return
@@ -118,11 +120,11 @@ export function AppShell({
         <div
           // Relative and clipped: nothing inside (a screen-reader text, a hidden input) can
           // land below the frame and make the whole window scroll.
-          className={`relative flex h-dvh overflow-hidden bg-background lg:gap-1 lg:py-2.5 lg:pr-2.5 ${focus ? 'lg:pl-2.5' : ''}`}
+          className="relative flex h-dvh overflow-hidden bg-background lg:gap-2.5 lg:p-2.5"
         >
           {focus ? null : (
             <div
-              className={`relative hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[264px]' : 'w-14'}`}
+              className={`scrollbar-none relative hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[240px]' : 'w-14'}`}
             >
               <Sidebar
                 me={me}
