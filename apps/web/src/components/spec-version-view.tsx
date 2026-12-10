@@ -43,15 +43,26 @@ export function SpecVersionView({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        to="/projets/$projectId/cahier-des-charges"
-        params={{ projectId }}
-        search={{}}
-        className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft aria-hidden className="size-3.5" />
-        Revenir au texte en cours
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Link
+          to="/projets/$projectId/cahier-des-charges"
+          params={{ projectId }}
+          search={{}}
+          className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft aria-hidden className="size-3.5" />
+          Revenir au texte en cours
+        </Link>
+        <Link
+          to="/projets/$projectId/cahier-des-charges"
+          params={{ projectId }}
+          search={{ comparer: versionId }}
+          aria-keyshortcuts="C"
+          className="text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Comparer au texte en cours
+        </Link>
+      </div>
       {version ? (
         <>
           <section

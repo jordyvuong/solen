@@ -12,13 +12,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { cn } from '@repo/ui/lib/utils'
 import { toast } from 'sonner'
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { SoonTag } from '#components/app-shell/soon'
 import { DocumentEditor } from '#components/document-editor'
+import { CompareButton, CompareChanges, SinceVersion, SpecCompare } from '#components/spec-compare'
+import { useCompareShortcut } from '#lib/document-compare'
 import { SpecReferences } from '#components/spec-references'
 import { RequestValidation, VersionMenu } from '#components/spec-version-bar'
 import { SpecVersionView } from '#components/spec-version-view'
-import { specVersionsQuery, type Versions } from '#lib/document-versions'
+import { specVersionsQuery, versionInForce, type Versions } from '#lib/document-versions'
 import { initials } from '#lib/projects'
 import { useLiveDocument } from '#lib/live-document'
 import { SpecIcon } from '#components/icons'
@@ -30,9 +32,14 @@ import { projectQuery } from '#lib/projects'
 
 export const Route = createFileRoute('/_app/projets/$projectId_/cahier-des-charges')({
   staticData: { title: 'Projets' },
-  // `?version=<id>` reads a version (or a request) again, as it was photographed.
-  validateSearch: (search: Record<string, unknown>): { version?: string } =>
-    typeof search.version === 'string' && search.version ? { version: search.version } : {},
+  // `?version=<id>` reads a version (or a request) again, as it was photographed;
+  // `?comparer=<id>` reads the text now against it (`derniere`: the version in force).
+  validateSearch: (search: Record<string, unknown>): { version?: string; comparer?: string } => {
+    const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
+    const version = text(search.version)
+    const comparer = version ? undefined : text(search.comparer)
+    return { ...(version && { version }), ...(comparer && { comparer }) }
+  },
   loader: async ({ context, params }) => {
     try {
       const [project] = await Promise.all([
@@ -66,8 +73,19 @@ export const Route = createFileRoute('/_app/projets/$projectId_/cahier-des-charg
  */
 function SpecPage() {
   const { projectId } = Route.useParams()
-  const { version } = Route.useSearch()
+  const { version, comparer } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const { data: versions } = useQuery(specVersionsQuery(projectId))
+  // `derniere` (the palette's) stands for the version in force, whichever it is.
+  const compareBase =
+    comparer === 'derniere' ? (versions ? versionInForce(versions)?.id : undefined) : comparer
+  useCompareShortcut({ projectId, data: versions, reading: version, comparing: Boolean(comparer) })
+  useEffect(() => {
+    if (comparer === 'derniere' && versions && !compareBase) {
+      toast.info('Aucune version à comparer : validez d’abord le cahier des charges')
+      void navigate({ search: {}, replace: true })
+    }
+  }, [comparer, compareBase, versions, navigate])
   const queryClient = useQueryClient()
   const { data: spec } = useQuery(specQuery(projectId))
   const { data: project } = useQuery(projectQuery(projectId))
@@ -126,10 +144,7 @@ function SpecPage() {
         ) : null}
         {document ? (
           <>
-            <Button variant="outline" size="sm" disabled>
-              Comparer avec une version
-              <SoonTag className="ml-1" />
-            </Button>
+            {versions ? <CompareButton projectId={projectId} data={versions} /> : null}
             {versions ? (
               <RequestValidation
                 projectId={projectId}
@@ -144,7 +159,9 @@ function SpecPage() {
         <div className="mx-auto flex w-full max-w-[1000px] items-start gap-12">
           <div className="min-w-0 flex-1">
             <div className="mx-auto w-full max-w-3xl">
-              {document && version && versions ? (
+              {document && comparer && compareBase && !version && versions ? (
+                <SpecCompare projectId={projectId} baseId={compareBase} data={versions} />
+              ) : document && version && versions ? (
                 <SpecVersionView
                   projectId={projectId}
                   versionId={version}
@@ -160,6 +177,7 @@ function SpecPage() {
                     <p className="mt-2.5 text-[13px] text-muted-foreground">
                       Modifié {document.updatedByName ? `par ${document.updatedByName} · ` : ''}
                       {when(document.updatedAt)}
+                      {versions ? <SinceVersion projectId={projectId} data={versions} /> : null}
                     </p>
                   </header>
                   {versions ? <LastRefusal projectId={projectId} data={versions} /> : null}
@@ -220,7 +238,16 @@ function SpecPage() {
               )}
             </div>
           </div>
-          {document ? <SidePanel outline={outline} /> : null}
+          {document ? (
+            <SidePanel
+              outline={outline}
+              changes={
+                comparer && compareBase && !version ? (
+                  <CompareChanges projectId={projectId} baseId={compareBase} />
+                ) : null
+              }
+            />
+          ) : null}
         </div>
       </div>
     </>
@@ -249,7 +276,7 @@ function LastRefusal({ projectId, data }: { projectId: string; data: Versions })
 }
 
 /** Outline of the document and, later, its comments (Documents mockup). Hidden on narrow windows. */
-function SidePanel({ outline }: { outline: OutlineItem[] }) {
+function SidePanel({ outline, changes }: { outline: OutlineItem[]; changes: ReactNode }) {
   function go(id: string) {
     const block = window.document.querySelector(
       `[data-testid="document-editor"] [data-id="${CSS.escape(id)}"]`,
@@ -262,31 +289,33 @@ function SidePanel({ outline }: { outline: OutlineItem[] }) {
       aria-label="Plan et commentaires"
       className="sticky top-6 hidden w-60 shrink-0 flex-col gap-6 xl:flex"
     >
-      <nav aria-label="Plan du document">
-        <div className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-wider text-subtle uppercase">
-          Plan
-        </div>
-        {outline.length === 0 ? (
-          <p className="px-2.5 text-[13px] text-muted-foreground">Les titres apparaîtront ici.</p>
-        ) : (
-          <ul className="flex flex-col">
-            {outline.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => go(item.id)}
-                  className={cn(
-                    'w-full truncate rounded-md px-2.5 py-1 text-left text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground',
-                    item.level > 2 && 'pl-5',
-                  )}
-                >
-                  {item.text}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </nav>
+      {changes ?? (
+        <nav aria-label="Plan du document">
+          <div className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-wider text-subtle uppercase">
+            Plan
+          </div>
+          {outline.length === 0 ? (
+            <p className="px-2.5 text-[13px] text-muted-foreground">Les titres apparaîtront ici.</p>
+          ) : (
+            <ul className="flex flex-col">
+              {outline.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => go(item.id)}
+                    className={cn(
+                      'w-full truncate rounded-md px-2.5 py-1 text-left text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground',
+                      item.level > 2 && 'pl-5',
+                    )}
+                  >
+                    {item.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </nav>
+      )}
       <section aria-labelledby="spec-comments">
         <div
           id="spec-comments"

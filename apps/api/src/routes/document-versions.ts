@@ -8,6 +8,7 @@ import {
   COMMENT_MAX,
   decidingApprovers,
   decisionError,
+  diffDocuments,
   gateOutcome,
   isBlankPhotograph,
   isProjectRole,
@@ -190,6 +191,43 @@ export function registerVersionRoutes(
     const row = await loadVersion(project.id, req.params.versionId)
     const [view] = await views([row])
     res.json({ ...view, content: row.content })
+  })
+
+  /**
+   * The text as it is now read against a version (`?base=<id>`, by default the version in
+   * force): what was added, edited and removed, and which documents of reference changed
+   * (docs/adr/0008-documents.md, decision 13). `?summary=true` leaves the text out, for the
+   * count shown on the page.
+   */
+  router.get('/:projectId/spec/compare', async (req, res) => {
+    const { project } = await projectFor(res, req.params.projectId)
+    const photograph = await photographSpec(db, project.id, liveDocument)
+    if (!photograph) throw new HttpError(404, 'not_found')
+    const asked = typeof req.query.base === 'string' && req.query.base ? req.query.base : null
+    const base = asked
+      ? await loadVersion(project.id, asked).then(async (row) => ({
+          id: row.id,
+          number: row.number,
+          status: row.status,
+          content: row.content,
+          files: await versionFiles(db, [row.id]),
+        }))
+      : await latestApproved(db, photograph.documentId)
+    if (!base) throw new HttpError(404, 'not_found')
+    const diff = diffDocuments(base.content, photograph.content, {
+      before: base.files.map((file) => ({
+        fileId: file.fileId || null,
+        name: file.name,
+        version: file.version,
+      })),
+      after: photograph.files,
+    })
+    res.json({
+      base: { id: base.id, number: base.number, status: base.status },
+      summary: diff.summary,
+      files: diff.files,
+      ...(req.query.summary === 'true' ? {} : { blocks: diff.blocks }),
+    })
   })
 
   /**

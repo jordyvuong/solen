@@ -69,6 +69,8 @@ export interface DocumentChanged {
  */
 export function onDocumentChanged(queryClient: QueryClient, change: DocumentChanged) {
   const { queryKey } = specQuery(String(change.projectId))
+  // What a page shows of the text read against a version (the count, the comparison).
+  void queryClient.invalidateQueries({ queryKey: [...queryKey, 'compare'] })
   const current = queryClient.getQueryData<SpecView>(queryKey)
   const { revision, updatedAt, updatedByName, documentId } = change
   if (!updatedAt || !revision || current?.document?.id !== documentId) {

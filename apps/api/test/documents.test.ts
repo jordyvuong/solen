@@ -685,4 +685,114 @@ describe('versions of the cahier des charges', () => {
       { number: 1, status: 'approved', fromLaunch: true, files: [{ name: 'appel-offres.txt' }] },
     ])
   })
+
+  describe('compared with the text now', () => {
+    interface Compare {
+      base: { id: string; number: number | null; status: string }
+      summary: { added: number; changed: number; removed: number; files: number; total: number }
+      files: { kind: string; name: string }[]
+      blocks?: { change: string; block: { id: string }; section: string | null }[]
+    }
+    const compare = async (agent: Agent, query = '', expected = 200) =>
+      (await agent.get(`${base()}/spec/compare${query}`).expect(expected)).body as Compare
+    /** Writes the text as it is saved (no editor is open in these tests). */
+    const write = (blocks: object[]) =>
+      t.db
+        .update(schema.document)
+        .set({ content: blocks as never })
+        .where(eq(schema.document.projectId, project.id))
+    const heading = (id: string, text: string) => ({
+      id,
+      type: 'heading',
+      props: { level: 2 },
+      content: [{ type: 'text', text, styles: {} }],
+      children: [],
+    })
+
+    it('has nothing to compare with before a first version', async () => {
+      await start()
+      await compare(lea, '', 404)
+    })
+
+    it('reads the text against the version in force: added, edited and removed', async () => {
+      await start()
+      await write([
+        heading('h', 'Périmètre'),
+        paragraph('a', 'Six salles'),
+        paragraph('b', 'Bornes'),
+      ])
+      const first = (await ask(lea, { decision: 'approve' }).expect(201)).body
+      expect(await compare(lea)).toMatchObject({ summary: { total: 0 }, base: { id: first.id } })
+      await write([
+        heading('h', 'Périmètre'),
+        paragraph('a', 'Sept salles'),
+        paragraph('c', 'Audio-description'),
+      ])
+      const diff = await compare(lea)
+      expect(diff.base).toMatchObject({ number: 1, status: 'approved' })
+      expect(diff.summary).toEqual({ added: 1, changed: 1, removed: 1, files: 0, total: 3 })
+      expect(diff.blocks?.map((entry) => [entry.change, entry.block.id, entry.section])).toEqual([
+        ['same', 'h', 'Périmètre'],
+        ['changed', 'a', 'Périmètre'],
+        ['removed', 'b', 'Périmètre'],
+        ['added', 'c', 'Périmètre'],
+      ])
+    })
+
+    it('leaves the text out when only the count is asked', async () => {
+      await start()
+      await ask(lea, { decision: 'approve' }).expect(201)
+      await write([paragraph('a', 'Nouveau')])
+      const diff = await compare(lea, '?summary=true')
+      expect(diff.summary.added).toBe(1)
+      expect(diff.blocks).toBeUndefined()
+    })
+
+    it('tells the documents of reference that changed', async () => {
+      await start()
+      await ask(lea, { decision: 'approve' }).expect(201)
+      await drop('appel-offres.txt', 'rectificatif')
+      await drop('annexe.txt', 'annexe')
+      const diff = await compare(lea)
+      expect(diff.summary.files).toBe(2)
+      expect(diff.files).toEqual(
+        expect.arrayContaining([
+          { kind: 'replaced', name: 'appel-offres.txt', from: 1, to: 2 },
+          { kind: 'added', name: 'annexe.txt' },
+        ]),
+      )
+    })
+
+    it('reads against the version asked for, a request too', async () => {
+      await tomApproves()
+      await start()
+      await write([paragraph('a', 'Première')])
+      await ask(lea, { decision: 'approve' }).expect(403)
+      const first = (await ask(lea).expect(201)).body
+      await decide(tom, first.id, { decision: 'approve' }).expect(200)
+      await write([paragraph('a', 'Seconde')])
+      const second = (await ask(lea).expect(201)).body
+      await write([paragraph('a', 'Seconde'), paragraph('b', 'Troisième')])
+      expect((await compare(lea, `?base=${second.id}`)).summary).toMatchObject({
+        added: 1,
+        changed: 0,
+      })
+      expect((await compare(lea, `?base=${first.id}`)).summary).toMatchObject({
+        added: 1,
+        changed: 1,
+      })
+      expect((await compare(lea, `?base=${second.id}`)).base).toMatchObject({ status: 'pending' })
+    })
+
+    it("answers readers, never guests or a version that is not the project's", async () => {
+      await start()
+      const version = (await ask(lea, { decision: 'approve' }).expect(201)).body
+      await compare(eve, '', 200)
+      await compare(gil, '', 404)
+      await compare(zoe, '', 404)
+      await compare(lea, '?base=00000000-0000-4000-8000-000000000000', 404)
+      await compare(lea, '?base=not-an-id', 404)
+      await compare(lea, `?base=${version.id}`, 200)
+    })
+  })
 })

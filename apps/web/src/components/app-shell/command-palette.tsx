@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query'
 import { shortcutLabel } from '#lib/shortcuts'
 import { canEditTasks, isReadOnly } from '@repo/core'
 import { useMatch, useNavigate, useParams } from '@tanstack/react-router'
-import { CalendarRange, LogOut, Pencil, Plus } from 'lucide-react'
+import { CalendarRange, GitCompare, LogOut, Pencil, Plus } from 'lucide-react'
 import { useNewProject } from '#lib/new-project'
 import { ProjectIcon } from '#components/project-icon'
 import {
@@ -266,6 +266,28 @@ export function CommandPalette({
                   >
                     <SpecIcon />
                     Cahier des charges
+                  </CommandItem>
+                )}
+                {currentProject.myRole === 'guest' ? null : (
+                  <CommandItem
+                    keywords={[
+                      'cahier',
+                      'charges',
+                      'version',
+                      'différences',
+                      'changements',
+                      'diff',
+                    ]}
+                    onSelect={run(() =>
+                      navigate({
+                        to: '/projets/$projectId/cahier-des-charges',
+                        params: { projectId: currentProject.id },
+                        search: { comparer: 'derniere' },
+                      }),
+                    )}
+                  >
+                    <GitCompare />
+                    Comparer le cahier des charges à la dernière version
                   </CommandItem>
                 )}
               </CommandGroup>

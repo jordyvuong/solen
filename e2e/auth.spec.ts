@@ -1062,6 +1062,29 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await expect(editor.getByRole('cell', { name: 'Pas de validation' })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('Enregistré')
 
+  // The text now read against version 1: what the paste added is marked, the list leads to it.
+  const since = page.getByRole('link', { name: /modifications? depuis la v1/ })
+  await expect(since).toBeVisible()
+  await page.getByRole('button', { name: 'Comparer avec une version' }).click()
+  await page.getByRole('menuitem', { name: /^v1/ }).click()
+  const comparison = page.getByRole('region', { name: 'Comparaison' })
+  await expect(comparison).toContainText(/\d+ modifications?/)
+  await expect(page.locator('ins', { hasText: 'Annexe' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Annexe' })).toBeVisible()
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Modifications' })
+      .getByRole('button', { name: /^Ajout : Annexe/ }),
+  ).toBeVisible()
+  await expect(page.getByTestId('document-editor')).toHaveCount(0)
+  // C goes back to the text, and the line under the title leads into the comparison again.
+  await page.keyboard.press('c')
+  await expect(editor).toHaveAttribute('contenteditable', 'true')
+  await since.click()
+  await expect(comparison).toBeVisible()
+  await comparison.getByRole('button', { name: /Revenir à l’édition/ }).click()
+  await expect(editor).toHaveAttribute('contenteditable', 'true')
+
   // A colleague (here, the same person in another window) writes: this page follows, untouched.
   const other = await browser.newContext()
   const second = await other.newPage()
