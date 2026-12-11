@@ -16,6 +16,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { DocumentEditor } from '#components/document-editor'
 import { CommentsPanel } from '#components/spec-comments'
 import type { Place } from '#lib/comment-marks'
+import { Segmented, SegmentedItem } from '#components/segmented'
 import { commentsQuery, useOpenComments, type Draft } from '#lib/document-comments'
 import { useMediaQuery } from '#lib/media-query'
 import { togglePlan, usePlanShortcut, usePlanShown } from '#lib/plan-visibility'
@@ -498,28 +499,24 @@ function SidePanel({
         (changes ?? comments)
       ) : comments ? (
         <>
-          <div role="tablist" aria-label="Panneau latéral" className="flex rounded-lg border p-0.5">
+          <Segmented label="Panneau latéral" kind="tabs">
             {(
               [
                 ['plan', 'Plan'],
                 ['comments', openComments > 0 ? `Commentaires · ${openComments}` : 'Commentaires'],
               ] as const
             ).map(([id, label]) => (
-              <button
+              <SegmentedItem
                 key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
+                kind="tabs"
+                chosen={tab === id}
                 onClick={() => onTab(id)}
-                className={cn(
-                  'flex-1 rounded-md px-2.5 py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground',
-                  tab === id && 'bg-accent font-medium text-foreground',
-                )}
+                className="flex-1"
               >
                 {label}
-              </button>
+              </SegmentedItem>
             ))}
-          </div>
+          </Segmented>
           <div role="tabpanel">{tab === 'comments' ? comments : plan}</div>
         </>
       ) : (

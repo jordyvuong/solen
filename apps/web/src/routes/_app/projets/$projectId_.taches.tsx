@@ -20,6 +20,7 @@ import { SoonTag } from '#components/app-shell/soon'
 import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { TasksDoneIcon } from '#components/icons'
 import { TaskBoard, type TaskMove } from '#components/task-board'
+import { Segmented, SegmentedItem, segmentedItem } from '#components/segmented'
 import { TaskList } from '#components/task-list'
 import type { TaskMenuActions } from '#components/task-menu'
 import { TaskDetail, TaskWindow } from '#components/task-detail'
@@ -372,7 +373,7 @@ function TasksPage() {
           </Button>
         </TopBarAction>
       ) : null}
-      <main className="flex min-w-0 flex-1 flex-col" aria-labelledby="tasks-title">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col" aria-labelledby="tasks-title">
         <div className="flex min-h-16 flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6">
           <h1 id="tasks-title" className="flex items-center gap-2.5 text-lg font-semibold">
             <TasksDoneIcon className="size-5" />
@@ -382,30 +383,24 @@ function TasksPage() {
             {visible.length}{' '}
             {stagePhase && !filtered ? 'dans l’étape' : visible.length > 1 ? 'tâches' : 'tâche'}
           </span>
-          <div
-            role="group"
-            aria-label="Affichage"
-            className="ml-auto flex rounded-[9px] border bg-card p-[3px] text-[13px]"
-          >
+          <Segmented label="Affichage" className="ml-auto">
             {[
               { value: 'liste' as const, label: 'Liste' },
               { value: undefined, label: 'Tableau' },
             ].map((view) => (
-              <button
+              <SegmentedItem
                 key={view.label}
-                type="button"
-                aria-pressed={search.vue === view.value}
+                chosen={search.vue === view.value}
                 onClick={() => setSearch({ vue: view.value })}
-                className="rounded-[7px] border border-transparent px-3 py-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-input aria-pressed:bg-secondary aria-pressed:text-foreground"
               >
                 {view.label}
-              </button>
+              </SegmentedItem>
             ))}
-            <span className="flex items-center gap-1.5 px-3 py-1 text-muted-foreground opacity-60">
+            <span className={cn(segmentedItem, 'opacity-60 hover:text-muted-foreground')}>
               Calendrier
               <SoonTag className="ml-0" />
             </span>
-          </div>
+          </Segmented>
         </div>
 
         <div className="flex flex-none flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-6">

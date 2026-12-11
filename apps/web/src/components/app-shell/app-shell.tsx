@@ -9,6 +9,7 @@ import { Menu, Search, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { NewProjectProvider } from '#components/new-project-dialog'
 import { usePointerFocusRelease } from '#lib/pointer-focus'
+import { useScrollFade } from '#lib/scroll-fade'
 import type { Me } from '#lib/session'
 import { CommandPalette } from './command-palette'
 import { Sidebar } from './sidebar'
@@ -81,6 +82,7 @@ export function AppShell({
   }
 
   usePointerFocusRelease()
+  const fadeSidebar = useScrollFade<HTMLDivElement>()
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return
@@ -124,7 +126,8 @@ export function AppShell({
         >
           {focus ? null : (
             <div
-              className={`scrollbar-none relative hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[240px]' : 'w-14'}`}
+              ref={fadeSidebar}
+              className={`scrollbar-none scroll-fade-y relative hidden flex-none overflow-y-auto lg:block ${sidebarOpen ? 'w-[240px]' : 'w-14'}`}
             >
               <Sidebar
                 me={me}

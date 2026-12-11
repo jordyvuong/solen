@@ -1,3 +1,4 @@
+import { useScrollFade } from '#lib/scroll-fade'
 import { rankBetween, TASK_STATUSES, type TaskStatus } from '@repo/core'
 import {
   closestCorners,
@@ -23,7 +24,13 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from '@repo/ui/lib/utils'
 import { Ban, CalendarDays, Flag, ListChecks, MessageSquare, Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
 import { StatusMark } from '#components/status-mark'
 import { TaskContextMenu, type TaskMenuActions } from '#components/task-menu'
 import { UserAvatar } from '#components/user-avatar'
@@ -260,6 +267,15 @@ function Column({
   children: React.ReactNode
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: columnId(status) })
+  const fade = useScrollFade<HTMLDivElement>()
+  // One stable callback: a new one each render would let go of the element and take it again.
+  const both = useCallback(
+    (node: HTMLDivElement | null) => {
+      setNodeRef(node)
+      fade(node)
+    },
+    [setNodeRef, fade],
+  )
   const label = TASK_STATUS_LABELS[status]
   return (
     <section
@@ -286,8 +302,8 @@ function Column({
       </div>
       {/* The whole column receives a card, even empty. */}
       <div
-        ref={setNodeRef}
-        className="scrollbar-none flex min-h-0 flex-col gap-2 overflow-y-auto px-2 pb-2"
+        ref={both}
+        className="scrollbar-none scroll-fade-y flex min-h-0 flex-col gap-2 overflow-y-auto px-2 pb-2"
       >
         {children}
         {empty ? (

@@ -335,7 +335,7 @@ function AddMemberDialog({
   organizationId: string
   onAdd: (member: ProjectMember) => void
 }) {
-  const { data: everyone = [] } = useQuery({
+  const { data: everyone = [], isSuccess } = useQuery({
     ...organizationMembersQuery(organizationId),
     enabled: open,
   })
@@ -348,9 +348,29 @@ function AddMemberDialog({
   const roleId = useId()
   const person = candidates.find((candidate) => candidate.userId === userId)
 
+  // Everyone is already on the project: a notice with one way out, not a form.
+  if (isSuccess && candidates.length === 0) {
+    return (
+      <AlertDialog open={open} onOpenChange={onOpenChange}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tout le monde est déjà sur le projet</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tous les membres de l’organisation en font partie. Pour quelqu’un d’extérieur,
+              invitez-le d’abord dans l’organisation.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="py-2.5">
+            <AlertDialogCancel>Fermer</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    )
+  }
+
   return (
     <Dialog
-      open={open}
+      open={open && isSuccess}
       onOpenChange={(next) => {
         onOpenChange(next)
         if (!next) setUserId(null)
@@ -364,76 +384,68 @@ function AddMemberDialog({
             l’organisation.
           </DialogDescription>
         </DialogHeader>
-        {candidates.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">
-            Tous les membres de l’organisation sont déjà sur le projet.
-          </p>
-        ) : (
-          <form
-            id="add-member"
-            className="grid gap-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (person) onAdd({ ...person, role })
-            }}
-          >
-            <div className="grid gap-2">
-              <Label id={personId}>Personne</Label>
-              <Select
-                items={candidates.map((c) => ({ value: c.userId, label: c.name }))}
-                value={userId}
-                onValueChange={setUserId}
-              >
-                <SelectTrigger aria-labelledby={personId} className="w-full">
-                  <SelectValue placeholder="Choisir une personne" />
-                </SelectTrigger>
-                {/* Under the field, as wide as it: a photo, the name, the address beneath. */}
-                <SelectContent align="start" alignItemWithTrigger={false}>
-                  {candidates.map((candidate) => (
-                    <SelectItem key={candidate.userId} value={candidate.userId}>
-                      <div className="flex min-w-0 items-center gap-2.5 py-0.5">
-                        <UserAvatar name={candidate.name} image={candidate.image} size="sm" />
-                        <div className="min-w-0">
-                          <div className="truncate">{candidate.name}</div>
-                          <div className="truncate text-xs text-muted-foreground">
-                            {candidate.email}
-                          </div>
+        <form
+          id="add-member"
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (person) onAdd({ ...person, role })
+          }}
+        >
+          <div className="grid gap-2">
+            <Label id={personId}>Personne</Label>
+            <Select
+              items={candidates.map((c) => ({ value: c.userId, label: c.name }))}
+              value={userId}
+              onValueChange={setUserId}
+            >
+              <SelectTrigger aria-labelledby={personId} className="w-full">
+                <SelectValue placeholder="Choisir une personne" />
+              </SelectTrigger>
+              {/* Under the field, as wide as it: a photo, the name, the address beneath. */}
+              <SelectContent align="start" alignItemWithTrigger={false}>
+                {candidates.map((candidate) => (
+                  <SelectItem key={candidate.userId} value={candidate.userId}>
+                    <div className="flex min-w-0 items-center gap-2.5 py-0.5">
+                      <UserAvatar name={candidate.name} image={candidate.image} size="sm" />
+                      <div className="min-w-0">
+                        <div className="truncate">{candidate.name}</div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {candidate.email}
                         </div>
                       </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-2">
-              <Label id={roleId}>Rôle</Label>
-              <Select
-                items={ROLE_ITEMS}
-                value={role}
-                onValueChange={(value) => value && setRole(value)}
-              >
-                <SelectTrigger aria-labelledby={roleId} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLE_ITEMS.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">{PROJECT_ROLE_HINTS[role]}</p>
-            </div>
-          </form>
-        )}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-2">
+            <Label id={roleId}>Rôle</Label>
+            <Select
+              items={ROLE_ITEMS}
+              value={role}
+              onValueChange={(value) => value && setRole(value)}
+            >
+              <SelectTrigger aria-labelledby={roleId} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ROLE_ITEMS.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{PROJECT_ROLE_HINTS[role]}</p>
+          </div>
+        </form>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Annuler</DialogClose>
-          {candidates.length > 0 ? (
-            <Button type="submit" form="add-member" disabled={!person}>
-              Ajouter
-            </Button>
-          ) : null}
+          <Button type="submit" form="add-member" disabled={!person}>
+            Ajouter
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

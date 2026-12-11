@@ -1,3 +1,4 @@
+import { Segmented, SegmentedItem, segmentedItem } from '#components/segmented'
 import { TRASH_RETENTION_DAYS } from '@repo/core'
 import {
   AlertDialog,
@@ -282,37 +283,31 @@ function TrashPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            role="group"
-            aria-label="Type"
-            className="flex rounded-[9px] border bg-card p-[3px] text-[13px]"
-          >
+          <Segmented label="Type">
             {FILTERS.map((filter) =>
               'soon' in filter ? (
                 <span
                   key={filter.label}
                   aria-disabled="true"
-                  className="flex items-center gap-1.5 px-3 py-1 text-muted-foreground opacity-60"
+                  className={cn(segmentedItem, 'opacity-60 hover:text-muted-foreground')}
                 >
                   {filter.label}
                   <SoonTag className="ml-0" />
                 </span>
               ) : (
-                <button
+                <SegmentedItem
                   key={filter.label}
-                  type="button"
-                  aria-pressed={search.type === filter.value}
+                  chosen={search.type === filter.value}
                   onClick={() => setSearch({ type: filter.value })}
-                  className="flex items-center gap-1.5 rounded-[7px] border border-transparent px-3 py-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-input aria-pressed:bg-secondary aria-pressed:text-foreground"
                 >
                   {filter.label}
                   <span className="num opacity-60">
                     {all.filter((item) => matches(item, filter.value)).length || ''}
                   </span>
-                </button>
+                </SegmentedItem>
               ),
             )}
-          </div>
+          </Segmented>
           <DropdownMenu>
             <DropdownMenuTrigger
               render={

@@ -233,6 +233,12 @@
   );
 }
 
+/* Bas d'une zone qui défile, estompé tant qu'il reste du contenu dessous (`useScrollFade`). */
+@utility scroll-fade-y {
+  --fade-bottom: 0px;
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--fade-bottom)), transparent);
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {

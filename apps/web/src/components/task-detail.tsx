@@ -43,6 +43,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Segmented, SegmentedItem } from '#components/segmented'
 import { CommentBody, CommentBox } from '#components/comment-box'
 import { mentionedNames, type Person } from '#lib/mentions'
 import { UserAvatar } from '#components/user-avatar'
@@ -371,81 +372,87 @@ export function TaskWindow({
         ) : (
           <>
             <div className="flex min-h-0 flex-1">
-              <div
-                ref={reading}
-                tabIndex={-1}
-                className="min-w-0 flex-1 overflow-y-auto outline-none"
-              >
-                <div className="mx-auto flex max-w-[720px] flex-col gap-[26px] px-6 pt-8 pb-6 lg:px-10">
-                  <div className="flex flex-col gap-3">
-                    <DialogTitle
-                      render={<div />}
-                      className="text-[26px] leading-[1.25] font-semibold tracking-[-0.02em]"
-                    >
-                      <TitleField
-                        key={`title-${task.title}`}
-                        value={task.title}
+              {/* The comment box stops at the properties column: it belongs to the text. */}
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div
+                  ref={reading}
+                  tabIndex={-1}
+                  className="min-h-0 flex-1 overflow-y-auto outline-none"
+                >
+                  <div className="mx-auto flex max-w-[720px] flex-col gap-[26px] px-6 pt-8 pb-6 lg:px-10">
+                    <div className="flex flex-col gap-3">
+                      <DialogTitle
+                        render={<div />}
+                        className="text-[26px] leading-[1.25] font-semibold tracking-[-0.02em]"
+                      >
+                        <TitleField
+                          key={`title-${task.title}`}
+                          value={task.title}
+                          disabled={!canEdit}
+                          large
+                          onSave={(title) => patch({ title })}
+                        />
+                      </DialogTitle>
+                      <DescriptionField
+                        key={`description-${task.description ?? ''}`}
+                        value={task.description ?? ''}
                         disabled={!canEdit}
                         large
-                        onSave={(title) => patch({ title })}
+                        onSave={(description) =>
+                          patch(
+                            { description: description || null },
+                            { description: description ? description.slice(0, 200) : null },
+                          )
+                        }
                       />
-                    </DialogTitle>
-                    <DescriptionField
-                      key={`description-${task.description ?? ''}`}
-                      value={task.description ?? ''}
-                      disabled={!canEdit}
-                      large
-                      onSave={(description) =>
-                        patch(
-                          { description: description || null },
-                          { description: description ? description.slice(0, 200) : null },
-                        )
-                      }
-                    />
-                  </div>
-                  <Checklist
-                    task={task}
-                    base={base}
-                    canEdit={canEdit}
-                    projectId={project.id}
-                    large
-                  />
-                  <section aria-labelledby="task-activity" className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between">
-                      <h3 id="task-activity" className="text-sm font-semibold">
-                        Activité
-                      </h3>
-                      <div
-                        role="group"
-                        aria-label="Afficher"
-                        className="flex rounded-[9px] border p-[3px] text-xs"
-                      >
-                        {[
-                          { value: false, label: 'Commentaires' },
-                          { value: true, label: 'Tout l’historique' },
-                        ].map((option) => (
-                          <button
-                            key={option.label}
-                            type="button"
-                            aria-pressed={history === option.value}
-                            onClick={() => setHistory(option.value)}
-                            className="rounded-[7px] border border-transparent px-2.5 py-[3px] text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-input aria-pressed:bg-secondary aria-pressed:text-foreground"
-                          >
-                            {option.label}
-                          </button>
-                        ))}
-                      </div>
                     </div>
-                    <ActivityList
+                    <Checklist
                       task={task}
-                      project={project}
-                      meId={meId}
                       base={base}
-                      canComment={canComment}
-                      commentsOnly={!history}
+                      canEdit={canEdit}
+                      projectId={project.id}
+                      large
                     />
-                  </section>
+                    <section aria-labelledby="task-activity" className="flex flex-col gap-4">
+                      <div className="flex items-center justify-between">
+                        <h3 id="task-activity" className="text-sm font-semibold">
+                          Activité
+                        </h3>
+                        <Segmented label="Afficher" size="sm">
+                          {[
+                            { value: false, label: 'Commentaires' },
+                            { value: true, label: 'Tout l’historique' },
+                          ].map((option) => (
+                            <SegmentedItem
+                              key={option.label}
+                              chosen={history === option.value}
+                              onClick={() => setHistory(option.value)}
+                            >
+                              {option.label}
+                            </SegmentedItem>
+                          ))}
+                        </Segmented>
+                      </div>
+                      <ActivityList
+                        task={task}
+                        project={project}
+                        meId={meId}
+                        base={base}
+                        canComment={canComment}
+                        commentsOnly={!history}
+                      />
+                    </section>
+                  </div>
                 </div>
+                {canComment ? (
+                  <CommentComposer
+                    projectId={project.id}
+                    taskId={taskId}
+                    base={base}
+                    me={project.members.find((m) => m.userId === meId)}
+                    people={peopleOf(project)}
+                  />
+                ) : null}
               </div>
 
               <aside
@@ -492,15 +499,6 @@ export function TaskWindow({
                 </p>
               </aside>
             </div>
-            {canComment ? (
-              <CommentComposer
-                projectId={project.id}
-                taskId={taskId}
-                base={base}
-                me={project.members.find((m) => m.userId === meId)}
-                people={peopleOf(project)}
-              />
-            ) : null}
           </>
         )}
       </DialogContent>
