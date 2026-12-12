@@ -289,6 +289,19 @@
 /* Tableaux de l'éditeur : le trait fin du thème, pas le gris clair par défaut de BlockNote. */
 /* The passages comments are about (lib/comment-marks.ts): lit up in the text, stronger
    when their discussion is in focus. Nothing of it is written in the document. */
+/* A heading in the notes of a meeting stays under the meeting's title. */
+.meeting-notes .bn-container .bn-block-content[data-content-type='heading'] {
+  --level: 1.1em;
+}
+
+.meeting-notes .bn-container .bn-block-content[data-content-type='heading'][data-level='1'] {
+  --level: 1.5em;
+}
+
+.meeting-notes .bn-container .bn-block-content[data-content-type='heading'][data-level='2'] {
+  --level: 1.25em;
+}
+
 .bn-container .comment-mark {
   border-radius: 2px;
   background: color-mix(in oklab, var(--warning) 16%, transparent);

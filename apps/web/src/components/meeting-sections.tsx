@@ -11,7 +11,7 @@ import {
 import { Input } from '@repo/ui/components/input'
 import { cn } from '@repo/ui/lib/utils'
 import { Link } from '@tanstack/react-router'
-import { Flag, ListChecks, Plus, X } from 'lucide-react'
+import { Flag, ListChecks, Plus, UserPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import { Shortcut } from '#components/shortcut'
 import { UserAvatar } from '#components/user-avatar'
@@ -24,6 +24,11 @@ import {
   type MeetingDetail,
 } from '#lib/meetings'
 import { formatDay } from '#lib/projects'
+
+/** One row for the three lists: a mark of 16px, the text, what removes it. */
+const ROW = 'group flex items-start gap-2.5 py-1.5 text-sm'
+const REMOVE =
+  '-my-0.5 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
 
 const pending = (id: string) => id.startsWith('pending-')
 const temporary = () => `pending-${crypto.randomUUID()}`
@@ -54,7 +59,7 @@ function AddRow({
         type="button"
         aria-keyshortcuts={keyName}
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-xl border border-dashed px-3.5 py-2.5 text-left text-sm text-muted-foreground transition-colors outline-none hover:border-input hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] text-muted-foreground transition-colors outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <Plus aria-hidden className="size-4" />
         {label}
@@ -108,7 +113,7 @@ function Section({
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="text-base font-semibold">
+        <h2 id={id} className="text-sm font-semibold">
           {title}
         </h2>
         {aside}
@@ -157,8 +162,9 @@ export function Agenda({ projectId, detail }: SectionProps) {
     <Section id="meeting-agenda" title="Ordre du jour">
       <ul className="flex flex-col">
         {agenda.map((item) => (
-          <li key={item.id} className="group flex items-center gap-3 py-1.5 text-[15px]">
+          <li key={item.id} className={ROW}>
             <Checkbox
+              className="mt-0.5"
               aria-label={`Point traité : ${item.title}`}
               checked={item.done}
               disabled={!canEdit || pending(item.id)}
@@ -177,7 +183,7 @@ export function Agenda({ projectId, detail }: SectionProps) {
                 variant="ghost"
                 size="icon-xs"
                 aria-label={`Retirer : ${item.title}`}
-                className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                className={REMOVE}
                 onClick={() => drop.mutate(item.id)}
               >
                 <X aria-hidden />
@@ -222,26 +228,13 @@ export function Decisions({ projectId, detail }: SectionProps) {
     (d, id) => ({ ...d, decisions: d.decisions.filter((i) => i.id !== id) }),
   )
   return (
-    <Section
-      id="meeting-decisions"
-      title="Décisions"
-      aside={
-        <span className="text-xs text-muted-foreground">
-          Rassemblées dans les décisions du projet
-        </span>
-      }
-    >
-      <ul className="flex flex-col gap-2">
+    <Section id="meeting-decisions" title="Décisions">
+      <ul className="flex flex-col">
         {decisions.map((decision) => (
-          <li
-            key={decision.id}
-            className="group flex items-center gap-3 rounded-xl border border-violet-500/35 bg-violet-500/7 py-2.5 pr-2.5 pl-3"
-          >
-            <span className="flex size-8 flex-none items-center justify-center rounded-lg bg-violet-500/15">
-              <Flag aria-hidden className="size-4 text-violet-400" />
-            </span>
+          <li key={decision.id} className={ROW}>
+            <Flag aria-hidden className="mt-0.5 size-4 flex-none text-violet-400" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium break-words">{decision.body}</p>
+              <p className="break-words">{decision.body}</p>
               {decision.authorName ? (
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Proposée par {decision.authorName}
@@ -253,7 +246,7 @@ export function Decisions({ projectId, detail }: SectionProps) {
                 variant="ghost"
                 size="icon-xs"
                 aria-label={`Retirer la décision : ${decision.body}`}
-                className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                className={REMOVE}
                 onClick={() => drop.mutate(decision.id)}
               >
                 <X aria-hidden />
@@ -365,69 +358,68 @@ export function Actions({ projectId, detail }: SectionProps) {
             <ListChecks aria-hidden />
             Tout créer en tâches
           </Button>
-        ) : (
-          <span className="text-xs text-muted-foreground">
-            Chaque action devient une tâche en un clic
-          </span>
-        )
+        ) : null
       }
     >
-      <ul className="overflow-hidden rounded-xl border bg-card">
+      <ul className="flex flex-col">
         {actions.map((action) => (
-          <li
-            key={action.id}
-            className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-3.5 py-2.5 text-sm first:border-t-0"
-          >
-            <Checkbox
-              aria-label={`Fait : ${action.body}`}
-              checked={action.done}
-              disabled={!canEdit || pending(action.id)}
-              onCheckedChange={(done) => tick.mutate({ action, done: Boolean(done) })}
-            />
-            <span
-              className={cn(
-                'min-w-40 flex-1 break-words',
-                action.done && 'text-muted-foreground line-through',
-              )}
-            >
-              {action.body}
-            </span>
-            <Assignee
-              action={action}
-              team={team}
-              disabled={!canEdit || Boolean(action.task) || pending(action.id)}
-              onPick={(assigneeId) => change.mutate({ id: action.id, assigneeId })}
-            />
-            <Due
-              action={action}
-              disabled={!canEdit || Boolean(action.task) || pending(action.id)}
-              onChange={(dueDate) => change.mutate({ id: action.id, dueDate })}
-            />
-            {action.task ? (
-              <Link
-                to="/projets/$projectId/taches"
-                params={{ projectId }}
-                search={{ tache: action.task.key }}
-                className="rounded-md border px-2 py-0.5 text-xs font-medium text-foreground-2 hover:bg-foreground/5"
+          <li key={action.id} className={cn(ROW, 'flex-col gap-1')}>
+            <div className="flex w-full items-start gap-2.5">
+              <Checkbox
+                className="mt-0.5"
+                aria-label={`Fait : ${action.body}`}
+                checked={action.done}
+                disabled={!canEdit || pending(action.id)}
+                onCheckedChange={(done) => tick.mutate({ action, done: Boolean(done) })}
+              />
+              <span
+                className={cn(
+                  'min-w-0 flex-1 break-words',
+                  action.done && 'text-muted-foreground line-through',
+                )}
               >
-                {action.task.key}
-              </Link>
-            ) : canEdit && !pending(action.id) ? (
-              <Button variant="outline" size="xs" onClick={() => makeTask.mutate(action.id)}>
-                Créer la tâche
-              </Button>
-            ) : null}
-            {canEdit && !action.task && !pending(action.id) ? (
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Retirer l’action : ${action.body}`}
-                className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
-                onClick={() => drop.mutate(action.id)}
-              >
-                <X aria-hidden />
-              </Button>
-            ) : null}
+                {action.body}
+              </span>
+              {canEdit && !action.task && !pending(action.id) ? (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Retirer l’action : ${action.body}`}
+                  className={REMOVE}
+                  onClick={() => drop.mutate(action.id)}
+                >
+                  <X aria-hidden />
+                </Button>
+              ) : null}
+            </div>
+            <div className="flex w-full flex-wrap items-center gap-1.5 pl-6.5">
+              <Assignee
+                action={action}
+                team={team}
+                disabled={!canEdit || Boolean(action.task) || pending(action.id)}
+                onPick={(assigneeId) => change.mutate({ id: action.id, assigneeId })}
+              />
+              <Due
+                action={action}
+                disabled={!canEdit || Boolean(action.task) || pending(action.id)}
+                onChange={(dueDate) => change.mutate({ id: action.id, dueDate })}
+              />
+              <span className="flex-1" />
+              {action.task ? (
+                <Link
+                  to="/projets/$projectId/taches"
+                  params={{ projectId }}
+                  search={{ tache: action.task.key }}
+                  className="rounded-md border px-2 py-0.5 text-xs font-medium text-foreground-2 hover:bg-foreground/5"
+                >
+                  {action.task.key}
+                </Link>
+              ) : canEdit && !pending(action.id) ? (
+                <Button variant="outline" size="xs" onClick={() => makeTask.mutate(action.id)}>
+                  Créer la tâche
+                </Button>
+              ) : null}
+            </div>
           </li>
         ))}
       </ul>
@@ -477,12 +469,14 @@ function Assignee({
         render={
           <Button
             variant="ghost"
-            size="xs"
+            size="icon-xs"
+            title={action.assigneeName ?? 'Choisir un responsable'}
+            className="-ml-1 text-muted-foreground"
             aria-label={`Responsable : ${action.assigneeName ?? 'aucun'}`}
           />
         }
       >
-        {who}
+        {action.assigneeName ? who : <UserPlus aria-hidden />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {team.map((person) => (
@@ -518,7 +512,7 @@ function Due({
       hideLabel
       label={`Échéance : ${action.body}`}
       placeholder="Échéance"
-      className="w-auto [&_button]:h-6 [&_button]:gap-1.5 [&_button]:px-2 [&_button]:text-xs"
+      className="w-auto [&_button]:h-6 [&_button]:gap-1.5 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-1.5 [&_button]:text-xs dark:[&_button]:border-transparent dark:[&_button]:bg-transparent"
       value={action.dueDate ?? ''}
       onChange={(date) => onChange(date || null)}
     />

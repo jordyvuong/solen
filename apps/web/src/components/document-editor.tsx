@@ -137,15 +137,15 @@ export function DocumentEditor({
   canEdit,
   onOutline,
   comments,
-  compact,
+  fill,
 }: {
   live: LiveDocument
   canEdit: boolean
   /** Told the headings of the document, when it opens and as it changes. */
   onOutline?: (items: OutlineItem[]) => void
   comments?: EditorComments
-  /** A few lines high, for notes among other things, instead of a page of its own. */
-  compact?: boolean
+  /** Takes the height left by what surrounds it: a click anywhere below the text writes. */
+  fill?: boolean
 }) {
   const { data: me } = useQuery(meQuery)
   const user = me?.user
@@ -220,7 +220,9 @@ export function DocumentEditor({
       data-testid="document-editor"
       className={cn(
         'sm:-mx-[54px]',
-        compact ? 'min-h-12 max-sm:[&_.bn-editor]:px-0!' : 'min-h-[60vh]',
+        fill
+          ? 'flex flex-1 flex-col max-sm:[&_.bn-editor]:px-0! [&_.bn-container]:flex [&_.bn-container]:flex-1 [&_.bn-container]:flex-col [&_.bn-editor]:flex-1'
+          : 'min-h-[60vh]',
       )}
     >
       <BlockNoteView

@@ -133,7 +133,7 @@ Décisions : `docs/adr/0009-comptes-rendus.md` (PR 1 sur 3 : réunions, notes, d
 
 - Une réunion est un document `minutes` (notes en direct, comme le cahier des charges) plus une ligne `meeting` ; l'ordre du jour, les décisions et les actions sont des lignes, pas du texte. Droits des documents (équipe écrit, direction lit, invités 404) ; une réunion terminée ne change plus qu'entre les mains de son auteur, du chef de projet ou d'un administrateur (`canEditMeeting`). Supprimer une réunion l'efface avec ses notes (`meeting.deleted` au journal d'audit) ; les tâches créées restent.
 - Une action devient une vraie tâche par « Créer la tâche » (`meeting_action.task_id`) : ensuite la tâche fait foi (titre, responsable, échéance, statut), cocher l'action change la tâche et inversement.
-- Côté web : `lib/meetings.ts` (requêtes sous la clé du projet, `useMeetingChange` optimiste), page `routes/_app/projets/$projectId_.comptes-rendus.tsx` (`?reunion=`, `?nouvelle=true`), `components/meeting-view.tsx`, `meeting-sections.tsx`, `meeting-dialog.tsx` ; touches N (réunion), O (point), D (décision), A (action) via `useKeyShortcut` (`lib/key-shortcut.ts`) ; `meeting.changed` rafraîchit les onglets.
+- Côté web : `lib/meetings.ts` (requêtes sous la clé du projet, `useMeetingChange` optimiste), page `routes/_app/projets/$projectId_.comptes-rendus.tsx` (`?reunion=`, `?nouvelle=true`), `components/meeting-view.tsx` (les notes sont la page ; ordre du jour, décisions et actions dans un panneau à droite, dessous quand la vue est étroite), `meeting-sections.tsx`, `meeting-dialog.tsx` ; touches N (réunion), O (point), D (décision), A (action) via `useKeyShortcut` (`lib/key-shortcut.ts`) ; `meeting.changed` rafraîchit les onglets.
 
 ## Branches et versions
 

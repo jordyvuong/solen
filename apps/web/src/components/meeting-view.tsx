@@ -45,7 +45,10 @@ const STATUS_LABEL = {
   excused: 'Excusé',
 } as const
 
-/** A meeting open: its bar, participants, agenda, notes, decisions and actions. */
+/**
+ * A meeting open. The notes are the page; the agenda, the decisions and the actions stand
+ * beside them (under them when the view is narrow).
+ */
 export function MeetingView({
   projectId,
   meetingId,
@@ -95,9 +98,14 @@ function Loaded({
   const remove = useMeetingChange(projectId, meeting.id, requests.remove)
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-[52px] flex-none items-center gap-2.5 border-b px-4 sm:px-6">
         <StatusPill detail={detail} />
+        {canEdit ? (
+          <span role="status" className="text-xs text-muted-foreground">
+            {STATE_LABEL[state]}
+          </span>
+        ) : null}
         <span className="flex-1" />
         {canEdit ? (
           <>
@@ -130,52 +138,54 @@ function Loaded({
         ) : null}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <article className="mx-auto flex max-w-[760px] flex-col gap-7 px-5 py-7 sm:px-10 sm:pb-16">
-          <div>
-            <TitleField
-              key={meeting.title}
-              value={meeting.title}
-              disabled={!canEdit}
-              onSave={(title) => rename.mutate(title)}
-            />
-            <p className="num mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground">
-              {whenLabel(meeting.startsAt, meeting.endsAt)}
-              {meeting.location ? (
-                <span className="flex items-center gap-1">
-                  <MapPin aria-hidden className="size-3.5" />
-                  {meeting.location}
-                </span>
-              ) : null}
-            </p>
-            <Attendees projectId={projectId} detail={detail} />
-          </div>
+      <div className="min-h-0 flex-1 overflow-y-auto @2xl:flex @2xl:overflow-hidden">
+        <article className="min-w-0 @2xl:flex-1 @2xl:overflow-y-auto">
+          <div className="mx-auto flex min-h-full max-w-[820px] flex-col px-5 py-7 sm:px-14">
+            <div className="border-b pb-5">
+              <TitleField
+                key={meeting.title}
+                value={meeting.title}
+                disabled={!canEdit}
+                onSave={(title) => rename.mutate(title)}
+              />
+              <p className="num mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground">
+                {whenLabel(meeting.startsAt, meeting.endsAt)}
+                {meeting.location ? (
+                  <span className="flex items-center gap-1">
+                    <MapPin aria-hidden className="size-3.5" />
+                    {meeting.location}
+                  </span>
+                ) : null}
+              </p>
+              <Attendees projectId={projectId} detail={detail} />
+            </div>
 
-          <Agenda projectId={projectId} detail={detail} />
-
-          <section aria-labelledby="meeting-notes" className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="meeting-notes" className="text-base font-semibold">
+            <section
+              aria-labelledby="meeting-notes"
+              className="meeting-notes flex min-h-72 flex-1 flex-col pt-5"
+            >
+              <h2 id="meeting-notes" className="sr-only">
                 Notes
               </h2>
-              {canEdit ? (
-                <span role="status" className="text-xs text-muted-foreground">
-                  {STATE_LABEL[state]}
-                </span>
-              ) : null}
-            </div>
-            {live && synced ? (
-              <DocumentEditor live={live} canEdit={canEdit} compact />
-            ) : (
-              <div className="min-h-24 text-sm text-muted-foreground" aria-busy>
-                Ouverture des notes…
-              </div>
-            )}
-          </section>
+              {live && synced ? (
+                <DocumentEditor live={live} canEdit={canEdit} fill />
+              ) : (
+                <div className="text-sm text-muted-foreground" aria-busy>
+                  Ouverture des notes…
+                </div>
+              )}
+            </section>
+          </div>
+        </article>
 
+        <aside
+          aria-label="Suivi de la réunion"
+          className="flex flex-none flex-col gap-6 border-t px-4 py-5 @2xl:w-[300px] @2xl:overflow-y-auto @2xl:border-t-0 @2xl:border-l @4xl:w-[360px]"
+        >
+          <Agenda projectId={projectId} detail={detail} />
           <Decisions projectId={projectId} detail={detail} />
           <Actions projectId={projectId} detail={detail} />
-        </article>
+        </aside>
       </div>
 
       <MeetingDialog
