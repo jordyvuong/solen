@@ -109,7 +109,7 @@ export function CommentBox({
     <div className="flex flex-col">
       <div
         ref={frame}
-        className="rounded-lg border bg-background/50 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40 dark:bg-input/20"
+        className="rounded-lg border bg-background/50 transition-colors focus-within:border-ring dark:bg-input/20"
       >
         <Textarea
           ref={field}
