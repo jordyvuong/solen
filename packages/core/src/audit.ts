@@ -67,6 +67,7 @@ export const AUDIT_ACTIONS = [
   'document.version_rejected',
   // A comment on the cahier des charges, deleted (its author's own, or by a manager).
   'document.comment_deleted',
+  'meeting.deleted',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

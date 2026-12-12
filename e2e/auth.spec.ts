@@ -1191,6 +1191,70 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await signOut(page)
 })
 
+test('meetings: planned, held, with a decision and an action that becomes a task', async ({
+  page,
+}) => {
+  await page.goto('/connexion')
+  await signIn(page, admin.email, newPassword)
+  await expectHome(page, 'Claire')
+  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await page.getByRole('link', { name: 'Comptes rendus', exact: true }).click()
+
+  // None yet: planning one opens it.
+  await expect(page.getByText('Aucune réunion', { exact: true })).toBeVisible()
+  const plan = page.getByRole('button', { name: /^Nouvelle réunion/ })
+  // One way to plan a meeting on the screen, never several.
+  await expect(plan).toHaveCount(1)
+  await plan.click()
+  await page.getByRole('dialog').getByLabel('Titre').fill('Point hebdo')
+  // The end follows the start by half an hour.
+  const start = page.getByRole('dialog').getByLabel('Début')
+  const end = page.getByRole('dialog').getByLabel('Fin')
+  await start.click()
+  await page.getByRole('option', { name: '08:00', exact: true }).click()
+  await expect(end).toContainText('08:30')
+  // Midnight today: already begun whenever the test runs.
+  await start.click()
+  await page.getByRole('option', { name: '00:00', exact: true }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Planifier/ })
+    .click()
+  await expect(page.getByLabel('Titre de la réunion')).toHaveValue('Point hebdo')
+  await expect(plan).toHaveCount(1)
+
+  // The agenda, the notes (saved live) and the meeting under way.
+  await page.getByRole('button', { name: 'Ajouter un point' }).click()
+  await page.getByLabel('Ajouter un point').fill('Recette du 8 décembre')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Recette du 8 décembre')).toBeVisible()
+  const editor = page.getByTestId('document-editor').locator('.bn-editor')
+  await editor.click()
+  await page.keyboard.type('Le client veut tester les casques.')
+  await expect(page.getByRole('status')).toHaveText('Enregistré')
+
+  // A decision, and an action that becomes a real task, found on the board.
+  await page.getByRole('button', { name: 'Ajouter une décision' }).click()
+  await page.getByLabel('Ajouter une décision').fill('La recette est maintenue')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  await page.getByRole('button', { name: 'Ajouter une action' }).click()
+  await page.getByLabel('Ajouter une action').fill('Préparer le procès-verbal')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Créer la tâche' }).click()
+  const taskLink = page.getByRole('link', { name: /^RSW-\d+$/ })
+  await expect(taskLink).toBeVisible()
+  await page.getByRole('button', { name: 'Terminer la réunion' }).click()
+  await expect(page.getByText('Terminée')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  await expect(editor.getByText('Le client veut tester les casques.')).toBeVisible()
+  await taskLink.click()
+  await expect(page.getByText('Préparer le procès-verbal').first()).toBeVisible()
+
+  await signOut(page)
+})
+
 test('storage: the admin moves the files to a WebDAV share', async ({ page }) => {
   // Needs a WebDAV server (docker compose up -d starts one on 9200; CI too).
   const webdavUrl = process.env.WEBDAV_TEST_URL

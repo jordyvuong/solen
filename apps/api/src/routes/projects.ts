@@ -39,6 +39,7 @@ import { createAudited } from '../http/audited'
 import { validationSettings } from '../http/settings'
 import { awaitingGates, gateDetails, registerGateRoutes } from './project-gates'
 import { registerDocumentRoutes } from './documents'
+import { registerMeetingRoutes } from './meetings'
 import { assignedTasks, doneThisWeek, registerTaskRoutes } from './tasks'
 import { awaitingVersions, type LiveReader } from '../http/spec-versions'
 import { HttpError, parseBody } from '../http/errors'
@@ -879,7 +880,7 @@ export function projectsRouter({
 
   registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl, liveDocument })
   registerTaskRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl })
-  registerDocumentRoutes(router, {
+  const documents = {
     db,
     scope,
     publish,
@@ -888,7 +889,9 @@ export function projectsRouter({
     enqueueEmail,
     appUrl,
     liveDocument,
-  })
+  }
+  registerDocumentRoutes(router, documents)
+  registerMeetingRoutes(router, documents)
   if (storages && scanner) {
     registerFileRoutes(router, {
       db,

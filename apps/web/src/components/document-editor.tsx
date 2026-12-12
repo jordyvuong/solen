@@ -1,3 +1,4 @@
+import { cn } from '@repo/ui/lib/utils'
 import { fr } from '@blocknote/core/locales'
 import { withCollaboration } from '@blocknote/core/yjs'
 import {
@@ -136,12 +137,15 @@ export function DocumentEditor({
   canEdit,
   onOutline,
   comments,
+  compact,
 }: {
   live: LiveDocument
   canEdit: boolean
   /** Told the headings of the document, when it opens and as it changes. */
   onOutline?: (items: OutlineItem[]) => void
   comments?: EditorComments
+  /** A few lines high, for notes among other things, instead of a page of its own. */
+  compact?: boolean
 }) {
   const { data: me } = useQuery(meQuery)
   const user = me?.user
@@ -212,7 +216,13 @@ export function DocumentEditor({
     typeof window !== 'undefined' && window.document.documentElement.classList.contains('dark')
 
   return (
-    <div data-testid="document-editor" className="min-h-[60vh] sm:-mx-[54px]">
+    <div
+      data-testid="document-editor"
+      className={cn(
+        'sm:-mx-[54px]',
+        compact ? 'min-h-12 max-sm:[&_.bn-editor]:px-0!' : 'min-h-[60vh]',
+      )}
+    >
       <BlockNoteView
         editor={editor}
         editable={canEdit}

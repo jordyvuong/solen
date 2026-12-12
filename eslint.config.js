@@ -13,6 +13,8 @@ export default tseslint.config(
       'packages/db/drizzle',
       'playwright-report',
       'test-results',
+      // Tooling installed locally (skills, plugins): not the project's code.
+      '.claude',
     ],
   },
   js.configs.recommended,

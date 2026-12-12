@@ -62,4 +62,4 @@ La v0.2 ajoute les documents : le cahier des charges d'abord, puis les comptes r
 
 ## À venir
 
-Comparaison de deux versions, exigences liées aux tâches et aux critères, notifications. Les comptes rendus sont en v0.3.
+Comparaison de deux versions, exigences liées aux tâches et aux critères, notifications. Les comptes rendus : ADR 0009.

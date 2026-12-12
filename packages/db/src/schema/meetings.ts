@@ -1,0 +1,127 @@
+import type { AttendeeStatus, MeetingStatus } from '@repo/core'
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import { organization, user } from './auth'
+import { document } from './documents'
+import { project } from './projects'
+import { task } from './tasks'
+
+// Meeting minutes (docs/adr/0009-comptes-rendus.md). The notes are a `minutes` document
+// (live editor); the agenda, decisions and actions are rows, so they can be counted,
+// carried over and linked to tasks.
+
+const owners = {
+  organizationId: text('organization_id')
+    .notNull()
+    .references(() => organization.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => project.id, { onDelete: 'cascade' }),
+}
+
+const meetingId = () =>
+  uuid('meeting_id')
+    .notNull()
+    .references(() => meeting.id, { onDelete: 'cascade' })
+
+export const meeting = pgTable(
+  'meeting',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...owners,
+    /** Its notes. Deleting the document deletes the meeting. */
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => document.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    /** A room, or the link of a call. */
+    location: text('location'),
+    status: text('status').$type<MeetingStatus>().notNull().default('planned'),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    finishedBy: text('finished_by').references(() => user.id, { onDelete: 'set null' }),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('meeting_document_id_idx').on(table.documentId),
+    index('meeting_project_id_idx').on(table.projectId, table.startsAt),
+  ],
+)
+
+export const meetingAttendee = pgTable(
+  'meeting_attendee',
+  {
+    ...owners,
+    meetingId: meetingId(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    status: text('status').$type<AttendeeStatus>().notNull().default('invited'),
+  },
+  (table) => [primaryKey({ columns: [table.meetingId, table.userId] })],
+)
+
+export const meetingAgendaItem = pgTable(
+  'meeting_agenda_item',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...owners,
+    meetingId: meetingId(),
+    position: integer('position').notNull(),
+    title: text('title').notNull(),
+    presenterId: text('presenter_id').references(() => user.id, { onDelete: 'set null' }),
+    done: boolean('done').notNull().default(false),
+  },
+  (table) => [index('meeting_agenda_item_meeting_id_idx').on(table.meetingId, table.position)],
+)
+
+export const meetingDecision = pgTable(
+  'meeting_decision',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...owners,
+    meetingId: meetingId(),
+    position: integer('position').notNull(),
+    body: text('body').notNull(),
+    authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('meeting_decision_meeting_id_idx').on(table.meetingId, table.position)],
+)
+
+/**
+ * Something to do, said in a meeting. Once a task is created from it, the task is the
+ * source: title, assignee, due date and status are read from it.
+ */
+export const meetingAction = pgTable(
+  'meeting_action',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...owners,
+    meetingId: meetingId(),
+    position: integer('position').notNull(),
+    body: text('body').notNull(),
+    assigneeId: text('assignee_id').references(() => user.id, { onDelete: 'set null' }),
+    dueDate: date('due_date'),
+    /** Ticked by hand while no task stands for it. */
+    done: boolean('done').notNull().default(false),
+    taskId: uuid('task_id').references(() => task.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('meeting_action_meeting_id_idx').on(table.meetingId, table.position),
+    index('meeting_action_task_id_idx').on(table.taskId),
+  ],
+)

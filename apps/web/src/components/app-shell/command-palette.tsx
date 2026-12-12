@@ -11,7 +11,7 @@ import {
 } from '@repo/ui/components/command'
 import { useQuery } from '@tanstack/react-query'
 import { shortcutLabel } from '#lib/shortcuts'
-import { canEditTasks, isReadOnly } from '@repo/core'
+import { canEditDocuments, canEditTasks, isReadOnly } from '@repo/core'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import {
   CalendarRange,
@@ -84,6 +84,10 @@ export function CommandPalette({
   const canCreateTask =
     shownProject &&
     canEditTasks({ orgRole: me.role ?? 'member', projectRole: shownProject.myRole }) &&
+    !isReadOnly(shownProject.status)
+  const canPlanMeeting =
+    shownProject &&
+    canEditDocuments({ orgRole: me.role ?? 'member', projectRole: shownProject.myRole }) &&
     !isReadOnly(shownProject.status)
   // On any page of a project (not only its overview): its parts, and, for whoever may edit
   // it, its edit panels (the overview only opens them for those who may).
@@ -351,6 +355,22 @@ export function CommandPalette({
                 <Plus />
                 Nouvelle tâche
                 <CommandShortcut>T</CommandShortcut>
+              </CommandItem>
+            ) : null}
+            {canPlanMeeting ? (
+              <CommandItem
+                keywords={['créer', 'réunion', 'compte rendu']}
+                onSelect={run(() =>
+                  navigate({
+                    to: '/projets/$projectId/comptes-rendus',
+                    params: { projectId: shownProject.id },
+                    search: { nouvelle: true },
+                  }),
+                )}
+              >
+                <Plus />
+                Nouvelle réunion
+                <CommandShortcut>N</CommandShortcut>
               </CommandItem>
             ) : null}
             <CommandItem keywords={['créer', 'projet']} onSelect={run(openNewProject)}>

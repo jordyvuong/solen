@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import {
+  canEditMeeting,
+  canMoveMeeting,
+  elapsedMinutes,
+  meetingEnd,
+  meetingMoment,
+  minutesTemplate,
+} from './meetings'
+
+const team = { orgRole: 'member', projectRole: 'contributor' } as const
+const manager = { orgRole: 'member', projectRole: 'project_manager' } as const
+const guest = { orgRole: 'member', projectRole: 'guest' } as const
+const executive = { orgRole: 'executive', projectRole: null } as const
+
+describe('meeting minutes', () => {
+  it('starts the notes with one empty paragraph', () => {
+    expect(minutesTemplate()).toHaveLength(1)
+  })
+
+  it('closes and reopens', () => {
+    expect(canMoveMeeting('planned', 'done')).toBe(true)
+    expect(canMoveMeeting('done', 'planned')).toBe(true)
+    expect(canMoveMeeting('done', 'done')).toBe(false)
+  })
+
+  it('reads where a meeting stands from its hours', () => {
+    const meeting = {
+      status: 'planned',
+      startsAt: new Date('2026-12-03T10:00:00Z'),
+      endsAt: new Date('2026-12-03T10:30:00Z'),
+    } as const
+    const at = (time: string) => meetingMoment(meeting, new Date(`2026-12-03T${time}:00Z`))
+    expect(at('09:59')).toBe('upcoming')
+    expect(at('10:00')).toBe('live')
+    expect(at('10:30')).toBe('past')
+    expect(meetingMoment({ ...meeting, status: 'done' }, new Date())).toBe('done')
+  })
+
+  it('lets the team write, not guests or the direction', () => {
+    const open = { status: 'planned', createdBy: 'a' } as const
+    expect(canEditMeeting(team, open, 'b')).toBe(true)
+    expect(canEditMeeting(guest, open, 'b')).toBe(false)
+    expect(canEditMeeting(executive, open, 'b')).toBe(false)
+  })
+
+  it('locks a finished meeting but for its author, the manager and admins', () => {
+    const over = { status: 'done', createdBy: 'a' } as const
+    expect(canEditMeeting(team, over, 'b')).toBe(false)
+    expect(canEditMeeting(team, over, 'a')).toBe(true)
+    expect(canEditMeeting(manager, over, 'b')).toBe(true)
+    expect(canEditMeeting({ orgRole: 'admin', projectRole: null }, over, 'b')).toBe(true)
+  })
+
+  it('counts whole minutes, never negative', () => {
+    const start = new Date('2026-12-03T10:00:00Z')
+    expect(elapsedMinutes(start, new Date('2026-12-03T10:18:59Z'))).toBe(18)
+    expect(elapsedMinutes(start, new Date('2026-12-03T09:00:00Z'))).toBe(0)
+  })
+
+  it('gives a meeting half an hour when its end is missing or before its start', () => {
+    const start = new Date('2026-12-03T10:00:00Z')
+    const half = '2026-12-03T10:30:00.000Z'
+    expect(meetingEnd(start, null).toISOString()).toBe(half)
+    expect(meetingEnd(start, new Date('2026-12-03T09:00:00Z')).toISOString()).toBe(half)
+    expect(meetingEnd(start, new Date('2026-12-03T11:00:00Z')).toISOString()).toBe(
+      '2026-12-03T11:00:00.000Z',
+    )
+  })
+})

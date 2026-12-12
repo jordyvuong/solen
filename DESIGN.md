@@ -31,6 +31,7 @@ Thème sombre (par défaut). Les variables suivent la convention shadcn ; voir `
 
 Règles :
 - Le bouton principal est blanc. Le bleu sert à la sélection, au focus et à l'état « en cours », jamais à décorer.
+- **Pas de halo bleu au clic.** Un champ de saisie qui a le focus n'a que sa bordure (règle globale dans `index.css`) ; l'anneau de focus ne s'affiche qu'au clavier, sur les boutons et les liens.
 - Une couleur d'état apparaît toujours avec un libellé ou une icône : la couleur seule ne porte pas l'information.
 - Pastilles d'état : fond à 14 % d'opacité de la couleur, texte dans sa teinte claire (`#86EFAC`, `#FCD34D`, `#93C5FD`, `#FCA5A5`).
 - Pas de dégradé violet-bleu. Le seul dégradé autorisé est la couverture pastel d'un projet.

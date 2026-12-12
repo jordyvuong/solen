@@ -1,0 +1,674 @@
+import {
+  ACTION_MAX,
+  AGENDA_ITEM_MAX,
+  ATTENDEE_STATUSES,
+  canEditMeeting,
+  canMoveMeeting,
+  canReadDocuments,
+  DECISION_MAX,
+  isIsoDate,
+  isReadOnly,
+  MAX_MEETING_ITEMS,
+  meetingEnd,
+  MEETING_LOCATION_MAX,
+  MEETING_STATUSES,
+  MEETING_TITLE_MAX,
+  minutesTemplate,
+  taskKey,
+  type MeetingStatus,
+} from '@repo/core'
+import { schema } from '@repo/db'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import type { Response, Router } from 'express'
+import { z } from 'zod'
+import type { Tx } from '../http/audited'
+import { HttpError, parseBody } from '../http/errors'
+import { loadProject } from '../http/projects'
+import { insertTasks } from '../http/tasks'
+import type { DocumentContext } from './documents'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const when = z
+  .string()
+  .datetime({ offset: true })
+  .transform((value) => new Date(value))
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => value || null)
+    .nullable()
+
+const meetingFields = z.object({
+  title: z.string().trim().min(1).max(MEETING_TITLE_MAX),
+  startsAt: when,
+  endsAt: when.nullable(),
+  location: optionalText(MEETING_LOCATION_MAX),
+})
+
+const attendees = z
+  .array(z.object({ userId: z.string().min(1), status: z.enum(ATTENDEE_STATUSES) }))
+  .max(MAX_MEETING_ITEMS)
+
+const agendaFields = z.object({
+  title: z.string().trim().min(1).max(AGENDA_ITEM_MAX),
+  presenterId: z.string().min(1).nullable(),
+  done: z.boolean(),
+})
+const decisionFields = z.object({ body: z.string().trim().min(1).max(DECISION_MAX) })
+const actionFields = z.object({
+  body: z.string().trim().min(1).max(ACTION_MAX),
+  assigneeId: z.string().min(1).nullable(),
+  dueDate: z.string().refine(isIsoDate).nullable(),
+  done: z.boolean(),
+})
+
+/**
+ * Meeting minutes (docs/adr/0009-comptes-rendus.md): meetings of a project with their
+ * notes (a `minutes` document, live), participants, agenda, decisions and actions. The
+ * team writes, the direction reads, guests do not see the page.
+ */
+export function registerMeetingRoutes(router: Router, context: DocumentContext) {
+  const { db, scope, audited, publish, notify } = context
+
+  async function projectFor(res: Response, projectId: string) {
+    const s = await scope(res)
+    const { project, access } = await loadProject(db, s, projectId)
+    if (!canReadDocuments(access)) throw new HttpError(404, 'not_found')
+    return { s, project, access }
+  }
+
+  async function loadMeeting(projectId: string, meetingId: string) {
+    if (!UUID.test(meetingId)) throw new HttpError(404, 'not_found')
+    const [found] = await db
+      .select()
+      .from(schema.meeting)
+      .where(and(eq(schema.meeting.id, meetingId), eq(schema.meeting.projectId, projectId)))
+      .limit(1)
+    if (!found) throw new HttpError(404, 'not_found')
+    return found
+  }
+
+  /** A meeting the caller may change (404 if invisible, 403 if read-only for them). */
+  async function writableMeeting(res: Response, projectId: string, meetingId: string) {
+    const found = await projectFor(res, projectId)
+    const meeting = await loadMeeting(found.project.id, meetingId)
+    if (!canEditMeeting(found.access, meeting, found.s.userId))
+      throw new HttpError(403, 'forbidden')
+    if (isReadOnly(found.project.status)) throw new HttpError(409, 'project_closed')
+    return { ...found, meeting }
+  }
+
+  function changed(organizationId: string, projectId: string, meetingId?: string) {
+    publish(organizationId, { type: 'meeting.changed', projectId, meetingId })
+  }
+
+  /** The members of the project, with their role: who may be asked to a meeting or given an action. */
+  async function members(projectId: string) {
+    return db
+      .select({
+        id: schema.user.id,
+        name: schema.user.name,
+        image: schema.user.image,
+        role: schema.projectMember.role,
+      })
+      .from(schema.projectMember)
+      .innerJoin(schema.user, eq(schema.user.id, schema.projectMember.userId))
+      .where(eq(schema.projectMember.projectId, projectId))
+      .orderBy(asc(schema.user.name))
+  }
+
+  /** Everyone named is a member of the project (an action's owner is not a guest). */
+  async function checkPeople(projectId: string, ids: string[], { team = false } = {}) {
+    const wanted = [...new Set(ids)]
+    if (wanted.length === 0) return
+    const known = await members(projectId)
+    for (const id of wanted) {
+      const member = known.find((m) => m.id === id)
+      if (!member || (team && member.role === 'guest')) throw new HttpError(400, 'not_a_member')
+    }
+  }
+
+  async function count(table: 'agenda' | 'decisions' | 'actions', meetingId: string) {
+    const target = {
+      agenda: schema.meetingAgendaItem,
+      decisions: schema.meetingDecision,
+      actions: schema.meetingAction,
+    }[table]
+    const [row] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(target)
+      .where(eq(target.meetingId, meetingId))
+    return row?.n ?? 0
+  }
+
+  async function detail(
+    projectId: string,
+    projectCode: string,
+    meeting: typeof schema.meeting.$inferSelect,
+  ) {
+    const [attendeeRows, agendaRows, decisionRows, actionRows] = await Promise.all([
+      db
+        .select({
+          userId: schema.meetingAttendee.userId,
+          status: schema.meetingAttendee.status,
+        })
+        .from(schema.meetingAttendee)
+        .where(eq(schema.meetingAttendee.meetingId, meeting.id)),
+      db
+        .select()
+        .from(schema.meetingAgendaItem)
+        .where(eq(schema.meetingAgendaItem.meetingId, meeting.id))
+        .orderBy(asc(schema.meetingAgendaItem.position)),
+      db
+        .select()
+        .from(schema.meetingDecision)
+        .where(eq(schema.meetingDecision.meetingId, meeting.id))
+        .orderBy(asc(schema.meetingDecision.position)),
+      db
+        .select({
+          action: schema.meetingAction,
+          task: {
+            id: schema.task.id,
+            number: schema.task.number,
+            title: schema.task.title,
+            status: schema.task.status,
+            assigneeId: schema.task.assigneeId,
+            dueDate: schema.task.dueDate,
+            deletedAt: schema.task.deletedAt,
+          },
+        })
+        .from(schema.meetingAction)
+        .leftJoin(schema.task, eq(schema.task.id, schema.meetingAction.taskId))
+        .where(eq(schema.meetingAction.meetingId, meeting.id))
+        .orderBy(asc(schema.meetingAction.position)),
+    ])
+    const people = await members(projectId)
+    const person = (id: string | null) => people.find((p) => p.id === id) ?? null
+    return {
+      meeting: {
+        id: meeting.id,
+        documentId: meeting.documentId,
+        title: meeting.title,
+        startsAt: meeting.startsAt,
+        endsAt: meeting.endsAt,
+        location: meeting.location,
+        status: meeting.status,
+        finishedAt: meeting.finishedAt,
+        createdBy: meeting.createdBy,
+      },
+      people,
+      attendees: attendeeRows.map((row) => ({
+        userId: row.userId,
+        status: row.status,
+        name: person(row.userId)?.name ?? '',
+        image: person(row.userId)?.image ?? null,
+      })),
+      agenda: agendaRows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        presenterId: row.presenterId,
+        presenterName: person(row.presenterId)?.name ?? null,
+        done: row.done,
+      })),
+      decisions: decisionRows.map((row) => ({
+        id: row.id,
+        body: row.body,
+        authorId: row.authorId,
+        authorName: person(row.authorId)?.name ?? null,
+      })),
+      actions: actionRows.map(({ action, task }) => {
+        // A task in the trash no longer stands for the action.
+        const linked = task && !task.deletedAt ? task : null
+        const assigneeId = linked ? linked.assigneeId : action.assigneeId
+        return {
+          id: action.id,
+          body: linked ? linked.title : action.body,
+          assigneeId,
+          assigneeName: person(assigneeId)?.name ?? null,
+          assigneeImage: person(assigneeId)?.image ?? null,
+          dueDate: linked ? linked.dueDate : action.dueDate,
+          done: linked ? linked.status === 'done' : action.done,
+          task: linked
+            ? { id: linked.id, key: taskKey(projectCode, linked.number), status: linked.status }
+            : null,
+        }
+      }),
+    }
+  }
+
+  router.get('/:projectId/meetings', async (req, res) => {
+    const { s, project, access } = await projectFor(res, req.params.projectId)
+    const rows = await db
+      .select()
+      .from(schema.meeting)
+      .where(eq(schema.meeting.projectId, project.id))
+      .orderBy(desc(schema.meeting.startsAt))
+    const ids = rows.map((row) => row.id)
+    const tally = async (
+      table:
+        | typeof schema.meetingAgendaItem
+        | typeof schema.meetingDecision
+        | typeof schema.meetingAction,
+    ) =>
+      ids.length
+        ? db
+            .select({ meetingId: table.meetingId, n: sql<number>`count(*)::int` })
+            .from(table)
+            .where(inArray(table.meetingId, ids))
+            .groupBy(table.meetingId)
+        : []
+    const [agenda, decisions, actions] = await Promise.all([
+      tally(schema.meetingAgendaItem),
+      tally(schema.meetingDecision),
+      tally(schema.meetingAction),
+    ])
+    const by = (list: { meetingId: string; n: number }[], id: string) =>
+      list.find((row) => row.meetingId === id)?.n ?? 0
+    res.json({
+      canEdit:
+        canEditMeeting(access, { status: 'planned', createdBy: s.userId }, s.userId) &&
+        !isReadOnly(project.status),
+      meetings: rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        status: row.status,
+        agenda: by(agenda, row.id),
+        decisions: by(decisions, row.id),
+        actions: by(actions, row.id),
+      })),
+    })
+  })
+
+  router.post('/:projectId/meetings', async (req, res) => {
+    const body = parseBody(
+      meetingFields
+        .partial({ endsAt: true, location: true })
+        .extend({ attendees: attendees.optional() }),
+      req.body,
+    )
+    const { s, project, access } = await projectFor(res, req.params.projectId)
+    if (!canEditMeeting(access, { status: 'planned', createdBy: s.userId }, s.userId)) {
+      throw new HttpError(403, 'forbidden')
+    }
+    if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
+    const invited = body.attendees ?? [{ userId: s.userId, status: 'invited' as const }]
+    await checkPeople(
+      project.id,
+      invited.map((a) => a.userId),
+    )
+    const created = await db.transaction(async (tx) => {
+      const [document] = await tx
+        .insert(schema.document)
+        .values({
+          organizationId: s.organizationId,
+          projectId: project.id,
+          kind: 'minutes',
+          title: body.title,
+          content: minutesTemplate(),
+          createdBy: s.userId,
+          updatedBy: s.userId,
+        })
+        .returning({ id: schema.document.id })
+      const [row] = await tx
+        .insert(schema.meeting)
+        .values({
+          organizationId: s.organizationId,
+          projectId: project.id,
+          documentId: document!.id,
+          title: body.title,
+          startsAt: body.startsAt,
+          endsAt: meetingEnd(body.startsAt, body.endsAt ?? null),
+          location: body.location ?? null,
+          createdBy: s.userId,
+        })
+        .returning()
+      if (invited.length > 0) {
+        await tx.insert(schema.meetingAttendee).values(
+          invited.map((a) => ({
+            organizationId: s.organizationId,
+            projectId: project.id,
+            meetingId: row!.id,
+            userId: a.userId,
+            status: a.status,
+          })),
+        )
+      }
+      return row!
+    })
+    changed(s.organizationId, project.id, created.id)
+    res.status(201).json({ id: created.id })
+  })
+
+  router.get('/:projectId/meetings/:meetingId', async (req, res) => {
+    const { s, project, access } = await projectFor(res, req.params.projectId)
+    const meeting = await loadMeeting(project.id, req.params.meetingId)
+    res.json({
+      ...(await detail(project.id, project.code, meeting)),
+      canEdit: canEditMeeting(access, meeting, s.userId) && !isReadOnly(project.status),
+    })
+  })
+
+  router.patch('/:projectId/meetings/:meetingId', async (req, res) => {
+    const body = parseBody(meetingFields.partial(), req.body)
+    const { s, project, meeting } = await writableMeeting(
+      res,
+      req.params.projectId,
+      req.params.meetingId,
+    )
+    const startsAt = body.startsAt ?? meeting.startsAt
+    const endsAt = meetingEnd(
+      startsAt,
+      body.endsAt !== undefined ? body.endsAt : body.startsAt ? null : meeting.endsAt,
+    )
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.meeting)
+        .set({
+          ...(body.title !== undefined && { title: body.title }),
+          ...(body.location !== undefined && { location: body.location }),
+          startsAt,
+          endsAt,
+        })
+        .where(eq(schema.meeting.id, meeting.id))
+      if (body.title !== undefined) {
+        await tx
+          .update(schema.document)
+          .set({ title: body.title })
+          .where(eq(schema.document.id, meeting.documentId))
+      }
+    })
+    changed(s.organizationId, project.id, meeting.id)
+    res.status(204).end()
+  })
+
+  router.delete('/:projectId/meetings/:meetingId', async (req, res) => {
+    const { s, project, meeting } = await writableMeeting(
+      res,
+      req.params.projectId,
+      req.params.meetingId,
+    )
+    await audited(req, res, s, async (tx) => {
+      // The meeting goes with its notes (cascade); the tasks made from its actions stay.
+      await tx.delete(schema.document).where(eq(schema.document.id, meeting.documentId))
+      return {
+        result: undefined,
+        entry: {
+          action: 'meeting.deleted',
+          targetType: 'meeting',
+          targetId: meeting.id,
+          metadata: { projectId: project.id, title: meeting.title },
+        },
+      }
+    })
+    changed(s.organizationId, project.id)
+    res.status(204).end()
+  })
+
+  router.post('/:projectId/meetings/:meetingId/status', async (req, res) => {
+    const body = parseBody(z.object({ status: z.enum(MEETING_STATUSES) }), req.body)
+    const { s, project, meeting } = await writableMeeting(
+      res,
+      req.params.projectId,
+      req.params.meetingId,
+    )
+    if (!canMoveMeeting(meeting.status, body.status as MeetingStatus)) {
+      throw new HttpError(409, 'invalid_transition')
+    }
+    await db
+      .update(schema.meeting)
+      .set(
+        body.status === 'done'
+          ? { status: 'done', finishedAt: new Date(), finishedBy: s.userId }
+          : { status: 'planned', finishedAt: null, finishedBy: null },
+      )
+      .where(eq(schema.meeting.id, meeting.id))
+    changed(s.organizationId, project.id, meeting.id)
+    res.status(204).end()
+  })
+
+  router.put('/:projectId/meetings/:meetingId/attendees', async (req, res) => {
+    const body = parseBody(z.object({ attendees }), req.body)
+    const { s, project, meeting } = await writableMeeting(
+      res,
+      req.params.projectId,
+      req.params.meetingId,
+    )
+    await checkPeople(
+      project.id,
+      body.attendees.map((a) => a.userId),
+    )
+    const unique = [...new Map(body.attendees.map((a) => [a.userId, a])).values()]
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(schema.meetingAttendee)
+        .where(eq(schema.meetingAttendee.meetingId, meeting.id))
+      if (unique.length > 0) {
+        await tx.insert(schema.meetingAttendee).values(
+          unique.map((a) => ({
+            organizationId: s.organizationId,
+            projectId: project.id,
+            meetingId: meeting.id,
+            userId: a.userId,
+            status: a.status,
+          })),
+        )
+      }
+    })
+    changed(s.organizationId, project.id, meeting.id)
+    res.status(204).end()
+  })
+
+  /** Agenda, decisions and actions: the same three routes each (add at the end, change, remove). */
+  /** The path of these routes is built, so Express cannot type its parameters. */
+  const ids = (req: { params: unknown }) =>
+    req.params as { projectId: string; meetingId: string; itemId: string }
+
+  function listRoutes<T extends z.ZodType>(
+    name: 'agenda' | 'decisions' | 'actions',
+    table:
+      typeof schema.meetingAgendaItem | typeof schema.meetingDecision | typeof schema.meetingAction,
+    fields: T,
+    options: {
+      /** What a new row holds beyond the fields. */
+      create: (body: z.infer<T>, userId: string) => Record<string, unknown>
+      check?: (projectId: string, body: Partial<z.infer<T>>) => Promise<void>
+    },
+  ) {
+    const base = `/:projectId/meetings/:meetingId/${name}`
+    router.post(base, async (req, res) => {
+      const partial = (fields as unknown as z.ZodObject<z.ZodRawShape>).partial()
+      const required = Object.keys((fields as unknown as z.ZodObject<z.ZodRawShape>).shape)
+      const body = parseBody(partial, req.body) as Record<string, unknown>
+      // `done` and the optional links default; the text is required.
+      const first = required[0]!
+      if (body[first] === undefined) throw new HttpError(400, 'invalid_body')
+      const { s, project, meeting } = await writableMeeting(
+        res,
+        ids(req).projectId,
+        ids(req).meetingId,
+      )
+      if ((await count(name, meeting.id)) >= MAX_MEETING_ITEMS) {
+        throw new HttpError(409, 'too_many_items')
+      }
+      await options.check?.(project.id, body as Partial<z.infer<T>>)
+      const [last] = await db
+        .select({ position: sql<number>`coalesce(max(${table.position}), 0)::int` })
+        .from(table)
+        .where(eq(table.meetingId, meeting.id))
+      const [row] = await db
+        .insert(table)
+        .values({
+          organizationId: s.organizationId,
+          projectId: project.id,
+          meetingId: meeting.id,
+          position: (last?.position ?? 0) + 1,
+          ...options.create(body as z.infer<T>, s.userId),
+        } as never)
+        .returning({ id: table.id })
+      changed(s.organizationId, project.id, meeting.id)
+      res.status(201).json({ id: row!.id })
+    })
+
+    router.patch(`${base}/:itemId`, async (req, res) => {
+      const body = parseBody(
+        (fields as unknown as z.ZodObject<z.ZodRawShape>).partial(),
+        req.body,
+      ) as Record<string, unknown>
+      const { s, project, meeting } = await writableMeeting(
+        res,
+        ids(req).projectId,
+        ids(req).meetingId,
+      )
+      if (!UUID.test(ids(req).itemId)) throw new HttpError(404, 'not_found')
+      await options.check?.(project.id, body as Partial<z.infer<T>>)
+      const updated = await db
+        .update(table)
+        .set(body as never)
+        .where(and(eq(table.id, ids(req).itemId), eq(table.meetingId, meeting.id)))
+        .returning({ id: table.id })
+      if (updated.length === 0) throw new HttpError(404, 'not_found')
+      changed(s.organizationId, project.id, meeting.id)
+      res.status(204).end()
+    })
+
+    router.delete(`${base}/:itemId`, async (req, res) => {
+      const { s, project, meeting } = await writableMeeting(
+        res,
+        ids(req).projectId,
+        ids(req).meetingId,
+      )
+      if (!UUID.test(ids(req).itemId)) throw new HttpError(404, 'not_found')
+      await db
+        .delete(table)
+        .where(and(eq(table.id, ids(req).itemId), eq(table.meetingId, meeting.id)))
+      changed(s.organizationId, project.id, meeting.id)
+      res.status(204).end()
+    })
+  }
+
+  listRoutes('agenda', schema.meetingAgendaItem, agendaFields, {
+    create: (body) => ({
+      title: body.title,
+      presenterId: body.presenterId ?? null,
+      done: body.done ?? false,
+    }),
+    check: (projectId, body) => checkPeople(projectId, body.presenterId ? [body.presenterId] : []),
+  })
+  listRoutes('decisions', schema.meetingDecision, decisionFields, {
+    create: (body, userId) => ({ body: body.body, authorId: userId }),
+  })
+  listRoutes('actions', schema.meetingAction, actionFields, {
+    create: (body) => ({
+      body: body.body,
+      assigneeId: body.assigneeId ?? null,
+      dueDate: body.dueDate ?? null,
+      done: body.done ?? false,
+    }),
+    check: (projectId, body) =>
+      checkPeople(projectId, body.assigneeId ? [body.assigneeId] : [], { team: true }),
+  })
+
+  /** Makes a task of each action that has none yet: the next numbers, in the phase in progress. */
+  async function makeTasks(
+    tx: Tx,
+    project: { id: string; organizationId: string; code: string },
+    meeting: { id: string; title: string },
+    actionIds: string[] | null,
+    userId: string,
+  ) {
+    const actions = await tx
+      .select()
+      .from(schema.meetingAction)
+      .where(
+        and(
+          eq(schema.meetingAction.meetingId, meeting.id),
+          isNull(schema.meetingAction.taskId),
+          actionIds ? inArray(schema.meetingAction.id, actionIds) : undefined,
+        ),
+      )
+      .orderBy(asc(schema.meetingAction.position))
+    if (actions.length === 0) return 0
+    const [current] = await tx
+      .select({ id: schema.projectPhase.id })
+      .from(schema.projectPhase)
+      .where(
+        and(
+          eq(schema.projectPhase.projectId, project.id),
+          inArray(schema.projectPhase.status, ['in_progress', 'in_review']),
+        ),
+      )
+      .orderBy(asc(schema.projectPhase.position))
+      .limit(1)
+    const [{ last } = { last: null }] = await tx
+      .select({ last: sql<number | null>`max(${schema.task.rank})` })
+      .from(schema.task)
+      .where(and(eq(schema.task.projectId, project.id), eq(schema.task.status, 'todo')))
+    const tasks = await insertTasks(
+      tx,
+      project,
+      actions.map((action, index) => ({
+        title: action.body,
+        description: null,
+        status: 'todo' as const,
+        priority: 'none' as const,
+        assigneeId: action.assigneeId,
+        dueDate: action.dueDate,
+        phaseId: current?.id ?? null,
+        labels: [],
+        rank: (last ?? 0) + index + 1,
+        criterionId: null,
+        createdBy: userId,
+        completedAt: null,
+      })),
+    )
+    for (const [index, task] of tasks.entries()) {
+      await tx.insert(schema.taskEvent).values({
+        organizationId: task.organizationId,
+        projectId: task.projectId,
+        taskId: task.id,
+        actorId: userId,
+        kind: 'created',
+        data: { meetingId: meeting.id, meeting: meeting.title },
+        createdAt: sql`clock_timestamp()`,
+      })
+      await tx
+        .update(schema.meetingAction)
+        .set({ taskId: task.id })
+        .where(eq(schema.meetingAction.id, actions[index]!.id))
+    }
+    return tasks.length
+  }
+
+  router.post('/:projectId/meetings/:meetingId/actions/tasks', async (req, res) => {
+    const { s, project, meeting } = await writableMeeting(
+      res,
+      req.params.projectId,
+      req.params.meetingId,
+    )
+    const created = await db.transaction((tx) => makeTasks(tx, project, meeting, null, s.userId))
+    changed(s.organizationId, project.id, meeting.id)
+    notify(s, project.id)
+    res.status(201).json({ created })
+  })
+
+  router.post('/:projectId/meetings/:meetingId/actions/:actionId/task', async (req, res) => {
+    const { s, project, meeting } = await writableMeeting(
+      res,
+      req.params.projectId,
+      req.params.meetingId,
+    )
+    if (!UUID.test(req.params.actionId)) throw new HttpError(404, 'not_found')
+    const created = await db.transaction((tx) =>
+      makeTasks(tx, project, meeting, [req.params.actionId], s.userId),
+    )
+    if (created === 0) throw new HttpError(409, 'already_a_task')
+    changed(s.organizationId, project.id, meeting.id)
+    notify(s, project.id)
+    res.status(201).json({ created })
+  })
+}

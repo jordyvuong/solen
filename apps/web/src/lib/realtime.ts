@@ -2,6 +2,7 @@ import { commentsKey } from './document-comments'
 import { onDocumentChanged, type DocumentChanged } from './documents'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { meetingsKey } from './meetings'
 import { PROJECTS_KEY } from './projects'
 import { STORAGE_KEY } from './storage'
 
@@ -34,6 +35,10 @@ export function useRealtime() {
         } else if (message?.type === 'document.comments') {
           void queryClient.invalidateQueries({
             queryKey: commentsKey(String((message as { projectId?: unknown }).projectId)),
+          })
+        } else if (message?.type === 'meeting.changed') {
+          void queryClient.invalidateQueries({
+            queryKey: meetingsKey(String((message as { projectId?: unknown }).projectId)),
           })
         } else if (message?.type === 'storage.changed') {
           void queryClient.invalidateQueries({ queryKey: STORAGE_KEY })
