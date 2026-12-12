@@ -1,9 +1,9 @@
 import { Button } from '@repo/ui/components/button'
+import { Popover, PopoverContent } from '@repo/ui/components/popover'
 import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
 import { ArrowUp, AtSign } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useId, useRef, useState } from 'react'
 import { UserAvatar } from '#components/user-avatar'
 import type { Person } from '#lib/mentions'
 import { shortcutAria, shortcutLabel } from '#lib/shortcuts'
@@ -218,15 +218,22 @@ export function CommentBox({
         </div>
       </div>
       {open ? (
-        <MentionList id={listId} anchor={frame} people={options} index={index} onChoose={choose} />
+        <MentionList
+          id={listId}
+          anchor={frame}
+          people={options}
+          index={index}
+          onChoose={choose}
+          onClose={() => setMention(null)}
+        />
       ) : null}
     </div>
   )
 }
 
 /**
- * The people a `@` offers, as a menu floating over the page: the column scrolls and would
- * cut it. It opens under the box, or above it when there is no room below.
+ * The people a `@` offers, as a popover under the box (above it when there is no room): the
+ * column scrolls and would cut it. Focus stays in the field; a click elsewhere closes it.
  */
 function MentionList({
   id,
@@ -234,69 +241,47 @@ function MentionList({
   people,
   index,
   onChoose,
+  onClose,
 }: {
   id: string
   anchor: React.RefObject<HTMLElement | null>
   people: Person[]
   index: number
   onChoose: (person: Person) => void
+  onClose: () => void
 }) {
-  const [place, setPlace] = useState<{
-    left: number
-    width: number
-    top?: number
-    bottom?: number
-  }>()
-  useLayoutEffect(() => {
-    function measure() {
-      const box = anchor.current?.getBoundingClientRect()
-      if (!box) return
-      const room = window.innerHeight - box.bottom
-      const needed = people.length * 36 + 16
-      setPlace(
-        room >= needed || room >= box.top
-          ? { left: box.left, width: box.width, top: box.bottom + 6 }
-          : { left: box.left, width: box.width, bottom: window.innerHeight - box.top + 6 },
-      )
-    }
-    measure()
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', measure, true)
-    return () => {
-      window.removeEventListener('resize', measure)
-      window.removeEventListener('scroll', measure, true)
-    }
-  }, [anchor, people.length])
-
-  if (!place) return null
-  return createPortal(
-    <ul
-      id={id}
-      role="listbox"
-      aria-label="Personnes à mentionner"
-      style={{ ...place, minWidth: 200 }}
-      className="fixed z-[100] overflow-hidden rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/5"
-    >
-      {people.map((person, position) => (
-        <li
-          key={person.id}
-          id={`${id}-${position}`}
-          role="option"
-          aria-selected={position === index}
-          onMouseDown={(event) => {
-            event.preventDefault()
-            onChoose(person)
-          }}
-          className={cn(
-            'flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px]',
-            position === index && 'bg-accent',
-          )}
-        >
-          <UserAvatar name={person.name} image={person.image} size="sm" />
-          <span className="truncate">{person.name}</span>
-        </li>
-      ))}
-    </ul>,
-    window.document.body,
+  return (
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverContent
+        anchor={anchor}
+        align="start"
+        sideOffset={6}
+        initialFocus={false}
+        finalFocus={false}
+        className="w-(--anchor-width) min-w-52 gap-0 rounded-xl p-1"
+      >
+        <ul id={id} role="listbox" aria-label="Personnes à mentionner">
+          {people.map((person, position) => (
+            <li
+              key={person.id}
+              id={`${id}-${position}`}
+              role="option"
+              aria-selected={position === index}
+              onMouseDown={(event) => {
+                event.preventDefault()
+                onChoose(person)
+              }}
+              className={cn(
+                'flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px]',
+                position === index && 'bg-accent',
+              )}
+            >
+              <UserAvatar name={person.name} image={person.image} size="sm" />
+              <span className="truncate">{person.name}</span>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   )
 }
