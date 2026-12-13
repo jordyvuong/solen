@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.2.0](https://github.com/jordyvuong/ariane/compare/v0.1.0...v0.2.0) (2026-12-12)
+
+
+### Nouveautés
+
+* documents of reference on the specification, such as a call for tenders
+* meeting minutes with agenda, notes, decisions and actions that become tasks
+* the project's specification, written with a block editor
+* the specification can be commented, on a passage or as a whole, and people can be mentioned in tasks
+* the specification can be compared with a version
+* the specification is edited live by several people at once
+* the specification is validated and kept in versions
+* **web:** redesign the specification page after the Documents mockup
+
+
+### Corrections
+
+* harden the live editing of documents after its security audit
+* **web:** a compact formatting toolbar in the document editor
+* **web:** no focus halo around the comment box, the border is enough
+* **web:** task board and list layout, even spacing of the app frame, slimmer sidebar, no focus ring after a shortcut
+* **web:** tasks page height, fading scroll edges, one switch component, comment box in the reading column
+* **web:** the notes are the page of a meeting, the rest stands beside them
+
 ## 0.1.0 (2026-12-01)
 
 
