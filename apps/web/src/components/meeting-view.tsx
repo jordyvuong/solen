@@ -20,14 +20,16 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
-import { MapPin, MoreHorizontal, Plus } from 'lucide-react'
+import { MapPin, MoreHorizontal, Plus, Repeat } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { DocumentEditor } from '#components/document-editor'
 import { MeetingDialog } from '#components/meeting-dialog'
+import { NextMeeting } from '#components/meeting-next'
 import { Actions, Agenda, Decisions } from '#components/meeting-sections'
 import { UserAvatar } from '#components/user-avatar'
 import { useLiveDocument } from '#lib/live-document'
 import {
+  CADENCE_LABEL,
   meetingQuery,
   meetingRequests,
   momentOf,
@@ -53,27 +55,32 @@ export function MeetingView({
   projectId,
   meetingId,
   onDeleted,
+  onOpen,
 }: {
   projectId: string
   meetingId: string
   onDeleted: () => void
+  /** Goes to another meeting (the one just prepared). */
+  onOpen: (meetingId: string) => void
 }) {
   const { data: detail, error } = useQuery(meetingQuery(projectId, meetingId))
   if (error && !detail) {
     return <p className="p-8 text-sm text-muted-foreground">{errorMessage(error)}</p>
   }
   if (!detail) return <div className="flex-1" aria-busy />
-  return <Loaded projectId={projectId} detail={detail} onDeleted={onDeleted} />
+  return <Loaded projectId={projectId} detail={detail} onDeleted={onDeleted} onOpen={onOpen} />
 }
 
 function Loaded({
   projectId,
   detail,
   onDeleted,
+  onOpen,
 }: {
   projectId: string
   detail: MeetingDetail
   onDeleted: () => void
+  onOpen: (meetingId: string) => void
 }) {
   const { meeting, canEdit } = detail
   const requests = meetingRequests(projectId, meeting.id)
@@ -107,6 +114,7 @@ function Loaded({
           </span>
         ) : null}
         <span className="flex-1" />
+        <NextMeeting projectId={projectId} detail={detail} onOpen={onOpen} />
         {canEdit ? (
           <>
             {meeting.status === 'done' ? (
@@ -124,7 +132,7 @@ function Loaded({
               >
                 <MoreHorizontal aria-hidden />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuItem onClick={() => setEditing(true)}>
                   Modifier la réunion
                 </DropdownMenuItem>
@@ -150,6 +158,12 @@ function Loaded({
               />
               <p className="num mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground">
                 {whenLabel(meeting.startsAt, meeting.endsAt)}
+                {detail.series ? (
+                  <span className="flex items-center gap-1">
+                    <Repeat aria-hidden className="size-3.5" />
+                    {CADENCE_LABEL[detail.series.cadence]}
+                  </span>
+                ) : null}
                 {meeting.location ? (
                   <span className="flex items-center gap-1">
                     <MapPin aria-hidden className="size-3.5" />

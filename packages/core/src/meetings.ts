@@ -76,3 +76,33 @@ export function meetingEnd(startsAt: Date, endsAt: Date | null): Date {
     ? endsAt
     : new Date(startsAt.getTime() + MEETING_MINUTES * 60_000)
 }
+
+/** The rhythm of a series of meetings. */
+export const MEETING_CADENCES = ['weekly', 'biweekly', 'monthly'] as const
+export type MeetingCadence = (typeof MEETING_CADENCES)[number]
+
+/** `count` steps of the rhythm after `from`, at the same local hour (summer time included). */
+function step(from: Date, cadence: MeetingCadence, count: number): Date {
+  const next = new Date(from)
+  if (cadence === 'monthly') {
+    // The same day of the month, or the last one when the month is shorter (31 → 28).
+    next.setDate(1)
+    next.setMonth(from.getMonth() + count)
+    const last = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
+    next.setDate(Math.min(from.getDate(), last))
+  } else {
+    next.setDate(from.getDate() + count * (cadence === 'weekly' ? 7 : 14))
+  }
+  return next
+}
+
+/**
+ * The date of the next meeting of a series: the first one of its rhythm after `from`
+ * that has not gone by yet. Runs where the hour is local (the browser), not on the server.
+ */
+export function nextOccurrence(from: Date, cadence: MeetingCadence, now: Date = from): Date {
+  let count = 1
+  let next = step(from, cadence, count)
+  while (next <= now) next = step(from, cadence, ++count)
+  return next
+}

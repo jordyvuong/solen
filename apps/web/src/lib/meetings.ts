@@ -2,6 +2,7 @@ import {
   elapsedMinutes,
   meetingMoment,
   type AttendeeStatus,
+  type MeetingCadence,
   type MeetingStatus,
   type ProjectRole,
 } from '@repo/core'
@@ -58,6 +59,11 @@ export interface MeetingAction {
   task: { id: string; key: string; status: string } | null
 }
 
+/** An action an earlier meeting of the series left undone. */
+export interface CarriedAction extends MeetingAction {
+  from: { id: string; title: string; startsAt: string }
+}
+
 export interface MeetingPerson {
   id: string
   name: string
@@ -77,6 +83,12 @@ export interface MeetingDetail {
     finishedAt: string | null
     createdBy: string | null
   }
+  /** The rhythm, if the meeting comes back. */
+  series: { cadence: MeetingCadence } | null
+  /** The meeting that follows in its series, once prepared. */
+  next: { id: string } | null
+  /** Undone actions of the earlier meetings of the series, read live. */
+  carried: CarriedAction[]
   /** The members of the project: who may be asked, or given an action. */
   people: MeetingPerson[]
   attendees: Attendee[]
@@ -84,6 +96,14 @@ export interface MeetingDetail {
   decisions: Decision[]
   actions: MeetingAction[]
   canEdit: boolean
+  /** May prepare the next meeting, even when this one is over. */
+  canPlan: boolean
+}
+
+export const CADENCE_LABEL: Record<MeetingCadence, string> = {
+  weekly: 'Chaque semaine',
+  biweekly: 'Tous les 15 jours',
+  monthly: 'Chaque mois',
 }
 
 /** Under the project's key: a project change (realtime.ts) refreshes the meetings too. */
@@ -165,6 +185,15 @@ export const meetingRequests = (projectId: string, meetingId: string) => ({
     api(`${base(projectId, meetingId)}/${list}/${id}`, { method: 'PATCH', body }),
   drop: (list: 'agenda' | 'decisions' | 'actions', id: string) =>
     api(`${base(projectId, meetingId)}/${list}/${id}`, { method: 'DELETE' }),
+  /** The next meeting of the series (made on the first call); the hour is computed here, locally. */
+  prepareNext: (body: { startsAt: string; endsAt: string; cadence: MeetingCadence }) =>
+    api<{ id: string }>(`${base(projectId, meetingId)}/next`, { method: 'POST', body }),
+  /** Ticks an action of this meeting from a later one, whatever the state of this meeting. */
+  setDone: (actionId: string, done: boolean) =>
+    api(`${base(projectId, meetingId)}/actions/${actionId}/done`, {
+      method: 'PUT',
+      body: { done },
+    }),
   makeTask: (actionId: string) =>
     api(`${base(projectId, meetingId)}/actions/${actionId}/task`, { method: 'POST' }),
   makeAllTasks: () => api(`${base(projectId, meetingId)}/actions/tasks`, { method: 'POST' }),
@@ -251,4 +280,14 @@ export function summaryOf(meeting: MeetingSummary, now: Date) {
 /** Date and time as the API wants them: an ISO instant from a day and a time typed locally. */
 export function instantOf(day: string, time: string) {
   return new Date(`${day}T${time}:00`).toISOString()
+}
+
+/** "jeu. 10 déc. · 10:00": where the next meeting would fall. */
+export function shortWhen(date: Date) {
+  const day = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(date)
+  return `${day} · ${timeFormat.format(date)}`
 }

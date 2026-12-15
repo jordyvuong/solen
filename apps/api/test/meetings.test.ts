@@ -216,4 +216,132 @@ describe('meetings', () => {
     ).body.id
     await lea.get(`/api/projects/${other}/meetings/${id}`).expect(404)
   })
+
+  describe('series', () => {
+    const NEXT = { startsAt: '2026-12-10T10:00:00.000Z', endsAt: '2026-12-10T10:30:00.000Z' }
+    const prepare = (agent: Agent, id: string, extra: Record<string, unknown> = {}) =>
+      agent.post(`${base()}/${id}/next`).send({ ...NEXT, cadence: 'weekly', ...extra })
+
+    it('prepares the next meeting with the same place, people and untreated points', async () => {
+      const id = await meeting(lea, {
+        location: 'Salle Vincennes',
+        attendees: [
+          { userId: ids.lea, status: 'present' },
+          { userId: ids.tom, status: 'excused' },
+        ],
+      })
+      const done = (
+        await lea.post(`${base()}/${id}/agenda`).send({ title: 'Production' }).expect(201)
+      ).body.id
+      await lea.post(`${base()}/${id}/agenda`).send({ title: 'Recette' }).expect(201)
+      await lea.patch(`${base()}/${id}/agenda/${done}`).send({ done: true }).expect(204)
+      await lea.post(`${base()}/${id}/decisions`).send({ body: 'Maintenue' }).expect(201)
+
+      const created = (await prepare(lea, id).expect(201)).body.id
+      const body = await detail(lea, created)
+      expect(body.meeting).toMatchObject({
+        title: 'Point hebdo',
+        location: 'Salle Vincennes',
+        status: 'planned',
+        startsAt: NEXT.startsAt,
+      })
+      expect(body.series).toEqual({ cadence: 'weekly' })
+      // Everyone is asked again, whatever they answered; only what was left is carried.
+      expect(body.attendees).toMatchObject([
+        { userId: ids.lea, status: 'invited' },
+        { userId: ids.tom, status: 'invited' },
+      ])
+      expect(body.agenda).toMatchObject([{ title: 'Recette', done: false }])
+      expect(body.decisions).toEqual([])
+      // The first one knows its follower.
+      expect((await detail(lea, id)).next).toEqual({ id: created })
+      expect((await detail(lea, id)).series).toEqual({ cadence: 'weekly' })
+    })
+
+    it('does not make the next meeting twice, and changes the rhythm of the series', async () => {
+      const id = await meeting()
+      const first = (await prepare(lea, id).expect(201)).body.id
+      expect((await prepare(tom, id, { cadence: 'monthly' }).expect(200)).body.id).toBe(first)
+      expect((await lea.get(base()).expect(200)).body.meetings).toHaveLength(2)
+      // From the second one: the same series, a new rhythm.
+      const second = (
+        await lea
+          .post(`${base()}/${first}/next`)
+          .send({
+            startsAt: '2027-01-10T10:00:00.000Z',
+            endsAt: '2027-01-10T10:30:00.000Z',
+            cadence: 'monthly',
+          })
+          .expect(201)
+      ).body.id
+      expect((await detail(lea, second)).series).toEqual({ cadence: 'monthly' })
+      expect(await t.db.select().from(schema.meetingSeries)).toHaveLength(1)
+    })
+
+    it('carries the actions left undone from every earlier meeting, until they are done', async () => {
+      const id = await meeting()
+      const kept = (
+        await lea
+          .post(`${base()}/${id}/actions`)
+          .send({ body: 'Appeler le client', assigneeId: ids.tom })
+          .expect(201)
+      ).body.id
+      const ticked = (
+        await lea.post(`${base()}/${id}/actions`).send({ body: 'Déjà fait' }).expect(201)
+      ).body.id
+      await lea.patch(`${base()}/${id}/actions/${ticked}`).send({ done: true }).expect(204)
+      await lea.post(`${base()}/${id}/actions`).send({ body: 'Préparer le PV' }).expect(201)
+      const withTask = (await detail(lea, id)).actions.find(
+        (a: { body: string }) => a.body === 'Préparer le PV',
+      ).id
+      await lea.post(`${base()}/${id}/actions/${withTask}/task`).expect(201)
+      await lea.post(`${base()}/${id}/status`).send({ status: 'done' }).expect(204)
+
+      const second = (await prepare(lea, id).expect(201)).body.id
+      expect((await detail(lea, second)).actions).toEqual([])
+      expect((await detail(lea, second)).carried).toMatchObject([
+        { body: 'Appeler le client', assigneeName: 'Thomas Roux', from: { id } },
+        { body: 'Préparer le PV', task: { key: 'RSW-1' } },
+      ])
+      // A third meeting still shows what the first left.
+      const third = (
+        await lea
+          .post(`${base()}/${second}/next`)
+          .send({ startsAt: '2026-12-17T10:00:00.000Z', endsAt: null, cadence: 'weekly' })
+          .expect(201)
+      ).body.id
+      expect((await detail(lea, third)).carried).toHaveLength(2)
+
+      // Ticked from a later meeting while the first one is over: allowed to the team.
+      await tom.put(`${base()}/${id}/actions/${kept}/done`).send({ done: true }).expect(204)
+      expect((await detail(lea, third)).carried).toMatchObject([{ body: 'Préparer le PV' }])
+      // The action with a task is ticked on its task, and then drops off.
+      await lea.put(`${base()}/${id}/actions/${withTask}/done`).send({ done: true }).expect(409)
+      const taskId = (await detail(lea, id)).actions.find((a: { id: string }) => a.id === withTask)
+        .task.id
+      await lea
+        .patch(`/api/projects/${projectId}/tasks/${taskId}`)
+        .send({ status: 'done' })
+        .expect(200)
+      expect((await detail(lea, third)).carried).toEqual([])
+    })
+
+    it('keeps the rules of access, and asks for a later date', async () => {
+      const id = await meeting()
+      await eve
+        .post(`${base()}/${id}/next`)
+        .send({ ...NEXT, cadence: 'weekly' })
+        .expect(403)
+      await gil
+        .post(`${base()}/${id}/next`)
+        .send({ ...NEXT, cadence: 'weekly' })
+        .expect(404)
+      await prepare(lea, id, { cadence: 'daily' }).expect(400)
+      await prepare(lea, id, { startsAt: STARTS }).expect(400)
+      await lea
+        .put(`${base()}/${id}/actions/00000000-0000-4000-8000-000000000000/done`)
+        .send({ done: true })
+        .expect(404)
+    })
+  })
 })

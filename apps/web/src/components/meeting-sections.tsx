@@ -13,13 +13,17 @@ import { cn } from '@repo/ui/lib/utils'
 import { Link } from '@tanstack/react-router'
 import { Flag, ListChecks, Plus, UserPlus, X } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Shortcut } from '#components/shortcut'
 import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
 import { useKeyShortcut } from '#lib/key-shortcut'
 import {
+  dayOf,
   meetingRequests,
+  monthOf,
   useMeetingChange,
+  type CarriedAction,
   type MeetingAction,
   type MeetingDetail,
 } from '#lib/meetings'
@@ -344,6 +348,35 @@ export function Actions({ projectId, detail }: SectionProps) {
     (id: string) => requests.drop('actions', id),
     (d, id) => ({ ...d, actions: d.actions.filter((a) => a.id !== id) }),
   )
+  // An action an earlier meeting left: ticked on its task, or on its own meeting.
+  const tickCarried = useMeetingChange(
+    projectId,
+    meeting.id,
+    ({ action, done }: { action: CarriedAction; done: boolean }) =>
+      action.task
+        ? api(`/projects/${projectId}/tasks/${action.task.id}`, {
+            method: 'PATCH',
+            body: { status: done ? 'done' : 'todo' },
+          })
+        : meetingRequests(projectId, action.from.id).setDone(action.id, done),
+    (d, { action, done }) => ({
+      ...d,
+      carried: d.carried.map((a) => (a.id === action.id ? { ...a, done } : a)),
+    }),
+  )
+  const carry = (action: CarriedAction, done: boolean) =>
+    tickCarried.mutate(
+      { action, done },
+      {
+        onSuccess: () => {
+          if (done) {
+            toast('Action terminée', {
+              action: { label: 'Annuler', onClick: () => carry(action, false) },
+            })
+          }
+        },
+      },
+    )
   const makeTask = useMeetingChange(projectId, meeting.id, (id: string) => requests.makeTask(id))
   const makeAll = useMeetingChange(projectId, meeting.id, () => requests.makeAllTasks())
   const without = actions.filter((a) => !a.task && !pending(a.id)).length
@@ -361,6 +394,54 @@ export function Actions({ projectId, detail }: SectionProps) {
         ) : null
       }
     >
+      {detail.carried.length > 0 ? (
+        <div className="mb-1">
+          <h3 className="text-xs text-muted-foreground">Reportées des réunions précédentes</h3>
+          <ul className="flex flex-col">
+            {detail.carried.map((action) => (
+              <li key={action.id} className={cn(ROW, 'flex-col gap-1')}>
+                <div className="flex w-full items-start gap-2.5">
+                  <Checkbox
+                    className="mt-0.5"
+                    aria-label={`Fait : ${action.body}`}
+                    checked={action.done}
+                    disabled={!detail.canPlan}
+                    onCheckedChange={(done) => carry(action, Boolean(done))}
+                  />
+                  <span
+                    className={cn(
+                      'min-w-0 flex-1 break-words',
+                      action.done && 'text-muted-foreground line-through',
+                    )}
+                  >
+                    {action.body}
+                  </span>
+                </div>
+                <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 pl-6.5 text-xs text-muted-foreground">
+                  <span>
+                    Du {dayOf(action.from.startsAt)} {monthOf(action.from.startsAt)}
+                  </span>
+                  {action.assigneeName ? <span>· {action.assigneeName}</span> : null}
+                  {action.dueDate ? (
+                    <span className="num">· pour le {formatDay(action.dueDate)}</span>
+                  ) : null}
+                  <span className="flex-1" />
+                  {action.task ? (
+                    <Link
+                      to="/projets/$projectId/taches"
+                      params={{ projectId }}
+                      search={{ tache: action.task.key }}
+                      className="rounded-md border px-2 py-0.5 text-xs font-medium text-foreground-2 hover:bg-foreground/5"
+                    >
+                      {action.task.key}
+                    </Link>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <ul className="flex flex-col">
         {actions.map((action) => (
           <li key={action.id} className={cn(ROW, 'flex-col gap-1')}>
@@ -478,7 +559,7 @@ function Assignee({
       >
         {action.assigneeName ? who : <UserPlus aria-hidden />}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="w-52">
         {team.map((person) => (
           <DropdownMenuItem key={person.id} onClick={() => onPick(person.id)}>
             <UserAvatar name={person.name} image={person.image} size="sm" />

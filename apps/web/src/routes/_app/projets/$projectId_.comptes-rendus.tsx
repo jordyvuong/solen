@@ -216,6 +216,7 @@ function MinutesPage() {
             projectId={projectId}
             meetingId={shown.id}
             onDeleted={() => open(undefined)}
+            onOpen={open}
           />
         ) : null}
       </main>
