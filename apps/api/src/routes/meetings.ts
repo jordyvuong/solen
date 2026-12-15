@@ -10,6 +10,7 @@ import {
   isReadOnly,
   MAX_MEETING_ITEMS,
   meetingEnd,
+  MEETING_CADENCES,
   MEETING_LOCATION_MAX,
   MEETING_STATUSES,
   MEETING_TITLE_MAX,
@@ -18,7 +19,7 @@ import {
   type MeetingStatus,
 } from '@repo/core'
 import { schema } from '@repo/db'
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
 import type { Tx } from '../http/audited'
@@ -26,6 +27,16 @@ import { HttpError, parseBody } from '../http/errors'
 import { loadProject } from '../http/projects'
 import { insertTasks } from '../http/tasks'
 import type { DocumentContext } from './documents'
+
+type LinkedTask = {
+  id: string
+  number: number
+  title: string
+  status: string
+  assigneeId: string | null
+  dueDate: string | null
+  deletedAt: Date | null
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -144,6 +155,96 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     return row?.n ?? 0
   }
 
+  const taskColumns = {
+    id: schema.task.id,
+    number: schema.task.number,
+    title: schema.task.title,
+    status: schema.task.status,
+    assigneeId: schema.task.assigneeId,
+    dueDate: schema.task.dueDate,
+    deletedAt: schema.task.deletedAt,
+  }
+
+  /** An action as the page shows it: once a task stands for it, the task is the source. */
+  function shapeAction(
+    { action, task }: { action: typeof schema.meetingAction.$inferSelect; task: LinkedTask | null },
+    projectCode: string,
+    person: (id: string | null) => { name: string; image: string | null } | null,
+  ) {
+    // A task in the trash no longer stands for the action.
+    const linked = task && !task.deletedAt ? task : null
+    const assigneeId = linked ? linked.assigneeId : action.assigneeId
+    return {
+      id: action.id,
+      body: linked ? linked.title : action.body,
+      assigneeId,
+      assigneeName: person(assigneeId)?.name ?? null,
+      assigneeImage: person(assigneeId)?.image ?? null,
+      dueDate: linked ? linked.dueDate : action.dueDate,
+      done: linked ? linked.status === 'done' : action.done,
+      task: linked
+        ? { id: linked.id, key: taskKey(projectCode, linked.number), status: linked.status }
+        : null,
+    }
+  }
+
+  /** What a series adds to a meeting: its rhythm, the next one, and what earlier ones left undone. */
+  async function followUp(
+    projectCode: string,
+    meeting: typeof schema.meeting.$inferSelect,
+    person: (id: string | null) => { name: string; image: string | null } | null,
+  ) {
+    if (!meeting.seriesId) return { series: null, next: null, carried: [] }
+    const inSeries = eq(schema.meeting.seriesId, meeting.seriesId)
+    const [[series], [following], earlier] = await Promise.all([
+      db
+        .select({ cadence: schema.meetingSeries.cadence })
+        .from(schema.meetingSeries)
+        .where(eq(schema.meetingSeries.id, meeting.seriesId))
+        .limit(1),
+      db
+        .select({ id: schema.meeting.id })
+        .from(schema.meeting)
+        .where(and(inSeries, gt(schema.meeting.startsAt, meeting.startsAt)))
+        .orderBy(asc(schema.meeting.startsAt))
+        .limit(1),
+      db
+        .select({
+          id: schema.meeting.id,
+          title: schema.meeting.title,
+          startsAt: schema.meeting.startsAt,
+        })
+        .from(schema.meeting)
+        .where(and(inSeries, lt(schema.meeting.startsAt, meeting.startsAt)))
+        .orderBy(asc(schema.meeting.startsAt)),
+    ])
+    const rows = earlier.length
+      ? await db
+          .select({ action: schema.meetingAction, task: taskColumns })
+          .from(schema.meetingAction)
+          .leftJoin(schema.task, eq(schema.task.id, schema.meetingAction.taskId))
+          .where(
+            inArray(
+              schema.meetingAction.meetingId,
+              earlier.map((m) => m.id),
+            ),
+          )
+          .orderBy(asc(schema.meetingAction.createdAt), asc(schema.meetingAction.position))
+      : []
+    const carried = rows
+      .map((row) => ({
+        ...shapeAction(row, projectCode, person),
+        from: earlier.find((m) => m.id === row.action.meetingId)!,
+      }))
+      .filter((action) => !action.done)
+      .slice(0, MAX_MEETING_ITEMS)
+    return {
+      series: series ? { cadence: series.cadence } : null,
+      next: following ? { id: following.id } : null,
+      carried,
+    }
+  }
+
   async function detail(
     projectId: string,
     projectCode: string,
@@ -168,18 +269,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
         .where(eq(schema.meetingDecision.meetingId, meeting.id))
         .orderBy(asc(schema.meetingDecision.position)),
       db
-        .select({
-          action: schema.meetingAction,
-          task: {
-            id: schema.task.id,
-            number: schema.task.number,
-            title: schema.task.title,
-            status: schema.task.status,
-            assigneeId: schema.task.assigneeId,
-            dueDate: schema.task.dueDate,
-            deletedAt: schema.task.deletedAt,
-          },
-        })
+        .select({ action: schema.meetingAction, task: taskColumns })
         .from(schema.meetingAction)
         .leftJoin(schema.task, eq(schema.task.id, schema.meetingAction.taskId))
         .where(eq(schema.meetingAction.meetingId, meeting.id))
@@ -187,6 +277,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     ])
     const people = await members(projectId)
     const person = (id: string | null) => people.find((p) => p.id === id) ?? null
+    const { series, next, carried } = await followUp(projectCode, meeting, person)
     return {
       meeting: {
         id: meeting.id,
@@ -199,6 +290,9 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
         finishedAt: meeting.finishedAt,
         createdBy: meeting.createdBy,
       },
+      series,
+      next,
+      carried,
       people,
       attendees: attendeeRows.map((row) => ({
         userId: row.userId,
@@ -219,23 +313,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
         authorId: row.authorId,
         authorName: person(row.authorId)?.name ?? null,
       })),
-      actions: actionRows.map(({ action, task }) => {
-        // A task in the trash no longer stands for the action.
-        const linked = task && !task.deletedAt ? task : null
-        const assigneeId = linked ? linked.assigneeId : action.assigneeId
-        return {
-          id: action.id,
-          body: linked ? linked.title : action.body,
-          assigneeId,
-          assigneeName: person(assigneeId)?.name ?? null,
-          assigneeImage: person(assigneeId)?.image ?? null,
-          dueDate: linked ? linked.dueDate : action.dueDate,
-          done: linked ? linked.status === 'done' : action.done,
-          task: linked
-            ? { id: linked.id, key: taskKey(projectCode, linked.number), status: linked.status }
-            : null,
-        }
-      }),
+      actions: actionRows.map((row) => shapeAction(row, projectCode, person)),
     }
   }
 
@@ -350,6 +428,10 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     res.json({
       ...(await detail(project.id, project.code, meeting)),
       canEdit: canEditMeeting(access, meeting, s.userId) && !isReadOnly(project.status),
+      /** May prepare the next meeting: the team, even when this one is over and closed to them. */
+      canPlan:
+        canEditMeeting(access, { status: 'planned', createdBy: s.userId }, s.userId) &&
+        !isReadOnly(project.status),
     })
   })
 
@@ -460,6 +542,169 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       }
     })
     changed(s.organizationId, project.id, meeting.id)
+    res.status(204).end()
+  })
+
+  /**
+   * "Préparer la prochaine réunion": the next one of the series (made on the first call),
+   * with the same title, place and people and the agenda points left untreated. The
+   * client says when, since the hour is local; the actions left undone are read, not copied.
+   */
+  router.post('/:projectId/meetings/:meetingId/next', async (req, res) => {
+    const body = parseBody(
+      z.object({ startsAt: when, endsAt: when.nullable(), cadence: z.enum(MEETING_CADENCES) }),
+      req.body,
+    )
+    const { s, project, access } = await projectFor(res, req.params.projectId)
+    if (!canEditMeeting(access, { status: 'planned', createdBy: s.userId }, s.userId)) {
+      throw new HttpError(403, 'forbidden')
+    }
+    if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
+    const meeting = await loadMeeting(project.id, req.params.meetingId)
+    if (body.startsAt <= meeting.startsAt) throw new HttpError(400, 'invalid_body')
+
+    if (meeting.seriesId) {
+      const [following] = await db
+        .select({ id: schema.meeting.id })
+        .from(schema.meeting)
+        .where(
+          and(
+            eq(schema.meeting.seriesId, meeting.seriesId),
+            gt(schema.meeting.startsAt, meeting.startsAt),
+          ),
+        )
+        .orderBy(asc(schema.meeting.startsAt))
+        .limit(1)
+      // Already prepared (a second click, someone else): open it rather than make another.
+      if (following) {
+        res.json({ id: following.id })
+        return
+      }
+    }
+
+    const people = await members(project.id)
+    const [attendeeRows, agendaRows] = await Promise.all([
+      db
+        .select({ userId: schema.meetingAttendee.userId })
+        .from(schema.meetingAttendee)
+        .where(eq(schema.meetingAttendee.meetingId, meeting.id)),
+      db
+        .select()
+        .from(schema.meetingAgendaItem)
+        .where(
+          and(
+            eq(schema.meetingAgendaItem.meetingId, meeting.id),
+            eq(schema.meetingAgendaItem.done, false),
+          ),
+        )
+        .orderBy(asc(schema.meetingAgendaItem.position)),
+    ])
+    const stillThere = (id: string | null) => Boolean(id && people.some((p) => p.id === id))
+
+    const created = await db.transaction(async (tx) => {
+      let seriesId = meeting.seriesId
+      if (seriesId) {
+        await tx
+          .update(schema.meetingSeries)
+          .set({ cadence: body.cadence })
+          .where(eq(schema.meetingSeries.id, seriesId))
+      } else {
+        const [series] = await tx
+          .insert(schema.meetingSeries)
+          .values({
+            organizationId: s.organizationId,
+            projectId: project.id,
+            cadence: body.cadence,
+            createdBy: s.userId,
+          })
+          .returning({ id: schema.meetingSeries.id })
+        seriesId = series!.id
+        await tx.update(schema.meeting).set({ seriesId }).where(eq(schema.meeting.id, meeting.id))
+      }
+      const [document] = await tx
+        .insert(schema.document)
+        .values({
+          organizationId: s.organizationId,
+          projectId: project.id,
+          kind: 'minutes',
+          title: meeting.title,
+          content: minutesTemplate(),
+          createdBy: s.userId,
+          updatedBy: s.userId,
+        })
+        .returning({ id: schema.document.id })
+      const [row] = await tx
+        .insert(schema.meeting)
+        .values({
+          organizationId: s.organizationId,
+          projectId: project.id,
+          documentId: document!.id,
+          seriesId,
+          title: meeting.title,
+          startsAt: body.startsAt,
+          endsAt: meetingEnd(body.startsAt, body.endsAt),
+          location: meeting.location,
+          createdBy: s.userId,
+        })
+        .returning()
+      const owners = {
+        organizationId: s.organizationId,
+        projectId: project.id,
+        meetingId: row!.id,
+      }
+      const invited = attendeeRows.filter((a) => stillThere(a.userId))
+      if (invited.length > 0) {
+        await tx
+          .insert(schema.meetingAttendee)
+          .values(invited.map((a) => ({ ...owners, userId: a.userId, status: 'invited' as const })))
+      }
+      if (agendaRows.length > 0) {
+        await tx.insert(schema.meetingAgendaItem).values(
+          agendaRows.map((item, index) => ({
+            ...owners,
+            position: index + 1,
+            title: item.title,
+            presenterId: stillThere(item.presenterId) ? item.presenterId : null,
+          })),
+        )
+      }
+      return row!
+    })
+    changed(s.organizationId, project.id, created.id)
+    res.status(201).json({ id: created.id })
+  })
+
+  /**
+   * Ticks an action carried over from an earlier meeting. That meeting may be over, and
+   * is then closed to most people: this changes nothing else of it.
+   */
+  router.put('/:projectId/meetings/:meetingId/actions/:actionId/done', async (req, res) => {
+    const body = parseBody(z.object({ done: z.boolean() }), req.body)
+    const { s, project, access } = await projectFor(res, req.params.projectId)
+    if (!canEditMeeting(access, { status: 'planned', createdBy: s.userId }, s.userId)) {
+      throw new HttpError(403, 'forbidden')
+    }
+    if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
+    const meeting = await loadMeeting(project.id, req.params.meetingId)
+    if (!UUID.test(req.params.actionId)) throw new HttpError(404, 'not_found')
+    const [action] = await db
+      .select({ taskId: schema.meetingAction.taskId })
+      .from(schema.meetingAction)
+      .where(
+        and(
+          eq(schema.meetingAction.id, req.params.actionId),
+          eq(schema.meetingAction.meetingId, meeting.id),
+        ),
+      )
+      .limit(1)
+    if (!action) throw new HttpError(404, 'not_found')
+    // With a task, the task is ticked (the board), not the action.
+    if (action.taskId) throw new HttpError(409, 'has_a_task')
+    await db
+      .update(schema.meetingAction)
+      .set({ done: body.done })
+      .where(eq(schema.meetingAction.id, req.params.actionId))
+    changed(s.organizationId, project.id)
     res.status(204).end()
   })
 

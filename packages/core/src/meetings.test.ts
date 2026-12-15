@@ -6,6 +6,7 @@ import {
   meetingEnd,
   meetingMoment,
   minutesTemplate,
+  nextOccurrence,
 } from './meetings'
 
 const team = { orgRole: 'member', projectRole: 'contributor' } as const
@@ -66,5 +67,31 @@ describe('meeting minutes', () => {
     expect(meetingEnd(start, new Date('2026-12-03T11:00:00Z')).toISOString()).toBe(
       '2026-12-03T11:00:00.000Z',
     )
+  })
+})
+
+describe('nextOccurrence', () => {
+  // Built from local parts: the same result whatever the time zone of the machine.
+  const at = (y: number, m: number, d: number, h = 10) => new Date(y, m - 1, d, h, 0)
+
+  it('comes back every week or every two weeks, at the same hour', () => {
+    expect(nextOccurrence(at(2026, 12, 3), 'weekly')).toEqual(at(2026, 12, 10))
+    expect(nextOccurrence(at(2026, 12, 3), 'biweekly')).toEqual(at(2026, 12, 17))
+  })
+
+  it('keeps its hour across the change of hour', () => {
+    expect(nextOccurrence(at(2026, 3, 26, 9), 'weekly')).toEqual(at(2026, 4, 2, 9))
+    expect(nextOccurrence(at(2026, 10, 22, 9), 'weekly')).toEqual(at(2026, 10, 29, 9))
+  })
+
+  it('comes back every month on the same day, or the last one of a short month', () => {
+    expect(nextOccurrence(at(2026, 12, 3), 'monthly')).toEqual(at(2027, 1, 3))
+    expect(nextOccurrence(at(2026, 1, 31), 'monthly')).toEqual(at(2026, 2, 28))
+    expect(nextOccurrence(at(2026, 12, 31), 'monthly')).toEqual(at(2027, 1, 31))
+  })
+
+  it('skips the dates that have gone by', () => {
+    expect(nextOccurrence(at(2026, 11, 5), 'weekly', at(2026, 12, 8, 12))).toEqual(at(2026, 12, 10))
+    expect(nextOccurrence(at(2026, 6, 30), 'monthly', at(2026, 12, 15))).toEqual(at(2026, 12, 30))
   })
 })

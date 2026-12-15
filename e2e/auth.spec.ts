@@ -1246,6 +1246,19 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await expect(taskLink).toBeVisible()
   await page.getByRole('button', { name: 'Terminer la réunion' }).click()
   await expect(page.getByText('Terminée')).toBeVisible()
+
+  // The next one, a week later: the people, the point left untreated and the action left undone.
+  await page.getByRole('button', { name: 'Préparer la réunion suivante' }).click()
+  await page.getByRole('menuitem', { name: /Chaque semaine/ }).click()
+  await expect(page.getByText('Chaque semaine')).toBeVisible()
+  await expect(page.getByText('Reportées des réunions précédentes')).toBeVisible()
+  await expect(page.getByText('Préparer le procès-verbal')).toBeVisible()
+  await expect(page.getByText('Recette du 8 décembre')).toBeVisible()
+  await expect(page.getByText('La recette est maintenue')).toHaveCount(0)
+  // And back to the first, which now leads to it.
+  await page.getByRole('button', { name: /1 décision/ }).click()
+  await expect(page.getByRole('button', { name: 'Réunion suivante' })).toBeVisible()
+
   await page.reload()
   await expect(page.getByText('La recette est maintenue')).toBeVisible()
   await expect(editor.getByText('Le client veut tester les casques.')).toBeVisible()

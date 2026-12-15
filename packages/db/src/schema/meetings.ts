@@ -1,4 +1,4 @@
-import type { AttendeeStatus, MeetingStatus } from '@repo/core'
+import type { AttendeeStatus, MeetingCadence, MeetingStatus } from '@repo/core'
 import {
   boolean,
   date,
@@ -34,6 +34,18 @@ const meetingId = () =>
     .notNull()
     .references(() => meeting.id, { onDelete: 'cascade' })
 
+/**
+ * Meetings that come back (a weekly point). The hour, the length, the place and the people
+ * of the next one are those of the last: only the rhythm is kept here.
+ */
+export const meetingSeries = pgTable('meeting_series', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ...owners,
+  cadence: text('cadence').$type<MeetingCadence>().notNull(),
+  createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 export const meeting = pgTable(
   'meeting',
   {
@@ -43,6 +55,8 @@ export const meeting = pgTable(
     documentId: uuid('document_id')
       .notNull()
       .references(() => document.id, { onDelete: 'cascade' }),
+    /** The series it belongs to, if it comes back. */
+    seriesId: uuid('series_id').references(() => meetingSeries.id, { onDelete: 'set null' }),
     title: text('title').notNull(),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
@@ -57,6 +71,7 @@ export const meeting = pgTable(
   (table) => [
     uniqueIndex('meeting_document_id_idx').on(table.documentId),
     index('meeting_project_id_idx').on(table.projectId, table.startsAt),
+    index('meeting_series_id_idx').on(table.seriesId, table.startsAt),
   ],
 )
 
