@@ -147,7 +147,7 @@ function Filter({
           <DropdownMenuRadioItem value={ALL} closeOnClick>
             Tous
           </DropdownMenuRadioItem>
-          <DropdownMenuSeparator />
+          {options.length > 0 ? <DropdownMenuSeparator /> : null}
           {options.map((option) => (
             <DropdownMenuRadioItem key={option.value} value={option.value} closeOnClick>
               {option.label}

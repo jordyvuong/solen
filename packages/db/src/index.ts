@@ -26,6 +26,8 @@ export {
   deleteProjectsNow,
   deleteTasksNow,
   purgeTrashedFiles,
+  purgeTrashedMeetings,
+  deleteMeetingsNow,
   purgeTrashedProjects,
   purgeTrashedTasks,
   type Deleter,

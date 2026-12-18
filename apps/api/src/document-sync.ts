@@ -20,7 +20,7 @@ import {
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
 import { fromNodeHeaders } from 'better-auth/node'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, sql, isNull } from 'drizzle-orm'
 import { WebSocket, WebSocketServer } from 'ws'
 import * as Y from 'yjs'
 import type { Auth } from './auth/auth'
@@ -148,10 +148,13 @@ export function createDocumentSync({
     const [row] = await db
       .select({ projectId: schema.document.projectId })
       .from(schema.document)
+      .leftJoin(schema.meeting, eq(schema.meeting.documentId, schema.document.id))
       .where(
         and(
           eq(schema.document.id, documentId),
           eq(schema.document.organizationId, client.organizationId),
+          // The notes of a meeting in the trash are closed to everyone.
+          isNull(schema.meeting.deletedAt),
         ),
       )
       .limit(1)

@@ -1,5 +1,7 @@
 import {
+  canEditDocuments,
   canEditFiles,
+  canEditMeeting,
   canEditProject,
   canEditTasks,
   isReadOnly,
@@ -11,6 +13,7 @@ import {
 } from '@repo/core'
 import {
   deleteFilesNow,
+  deleteMeetingsNow,
   deleteProjectsNow,
   deleteTasksNow,
   schema,
@@ -27,7 +30,7 @@ import { scopeOf, type Scope } from '../http/projects'
 import { sessionOf } from '../http/session'
 import type { Publish } from './projects'
 
-export const TRASH_TYPES = ['project', 'task', 'file', 'folder'] as const
+export const TRASH_TYPES = ['project', 'task', 'file', 'folder', 'meeting'] as const
 export type TrashType = (typeof TRASH_TYPES)[number]
 
 export interface TrashItem {
@@ -38,11 +41,14 @@ export interface TrashItem {
   /** "RSW-12", "4,2 Mo", "3 éléments": what tells it apart, by type. */
   key?: string
   size?: number
+  /** A meeting: when it was held. */
+  heldAt?: Date
   /** A folder: what it holds. A project: its tasks and files. */
   holds?: { tasks?: number; files?: number; items?: number }
   deletedAt: Date
   deletedById: string | null
   deletedByName: string | null
+  deletedByImage: string | null
   purgeAt: Date
 }
 
@@ -64,8 +70,9 @@ export function trashRouter({
   /**
    * What the caller may restore and delete for good: trashed projects they
    * manage (or all, as admin); in the open projects they work on, the trashed
-   * tasks, and the files and folders put in the trash themselves (what a trashed
-   * folder holds comes back with it).
+   * tasks and meetings, and the files and folders put in the trash themselves (what
+   * a trashed folder holds comes back with it). A meeting that is over only returns
+   * for those who could delete it.
    */
   async function itemsOf(s: Scope) {
     const projects = await db
@@ -96,6 +103,18 @@ export function trashRouter({
     const open = projects.filter((p) => !p.deletedAt && !isReadOnly(p.status))
     const forFiles = open.filter((p) => canEditFiles(access(p))).map((p) => p.id)
     const forTasks = open.filter((p) => canEditTasks(access(p))).map((p) => p.id)
+    const forMeetings = open.filter((p) => canEditDocuments(access(p))).map((p) => p.id)
+    const meetings = forMeetings.length
+      ? await db
+          .select()
+          .from(schema.meeting)
+          .where(
+            and(
+              inArray(schema.meeting.projectId, forMeetings),
+              isNotNull(schema.meeting.deletedAt),
+            ),
+          )
+      : []
 
     const [folders, files, tasks, people, projectTasks, projectFiles] = await Promise.all([
       forFiles.length
@@ -117,7 +136,7 @@ export function trashRouter({
             .where(and(inArray(schema.task.projectId, forTasks), isNotNull(schema.task.deletedAt)))
         : [],
       db
-        .select({ id: schema.user.id, name: schema.user.name })
+        .select({ id: schema.user.id, name: schema.user.name, image: schema.user.image })
         .from(schema.member)
         .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
         .where(eq(schema.member.organizationId, s.organizationId)),
@@ -144,7 +163,7 @@ export function trashRouter({
             )
         : [],
     ])
-    const names = new Map(people.map((p) => [p.id, p.name]))
+    const byId = new Map(people.map((p) => [p.id, p]))
     const tree = new Map<string, FolderNode>(folders.map((f) => [f.id, f]))
     const isLive = (folderId: string | null) => {
       for (let current = folderId; current; current = tree.get(current)?.parentId ?? null) {
@@ -158,7 +177,8 @@ export function trashRouter({
     const projectById = new Map(projects.map((p) => [p.id, p]))
     const who = (id: string | null) => ({
       deletedById: id,
-      deletedByName: id ? (names.get(id) ?? null) : null,
+      deletedByName: id ? (byId.get(id)?.name ?? null) : null,
+      deletedByImage: id ? (byId.get(id)?.image ?? null) : null,
     })
 
     const items: TrashItem[] = [
@@ -183,6 +203,18 @@ export function trashRouter({
         ...who(t.deletedBy),
         purgeAt: trashPurgeDate(t.deletedAt!),
       })),
+      ...meetings
+        .filter((m) => canEditMeeting(access(projectById.get(m.projectId)!), m, s.userId))
+        .map((m) => ({
+          type: 'meeting' as const,
+          id: m.id,
+          projectId: m.projectId,
+          name: m.title,
+          heldAt: m.startsAt,
+          deletedAt: m.deletedAt!,
+          ...who(m.deletedBy),
+          purgeAt: trashPurgeDate(m.deletedAt!),
+        })),
       ...files
         .filter((f) => f.deletedAt && isLive(f.folderId))
         .map((f) => ({
@@ -293,6 +325,7 @@ export function trashRouter({
     }
     const of = (type: TrashType) => chosen.filter((item) => item.type === type)
     let deleted = await deleteTasksNow(db, { ids: of('task').map((item) => item.id), deleter })
+    deleted += await deleteMeetingsNow(db, { ids: of('meeting').map((item) => item.id), deleter })
     // Files and folders by project; a project that goes too takes the rest with it.
     const byProject = new Map<string, { fileIds: string[]; folderIds: string[] }>()
     for (const item of [...of('file'), ...of('folder')]) {

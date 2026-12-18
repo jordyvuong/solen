@@ -3,7 +3,7 @@ import { queryOptions } from '@tanstack/react-query'
 import { api } from './api'
 import { PROJECTS_KEY } from './projects'
 
-export type TrashType = 'project' | 'task' | 'file' | 'folder'
+export type TrashType = 'project' | 'task' | 'file' | 'folder' | 'meeting'
 
 export interface TrashItem {
   type: TrashType
@@ -12,10 +12,12 @@ export interface TrashItem {
   name: string
   key?: string
   size?: number
+  heldAt?: string
   holds?: { tasks?: number; files?: number; items?: number }
   deletedAt: string
   deletedById: string | null
   deletedByName: string | null
+  deletedByImage: string | null
   purgeAt: string
 }
 
@@ -40,17 +42,12 @@ export function restoreItem(item: TrashItem) {
       ? `${base}/restore`
       : item.type === 'task'
         ? `${base}/tasks/${item.id}/restore`
-        : item.type === 'file'
-          ? `${base}/files/${item.id}/restore`
-          : `${base}/folders/${item.id}/restore`
+        : item.type === 'meeting'
+          ? `${base}/meetings/${item.id}/restore`
+          : item.type === 'file'
+            ? `${base}/files/${item.id}/restore`
+            : `${base}/folders/${item.id}/restore`
   return api(path, { method: 'POST' })
-}
-
-export const TYPE_LABELS: Record<TrashType, string> = {
-  project: 'Projet',
-  task: 'Tâche',
-  file: 'Fichier',
-  folder: 'Dossier',
 }
 
 const DAY = 86_400_000
@@ -60,35 +57,22 @@ const date = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }
 
 const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate())
 
-/** The mockup's groups: today, the last seven days, then older. */
-export function trashGroup(iso: string, now = new Date()): 'today' | 'week' | 'older' {
-  const day = startOfDay(new Date(iso)).getTime()
-  const today = startOfDay(now).getTime()
-  if (day >= today) return 'today'
-  return today - day < 7 * DAY ? 'week' : 'older'
-}
-
-export const GROUP_LABELS = { today: 'Aujourd’hui', week: 'Cette semaine', older: 'Plus ancien' }
-
-/** "aujourd’hui à 10:12", "mardi à 17:30", "2 nov. à 14:20". */
+/** "Aujourd’hui, 10:12", "Mardi, 17:30", "2 nov." */
 export function deletedWhen(iso: string, now = new Date()) {
   const value = new Date(iso)
-  const group = trashGroup(iso, now)
-  const day =
-    group === 'today'
-      ? 'aujourd’hui'
-      : group === 'week'
-        ? weekday.format(value)
-        : date.format(value)
-  return `${day} à ${time.format(value)}`
+  const day = startOfDay(value).getTime()
+  const today = startOfDay(now).getTime()
+  if (day >= today) return `Aujourd’hui, ${time.format(value)}`
+  if (today - day >= 7 * DAY) return date.format(value)
+  const name = weekday.format(value)
+  return `${name[0]!.toUpperCase()}${name.slice(1)}, ${time.format(value)}`
 }
 
-/** "encore 26 j", "effacé demain", "effacé cette nuit". */
-export function timeLeft(purgeAt: string, now = new Date()) {
-  const days = Math.round(
-    (startOfDay(new Date(purgeAt)).getTime() - startOfDay(now).getTime()) / DAY,
-  )
-  if (days <= 0) return 'effacé cette nuit'
-  if (days === 1) return 'effacé demain'
-  return `encore ${days} j`
+/** Days until the night that erases it: 0 is tonight. */
+export function daysLeft(purgeAt: string, now = new Date()) {
+  const left = startOfDay(new Date(purgeAt)).getTime() - startOfDay(now).getTime()
+  return Math.max(0, Math.round(left / DAY))
 }
+
+export const timeLeft = (days: number) =>
+  days === 0 ? 'Cette nuit' : days === 1 ? 'Demain' : `Dans ${days} jours`
