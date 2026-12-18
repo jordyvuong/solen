@@ -25,8 +25,8 @@ export const Route = createFileRoute('/_app/parametres_/stockage')({
 })
 
 /**
- * Where the organization's files live and how much room they take (mockup "Stockage",
- * ADR 0007). The host may impose a storage in the .env; else an admin picks one, and the
+ * Where the organization's files live and how much room they take (ADR
+ * 0007). The host may impose a storage in the .env; else an admin picks one, and the
  * files already stored are moved by the worker, with their progress shown here.
  */
 function StorageSettings() {

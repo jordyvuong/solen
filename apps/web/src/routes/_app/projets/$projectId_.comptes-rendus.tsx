@@ -81,8 +81,8 @@ function defaultMeeting(meetings: MeetingSummary[]) {
 }
 
 /**
- * The meetings of a project and the one open (docs/adr/0009-comptes-rendus.md, mockup
- * "Comptes rendus"): the list on the left, the minutes on the right.
+ * The meetings of a project and the one open (docs/adr/0009-comptes-rendus.md):
+ * the list on the left, the minutes on the right.
  */
 function MinutesPage() {
   const { projectId } = Route.useParams()

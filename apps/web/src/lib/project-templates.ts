@@ -1,7 +1,7 @@
 import { addDays } from './projects'
 
 /**
- * Starting points of the creation screen (Création mockup). Built in for now;
+ * Starting points of the creation screen. Built in for now;
  * saving a project as a template comes with v0.5.
  */
 export interface ProjectTemplate {

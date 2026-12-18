@@ -1,6 +1,6 @@
 import { cn } from '@repo/ui/lib/utils'
 
-/** The Ariane mark: a white "A" on the accent tile (sign-in and main mockups). */
+/** The Ariane mark: a white "A" on the accent tile. */
 export function Logo({ size = 52, className }: { size?: number; className?: string }) {
   return (
     <div

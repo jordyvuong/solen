@@ -46,7 +46,7 @@ interface Choice {
   soon?: boolean
 }
 
-/** "Nouveau projet — point de départ" (CreationDepart mockup): how the project starts. */
+/** "Nouveau projet — point de départ": how the project starts. */
 function NewProjectDialog({
   open,
   onOpenChange,

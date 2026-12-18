@@ -134,7 +134,7 @@ function typing(target: EventTarget | null) {
 }
 
 /**
- * One trash for everything the user may restore (mockup "Corbeille"): a table,
+ * One trash for everything the user may restore: a table,
  * latest deletion first, filtered by type and project, several items at once with
  * the bar at the bottom. Restoring puts an item back; deleting for good cannot be undone and is
  * logged with who did it.

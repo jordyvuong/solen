@@ -29,7 +29,7 @@ declare module '@tanstack/react-router' {
     title?: string
     /**
      * Full-width screen without the side menu, closed with Esc or the close button
-     * (project creation, from the Création mockup).
+     * (project creation).
      */
     focus?: boolean
   }

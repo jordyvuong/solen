@@ -73,7 +73,7 @@ function ago(iso: string) {
 }
 
 /**
- * Review of a gate (Validation mockup): the request, the exit criteria with their
+ * Review of a gate: the request, the exit criteria with their
  * proof, the decisions taken, and the viewer's own decision (V to validate, R to
  * refuse). A decided gate shows here as a record.
  */
@@ -326,7 +326,7 @@ function thread(project: Project, gate: Gate): Entry[] {
   return entries.sort((a, b) => a.at.localeCompare(b.at))
 }
 
-/** Validation mockup "Discussion": what was asked and decided, across the requests. */
+/** "Discussion": what was asked and decided, across the requests. */
 function Discussion({ project, gate, viewer }: { project: Project; gate: Gate; viewer: Viewer }) {
   const entries = thread(project, gate)
   const requests = entries.filter((e) => e.kind === 'request').length
@@ -406,7 +406,7 @@ function Discussion({ project, gate, viewer }: { project: Project; gate: Gate; v
   )
 }
 
-/** "Votre décision" (Validation mockup), or the decisions taken once it is decided. */
+/** "Votre décision", or the decisions taken once it is decided. */
 function Decisions({
   project,
   gate,
@@ -458,7 +458,7 @@ function Decisions({
     })
   }
 
-  // V validates, R refuses (Validation mockup), outside a field.
+  // V validates, R refuses, outside a field.
   useEffect(() => {
     if (!deciding) return
     function onKeyDown(event: KeyboardEvent) {

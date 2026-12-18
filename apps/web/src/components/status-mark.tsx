@@ -1,7 +1,7 @@
 import type { TaskStatus } from '@repo/core'
 import { cn } from '@repo/ui/lib/utils'
 
-/** Each column's mark (Tâches mockup): dotted, a quarter, three quarters, done. */
+/** Each column's mark: dotted, a quarter, three quarters, done. */
 export function StatusMark({ status, className }: { status: TaskStatus; className?: string }) {
   const ring = { cx: 12, cy: 12, r: 9, fill: 'none', strokeWidth: 2.5 }
   return (

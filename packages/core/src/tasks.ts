@@ -4,7 +4,7 @@
  */
 import type { OrgRole, ProjectRole } from './roles'
 
-/** The board's columns (Tâches mockup), in order. */
+/** The board's columns, in order. */
 export const TASK_STATUSES = ['todo', 'in_progress', 'in_review', 'done'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 

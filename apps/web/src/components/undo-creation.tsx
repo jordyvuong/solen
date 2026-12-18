@@ -7,7 +7,7 @@ import { errorMessage } from '#lib/messages'
 import { PROJECTS_KEY, type Project } from '#lib/projects'
 
 /**
- * "Projet créé" toast (CreationFin mockup): undoing deletes the project
+ * "Projet créé" toast: undoing deletes the project
  * (DELETE /api/projects/:id, author only, for UNDO_CREATION_MS) and goes back home.
  */
 export function useUndoCreation() {

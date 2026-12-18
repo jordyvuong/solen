@@ -44,7 +44,7 @@ const matches = (member: OrganizationMember, query: string) => {
 }
 
 /**
- * "3. Les personnes" (Création mockup): the team and its roles, and who validates
+ * "3. Les personnes": the team and its roles, and who validates
  * each phase. External guests come later; they are shown, marked "Bientôt".
  */
 export function ProjectPeople({

@@ -78,7 +78,7 @@ export const Route = createFileRoute('/_app/projets/$projectId')({
   component: ProjectPage,
 })
 
-/** Project page (Projet mockup): cover, header, phase timeline, then the work and the team. */
+/** Project page: cover, header, phase timeline, then the work and the team. */
 function ProjectPage() {
   const { projectId } = Route.useParams()
   const { me } = Route.useRouteContext()
@@ -224,7 +224,7 @@ function ProjectPage() {
   )
 }
 
-/** "Modifier la couverture" (Projet mockup): one of the pastel covers. */
+/** "Modifier la couverture": one of the pastel covers. */
 function CoverPicker({ project }: { project: Project }) {
   const change = useProjectChange(project.id)
   const choose = (cover: number) =>
@@ -394,7 +394,7 @@ function createdWhen(createdAt: string) {
 }
 
 /**
- * "Pour bien démarrer" (CreationFin mockup): the first steps of a new project.
+ * "Pour bien démarrer": the first steps of a new project.
  * Hidden per browser once dismissed.
  */
 function GettingStarted({ project }: { project: Project }) {

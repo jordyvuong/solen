@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react'
 
-// Filled icons from the Main mockup (DESIGN.md: filled icons, 18 px in menus).
+// Filled icons (DESIGN.md: filled icons, 18 px in menus).
 // Generic outline icons (close, chevrons, check) come from lucide-react.
 
 type IconProps = SVGProps<SVGSVGElement>
@@ -166,7 +166,7 @@ export const BackupIcon = (props: IconProps) => (
   </Icon>
 )
 
-// Outline pictograms of the settings mockup (empty states, devices).
+// Outline pictograms of the settings pages (empty states, devices).
 const outline = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 } as const
 
 export const GlobeIcon = (props: IconProps) => (
@@ -199,7 +199,7 @@ export const TrashIcon = (props: IconProps) => (
   </Icon>
 )
 
-// Colored illustrations of empty states (CreationFin mockup), 22 px.
+// Colored illustrations of empty states, 22 px.
 
 export const TasksDoneIcon = (props: IconProps) => (
   <Icon {...props}>
@@ -221,7 +221,7 @@ export const FilesFolderIcon = (props: IconProps) => (
   </Icon>
 )
 
-// Project modules (Tâches mockup, project sub-menu): one colour each (index.css, --module-*).
+// Project modules (project sub-menu): one colour each (index.css, --module-*).
 
 export const OverviewIcon = (props: IconProps) => (
   <Icon {...props}>

@@ -68,7 +68,7 @@ export interface TaskMove {
 }
 
 /**
- * The board of the Tâches mockup: four columns of cards, moved by drag and drop
+ * The task board: four columns of cards, moved by drag and drop
  * (pointer, or the keyboard with M), a card opened with a click or Space. A new
  * task is typed in a card at the top of its column.
  */

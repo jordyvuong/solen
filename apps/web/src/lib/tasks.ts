@@ -153,7 +153,7 @@ export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
   urgent: 'Urgente',
 }
 
-// Label colours (Tâches mockup): a few tints, picked from the label's text so a
+// Label colours: a few tints, picked from the label's text so a
 // label keeps its colour everywhere. Reservations stand out in amber.
 const LABEL_TINTS = [
   'bg-violet-500/16 text-violet-300',

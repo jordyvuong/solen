@@ -8,15 +8,17 @@ Plateforme open source de gestion de projets de A à Z, pour les PME et les ind�
 
 ## Où en est le projet
 
-Version **0.1** publiée ([releases](https://github.com/jordyvuong/ariane/releases)). Disponible aujourd'hui :
+Version **0.2** publiée ([releases](https://github.com/jordyvuong/ariane/releases)). Disponible aujourd'hui :
 
 - **Comptes et organisation** : inscription sur invitation, double authentification, connexion par lien, Google, Microsoft ou SSO (OpenID Connect), rôles, journal d'audit.
 - **Projets** : phases, équipes et rôles par projet, modèles, corbeille restaurable pendant 30 jours.
 - **Validations** : une porte par passage de phase, des critères prouvés par un fichier ou un lien, des valideurs, des réserves qui deviennent des tâches.
-- **Tâches** : tableau et liste, sous-tâches, dépendances, « Mes tâches » tous projets confondus.
+- **Tâches** : tableau, liste et calendrier, sous-tâches, dépendances, commentaires avec mentions, « Mes tâches » tous projets confondus.
+- **Cahier des charges** : édité à plusieurs en direct, commenté, validé et conservé en versions que l'on peut comparer.
+- **Comptes rendus** : réunions avec ordre du jour, notes en direct, décisions et actions qui deviennent des tâches ; réunions récurrentes et page des décisions du projet.
 - **Fichiers** : dossiers, versions, aperçu, antivirus (ClamAV) à chaque dépôt, rangés sur le disque du serveur, un stockage compatible S3 ou un partage WebDAV, au choix de chaque organisation.
 
-À venir : documents et édition à plusieurs, intégrations (Slack, GitHub, Pennylane), budget et achats, puis l'accueil, la recherche et l'import.
+À venir : intégrations (Slack, GitHub, Pennylane), budget et achats, puis l'accueil, la recherche et l'import.
 
 ## Installation
 
@@ -42,11 +44,12 @@ pnpm test                                  # les tests de l'API demandent docker
 pnpm --filter @repo/web build && pnpm e2e  # parcours complet dans un navigateur (Playwright)
 ```
 
-Le dépôt est un monorepo pnpm : `apps/web` (React), `apps/api` (Express), `apps/worker` (tâches de fond), et `packages/` pour les règles métier (`core`), la base (`db`), le stockage (`storage`) et les composants (`ui`). `CLAUDE.md` décrit l'architecture et les conventions en détail.
+Le dépôt est un monorepo pnpm : `apps/web` (React), `apps/api` (Express), `apps/worker` (tâches de fond), et `packages/` pour les règles métier (`core`), la base (`db`), le stockage (`storage`), les files de tâches (`queue`) et les composants (`ui`). [docs/architecture.md](docs/architecture.md) en donne la vue d'ensemble.
 
 ## Documentation
 
-- [Décisions d'architecture](docs/adr/) : un fichier par décision (comptes, sécurité, projets, validations, tâches, fichiers, stockage).
+- [Architecture](docs/architecture.md) : les paquets, le chemin d'une requête, le temps réel, les tests.
+- [Décisions d'architecture](docs/adr/) : un fichier par décision (comptes, sécurité, projets, validations, tâches, fichiers, stockage, documents, comptes rendus).
 - [Installation](docs/installation.md) et [publication des versions](docs/publication.md).
 - [DESIGN.md](DESIGN.md) : le style visuel.
 - [CONTRIBUTING.md](CONTRIBUTING.md) : branches, commits, versions.

@@ -19,7 +19,7 @@ interface Part {
 }
 
 /**
- * The room the files take (mockup "Stockage"): the figure, a bar cut by project, and
+ * The room the files take: the figure, a bar cut by project, and
  * what each part weighs. On the disk of the server the bar spans the whole disk, with
  * the free room hatched and the alert mark; elsewhere there is no capacity to show.
  */

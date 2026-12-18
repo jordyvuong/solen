@@ -19,7 +19,7 @@ import {
 const OBJECTIVE_MAX = 2000
 
 /**
- * "1. L'essentiel" (Création mockup): name, client, code, dates, goal and icon,
+ * "1. L'essentiel": name, client, code, dates, goal and icon,
  * with a preview of the project as the menu and its page will show it.
  */
 export function ProjectEssentials({

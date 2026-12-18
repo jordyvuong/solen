@@ -4,7 +4,7 @@ import { ofName } from '#lib/messages'
 import { Logo } from './logo'
 
 /**
- * Layout of the signed-out screens, from the sign-in mockup: centered mark and
+ * Layout of the signed-out screens: centered mark and
  * title, a 400 px column, hatching fading toward the center, hosting footer.
  */
 export function AuthShell({

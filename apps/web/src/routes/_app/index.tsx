@@ -28,7 +28,7 @@ export const Route = createFileRoute('/_app/')({
   component: Home,
 })
 
-// "Ce qui m'attend" from the Main mockup: the decisions awaiting the user and their tasks.
+// "Ce qui m'attend": the decisions awaiting the user and their tasks.
 // Milestones reached come later: that figure stays at zero.
 
 /** "il y a 2 h", "le 6 janv.". */

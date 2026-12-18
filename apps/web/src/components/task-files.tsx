@@ -10,7 +10,7 @@ const TEXT: LinkedFilesText = {
 }
 
 /**
- * "Fichiers" of a task (TacheDetail mockup): the files linked to it, a drop zone
+ * "Fichiers" of a task: the files linked to it, a drop zone
  * (kept under Tâches/<RSW-12 Titre>), and a file picked among the project's.
  */
 export function TaskFiles({

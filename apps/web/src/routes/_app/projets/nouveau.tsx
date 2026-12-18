@@ -102,7 +102,7 @@ function NewProject() {
 
 /**
  * Project creation in three short screens (cahier des charges, "Création de
- * projet"; Création mockups): the essentials, the phases, the people.
+ * projet"): the essentials, the phases, the people.
  */
 function Wizard() {
   const { me } = Route.useRouteContext()

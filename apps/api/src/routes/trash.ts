@@ -53,7 +53,7 @@ export interface TrashItem {
 }
 
 /**
- * One trash for the user (mockup "Corbeille"): the projects, tasks, files and
+ * One trash for the user: the projects, tasks, files and
  * folders they may restore, across the organization. Behind requireSession.
  */
 export function trashRouter({

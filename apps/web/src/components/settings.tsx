@@ -66,9 +66,9 @@ const itemClass =
   'flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-sm [&_svg]:size-4 [&_svg]:shrink-0'
 
 /**
- * Settings pages (mockup "Paramètres — Sécurité"): a 220 px menu grouped by
- * scope, the page beside it, the whole centered and at most 1,120 px wide (wider than the
- * mockup, so a row description fits beside its buttons).
+ * Settings pages: a 220 px menu grouped by
+ * scope, the page beside it, the whole centered and at most 1,120 px wide (so a row
+ * description fits beside its buttons).
  */
 export function SettingsLayout({ me, children }: { me: Me; children: ReactNode }) {
   return (

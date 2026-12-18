@@ -23,7 +23,7 @@ function onKeyDown(event: KeyboardEvent) {
 
 /**
  * A toast with "Annuler", also reached with Ctrl Z while it shows (DESIGN.md: a
- * reversible action offers to undo). Drawn as in the CreationFin mockup: check,
+ * reversible action offers to undo). Drawn as a check,
  * text, a quiet button, and a line running out with the time left. `onUndo` runs once.
  */
 export function showUndoToast({

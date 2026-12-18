@@ -12,7 +12,7 @@ import { tasksQuery, useCompleteTask } from '#lib/tasks'
 const SHOWN = 5
 
 /**
- * "Tâches de l'étape" (Projet mockup): the open tasks of the phase in progress,
+ * "Tâches de l'étape": the open tasks of the phase in progress,
  * the soonest due first, each finished in one click; the board for the rest.
  * Without a phase in progress, every task of the project.
  */

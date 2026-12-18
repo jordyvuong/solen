@@ -14,7 +14,7 @@ const COLUMN: Record<PageWidth, string> = {
   wide: 'mx-auto w-full max-w-6xl',
 }
 
-/** Content header of the Main mockup: 68 px, title with its icon, actions on the right. */
+/** Content header of a page: 68 px, title with its icon, actions on the right. */
 export function PageHeader({
   icon: Icon,
   title,
