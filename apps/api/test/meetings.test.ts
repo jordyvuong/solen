@@ -344,4 +344,39 @@ describe('meetings', () => {
         .expect(404)
     })
   })
+
+  it('lists the decisions of every meeting, the latest meeting first, to the team and the direction', async () => {
+    const first = await meeting()
+    const second = await meeting(tom, {
+      title: 'Recette',
+      startsAt: '2026-12-08T09:00:00.000Z',
+    })
+    await lea.post(`${base()}/${first}/decisions`).send({ body: 'Recette maintenue' }).expect(201)
+    await lea.post(`${base()}/${first}/decisions`).send({ body: 'Budget gelé' }).expect(201)
+    await tom.post(`${base()}/${second}/decisions`).send({ body: 'Livraison le 15' }).expect(201)
+    await lea.post(`${base()}/${second}/actions`).send({ body: 'Pas une décision' }).expect(201)
+    const url = `/api/projects/${projectId}/decisions`
+    const { decisions } = (await lea.get(url).expect(200)).body
+    expect(decisions.map((d: { body: string }) => d.body)).toEqual([
+      'Livraison le 15',
+      'Recette maintenue',
+      'Budget gelé',
+    ])
+    expect(decisions[0]).toMatchObject({
+      authorName: 'Thomas Roux',
+      meeting: { id: second, title: 'Recette', participants: 1 },
+    })
+    expect((await eve.get(url).expect(200)).body.decisions).toHaveLength(3)
+    await gil.get(url).expect(404)
+    // Another project's decisions are not these.
+    const other = (
+      await lea
+        .post('/api/projects')
+        .send({ name: 'Autre', code: 'AUT', phases: [{ name: 'A' }] })
+        .expect(201)
+    ).body.id
+    expect((await lea.get(`/api/projects/${other}/decisions`).expect(200)).body.decisions).toEqual(
+      [],
+    )
+  })
 })

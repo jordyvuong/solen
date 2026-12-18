@@ -362,6 +362,53 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     })
   })
 
+  /**
+   * The decisions of every meeting of the project, the latest meeting first (ADR 0009,
+   * point 9). The page searches them itself: a project holds a few hundred at most.
+   */
+  router.get('/:projectId/decisions', async (req, res) => {
+    const { project } = await projectFor(res, req.params.projectId)
+    const rows = await db
+      .select({
+        id: schema.meetingDecision.id,
+        body: schema.meetingDecision.body,
+        authorId: schema.meetingDecision.authorId,
+        meeting: {
+          id: schema.meeting.id,
+          title: schema.meeting.title,
+          startsAt: schema.meeting.startsAt,
+        },
+      })
+      .from(schema.meetingDecision)
+      .innerJoin(schema.meeting, eq(schema.meeting.id, schema.meetingDecision.meetingId))
+      .where(eq(schema.meetingDecision.projectId, project.id))
+      .orderBy(desc(schema.meeting.startsAt), asc(schema.meetingDecision.position))
+      .limit(1000)
+    const people = await members(project.id)
+    const ids = [...new Set(rows.map((row) => row.meeting.id))]
+    const attending = ids.length
+      ? await db
+          .select({ meetingId: schema.meetingAttendee.meetingId, n: sql<number>`count(*)::int` })
+          .from(schema.meetingAttendee)
+          .where(inArray(schema.meetingAttendee.meetingId, ids))
+          .groupBy(schema.meetingAttendee.meetingId)
+      : []
+    res.json({
+      decisions: rows.map(({ authorId, meeting, ...row }) => {
+        const author = people.find((p) => p.id === authorId)
+        return {
+          ...row,
+          authorName: author?.name ?? null,
+          authorImage: author?.image ?? null,
+          meeting: {
+            ...meeting,
+            participants: attending.find((a) => a.meetingId === meeting.id)?.n ?? 0,
+          },
+        }
+      }),
+    })
+  })
+
   router.post('/:projectId/meetings', async (req, res) => {
     const body = parseBody(
       meetingFields
