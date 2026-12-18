@@ -1194,6 +1194,8 @@ test('documents: the cahier des charges is written live, saved as you type, and 
 test('meetings: planned, held, with a decision and an action that becomes a task', async ({
   page,
 }) => {
+  // At noon today for the browser: after 11 pm, a new meeting would default to tomorrow.
+  await page.clock.setFixedTime(new Date().setHours(12, 0, 0, 0))
   await page.goto('/connexion')
   await signIn(page, admin.email, newPassword)
   await expectHome(page, 'Claire')
@@ -1256,7 +1258,29 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await expect(page.getByText('Recette du 8 décembre')).toBeVisible()
   await expect(page.getByText('La recette est maintenue')).toHaveCount(0)
   // And back to the first, which now leads to it.
-  await page.getByRole('button', { name: /1 décision/ }).click()
+  await page.getByRole('button', { name: /\d décisions?/ }).click()
+  await expect(page.getByRole('button', { name: 'Réunion suivante' })).toBeVisible()
+
+  // The decisions of the project, found again from their words, each leading to its meeting.
+  await page.getByRole('link', { name: /Décisions du projet/ }).click()
+  await expect(page.getByRole('heading', { name: 'Décisions', level: 1 })).toBeVisible()
+  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  const search = page.getByLabel('Rechercher une décision')
+  await search.fill('RECETTE')
+  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  await search.fill('zzz')
+  await expect(page.getByText('Aucune décision ne correspond.')).toBeVisible()
+  await search.fill('')
+  // Filtered by who proposed it, or by meeting.
+  await page.getByRole('button', { name: 'Proposée par' }).click()
+  await page.getByRole('menuitemradio', { name: 'Claire Dupont' }).click()
+  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('1 sur 1')
+  await expect(page.getByRole('menuitemradio', { name: 'Claire Dupont' })).toBeHidden()
+  await page.getByRole('button', { name: /Proposée par/ }).click()
+  await page.getByRole('menuitemradio', { name: 'Tous' }).click()
+  await page.getByRole('link', { name: 'Point hebdo', exact: true }).click()
+  await expect(page.getByLabel('Titre de la réunion')).toHaveValue('Point hebdo')
   await expect(page.getByRole('button', { name: 'Réunion suivante' })).toBeVisible()
 
   await page.reload()

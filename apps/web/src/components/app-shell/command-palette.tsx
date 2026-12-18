@@ -15,6 +15,7 @@ import { canEditDocuments, canEditTasks, isReadOnly } from '@repo/core'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import {
   CalendarRange,
+  Flag,
   GitCompare,
   LogOut,
   MessageSquarePlus,
@@ -324,6 +325,20 @@ export function CommandPalette({
                   >
                     <MessageSquarePlus />
                     Commenter le cahier des charges
+                  </CommandItem>
+                )}
+                {currentProject.myRole === 'guest' ? null : (
+                  <CommandItem
+                    keywords={['décisions', 'décidé', 'réunions', 'comptes rendus', 'historique']}
+                    onSelect={run(() =>
+                      navigate({
+                        to: '/projets/$projectId/decisions',
+                        params: { projectId: currentProject.id },
+                      }),
+                    )}
+                  >
+                    <Flag />
+                    Décisions du projet
                   </CommandItem>
                 )}
                 {onSpec && roomForPlan ? (

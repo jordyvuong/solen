@@ -10,7 +10,7 @@ import {
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { ChevronLeft, Plus } from 'lucide-react'
+import { ChevronLeft, Flag, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { MinutesIcon } from '#components/icons'
 import { MeetingDialog } from '#components/meeting-dialog'
@@ -194,6 +194,19 @@ function MinutesPage() {
             )
           })}
         </nav>
+        <div className="flex-none border-t px-4 py-3">
+          <Link
+            to="/projets/$projectId/decisions"
+            params={{ projectId }}
+            className="flex items-center gap-2 rounded-sm text-[13px] text-foreground-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <Flag aria-hidden className="size-4 text-violet-400" />
+            Décisions du projet
+            <span className="num ml-auto text-muted-foreground">
+              {meetings.reduce((total, m) => total + m.decisions, 0)}
+            </span>
+          </Link>
+        </div>
       </aside>
 
       <main

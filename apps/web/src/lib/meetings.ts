@@ -122,6 +122,38 @@ export const meetingQuery = (projectId: string, meetingId: string) =>
     queryFn: () => api<MeetingDetail>(`/projects/${projectId}/meetings/${meetingId}`),
   })
 
+export interface ProjectDecision {
+  id: string
+  body: string
+  authorName: string | null
+  authorImage: string | null
+  meeting: { id: string; title: string; startsAt: string; participants: number }
+}
+
+export const decisionsQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: [...meetingsKey(projectId), 'decisions'],
+    queryFn: () => api<{ decisions: ProjectDecision[] }>(`/projects/${projectId}/decisions`),
+  })
+
+/** The link of a meeting, copied: it opens the minutes (the decisions point to it). */
+export async function copyMeetingLink(projectId: string, meetingId: string) {
+  const url = `${window.location.origin}/projets/${projectId}/comptes-rendus?reunion=${meetingId}`
+  try {
+    await navigator.clipboard.writeText(url)
+    toast.success('Lien copié')
+  } catch {
+    toast.error('Le lien n’a pas pu être copié.')
+  }
+}
+
+/** Lower case and no accents: "decision" finds "décision". */
+export const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
 export interface NewMeeting {
   title: string
   startsAt: string
