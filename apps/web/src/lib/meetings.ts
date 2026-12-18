@@ -200,6 +200,34 @@ export function useMeetingChange<V = void>(
   })
 }
 
+/** Moves a meeting in the calendar: at once on screen, back with the reason if refused. */
+export function useMoveMeeting(projectId: string) {
+  const queryClient = useQueryClient()
+  const key = meetingsQuery(projectId).queryKey
+  return useMutation({
+    mutationFn: ({ id, startsAt, endsAt }: { id: string; startsAt: string; endsAt: string }) =>
+      api(base(projectId, id), { method: 'PATCH', body: { startsAt, endsAt } }),
+    onMutate: async ({ id, startsAt, endsAt }) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const before = queryClient.getQueryData(key)
+      queryClient.setQueryData(key, (current) =>
+        current
+          ? {
+              ...current,
+              meetings: current.meetings.map((m) => (m.id === id ? { ...m, startsAt, endsAt } : m)),
+            }
+          : current,
+      )
+      return { before }
+    },
+    onError: (error, _value, context) => {
+      if (context?.before) queryClient.setQueryData(key, context.before)
+      toast.error(errorMessage(error))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: meetingsKey(projectId) }),
+  })
+}
+
 const base = (projectId: string, meetingId: string) =>
   `/projects/${projectId}/meetings/${meetingId}`
 

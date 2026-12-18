@@ -14,6 +14,7 @@ import { shortcutLabel } from '#lib/shortcuts'
 import { canEditDocuments, canEditTasks, isReadOnly } from '@repo/core'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import {
+  CalendarDays,
   CalendarRange,
   Flag,
   GitCompare,
@@ -264,6 +265,19 @@ export function CommandPalette({
                     </CommandItem>
                   </>
                 ) : null}
+                <CommandItem
+                  keywords={['tâches', 'échéances', 'planning', 'semaine', 'mois', 'agenda']}
+                  onSelect={run(() =>
+                    navigate({
+                      to: '/projets/$projectId/taches',
+                      params: { projectId: currentProject.id },
+                      search: { vue: 'calendrier' },
+                    }),
+                  )}
+                >
+                  <CalendarDays />
+                  Calendrier des tâches
+                </CommandItem>
                 <CommandItem
                   keywords={['fichiers', 'déposer', 'documents', 'livrables', 'factures']}
                   onSelect={run(() =>
