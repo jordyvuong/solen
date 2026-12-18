@@ -1,4 +1,4 @@
-import { schema } from '@repo/db'
+import { purgeTrashedMeetings, schema } from '@repo/db'
 import { eq } from 'drizzle-orm'
 import type { Agent } from 'supertest'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
@@ -189,21 +189,59 @@ describe('meetings', () => {
     expect((await detail(lea, id)).actions[0].body).toBe('PV de recette')
   })
 
-  it('deletes a meeting with its notes, logs it, and leaves its tasks', async () => {
+  it('puts a meeting in the trash, hidden everywhere, and restores it whole', async () => {
     const id = await meeting()
-    const documentId = (await detail(lea, id)).meeting.documentId
+    await lea.post(`${base()}/${id}/decisions`).send({ body: 'On garde la date' }).expect(201)
     await lea.post(`${base()}/${id}/actions`).send({ body: 'Faire' }).expect(201)
     await lea.post(`${base()}/${id}/actions/tasks`).expect(201)
     await lea.delete(`${base()}/${id}`).expect(204)
+
     await lea.get(`${base()}/${id}`).expect(404)
-    const documents = await t.db
-      .select()
-      .from(schema.document)
-      .where(eq(schema.document.id, documentId))
-    expect(documents).toEqual([])
+    expect((await lea.get(base()).expect(200)).body.meetings).toEqual([])
+    const decisions = () => lea.get(`/api/projects/${projectId}/decisions`).expect(200)
+    expect((await decisions()).body.decisions).toEqual([])
     expect((await lea.get(`/api/projects/${projectId}/tasks`)).body.tasks).toHaveLength(1)
-    const log = await t.db.select().from(schema.auditLog)
-    expect(log.some((entry) => entry.action === 'meeting.deleted')).toBe(true)
+    const trash = async (agent: Agent) => (await agent.get('/api/trash').expect(200)).body.items
+    expect(await trash(lea)).toMatchObject([{ type: 'meeting', id, name: 'Point hebdo' }])
+    expect(await trash(eve)).toEqual([])
+    expect(await trash(gil)).toEqual([])
+    await eve.post(`${base()}/${id}/restore`).expect(403)
+    await gil.post(`${base()}/${id}/restore`).expect(404)
+
+    await tom.post(`${base()}/${id}/restore`).expect(204)
+    expect((await detail(lea, id)).actions).toHaveLength(1)
+    expect((await decisions()).body.decisions).toHaveLength(1)
+    const log = (await t.auditLog()).map((entry) => entry.action)
+    expect(log).toContain('meeting.deleted')
+    expect(log).toContain('meeting.restored')
+  })
+
+  it('erases a meeting of the trash with its notes, by hand or after 30 days', async () => {
+    const documents = () =>
+      t.db.select().from(schema.document).where(eq(schema.document.kind, 'minutes'))
+    const first = await meeting()
+    const second = await meeting()
+    await meeting()
+    // Only what is in the trash can be erased.
+    await lea
+      .post('/api/trash/delete')
+      .send({ items: [{ type: 'meeting', id: first }] })
+      .expect(404)
+    await lea.delete(`${base()}/${first}`).expect(204)
+    await lea.delete(`${base()}/${second}`).expect(204)
+    await lea
+      .post('/api/trash/delete')
+      .send({ items: [{ type: 'meeting', id: first }] })
+      .expect(200)
+    expect(await documents()).toHaveLength(2)
+
+    expect(await purgeTrashedMeetings(t.db)).toBe(0)
+    const later = new Date(Date.now() + 31 * 86_400_000)
+    expect(await purgeTrashedMeetings(t.db, { now: later })).toBe(1)
+    expect(await documents()).toHaveLength(1)
+    const log = (await t.auditLog()).map((entry) => entry.action)
+    expect(log).toContain('meeting.erased')
+    expect(log).toContain('meeting.purged')
   })
 
   it('refuses a meeting of another project', async () => {

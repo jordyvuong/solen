@@ -32,7 +32,15 @@ import { Input } from '@repo/ui/components/input'
 import { cn } from '@repo/ui/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ChevronDown, Folder, Info, ListChecks, MoreHorizontal, Search, X } from 'lucide-react'
+import {
+  ChevronDown,
+  Folder,
+  ListChecks,
+  MessageSquareText,
+  MoreHorizontal,
+  Search,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { SoonTag } from '#components/app-shell/soon'
@@ -40,20 +48,20 @@ import { TrashIcon } from '#components/icons'
 import { FileIcon } from '#components/project-files'
 import { ProjectIcon } from '#components/project-icon'
 import { Shortcut } from '#components/shortcut'
+import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
 import { formatSize } from '#lib/files'
 import { errorMessage } from '#lib/messages'
 import { PROJECTS_KEY } from '#lib/projects'
 import { shortcutAria } from '#lib/shortcuts'
+import { useKeyShortcut } from '#lib/key-shortcut'
 import {
+  daysLeft,
   deletedWhen,
-  GROUP_LABELS,
   itemKey,
   restoreItem,
   timeLeft,
-  trashGroup,
   trashQuery,
-  TYPE_LABELS,
   type Trash,
   type TrashItem,
 } from '#lib/trash'
@@ -64,9 +72,12 @@ const FILTERS = [
   { value: 'taches', label: 'Tâches' },
   { value: 'documents', label: 'Documents', soon: true },
   { value: 'fichiers', label: 'Fichiers' },
+  { value: 'reunions', label: 'Réunions' },
   { value: 'projets', label: 'Projets' },
 ] as const
-type Filter = 'taches' | 'fichiers' | 'projets'
+type Filter = 'taches' | 'fichiers' | 'reunions' | 'projets'
+
+const heldOn = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
 
 interface TrashSearch {
   type?: Filter
@@ -78,14 +89,27 @@ const matches = (item: TrashItem, filter: Filter | undefined) =>
   !filter ||
   (filter === 'taches' && item.type === 'task') ||
   (filter === 'fichiers' && (item.type === 'file' || item.type === 'folder')) ||
+  (filter === 'reunions' && item.type === 'meeting') ||
   (filter === 'projets' && item.type === 'project')
 
-const API_TYPE = { taches: 'task', fichiers: 'file', projets: 'project' } as const
+/** The columns, shared by the header and the rows; the narrow view keeps the name. */
+const COLUMNS =
+  'grid grid-cols-[1rem_minmax(0,1fr)_1.75rem] items-center gap-x-4 pr-3 pl-4 sm:grid-cols-[1rem_minmax(0,1fr)_7rem_1.75rem] md:grid-cols-[1rem_minmax(0,1fr)_11rem_7rem_1.75rem]'
+
+const API_TYPE = {
+  taches: 'task',
+  fichiers: 'file',
+  reunions: 'meeting',
+  projets: 'project',
+} as const
 
 export const Route = createFileRoute('/_app/projets/corbeille')({
   staticData: { title: 'Corbeille' },
   validateSearch: (search: Record<string, unknown>): TrashSearch => ({
-    ...(search.type === 'taches' || search.type === 'fichiers' || search.type === 'projets'
+    ...(search.type === 'taches' ||
+    search.type === 'fichiers' ||
+    search.type === 'reunions' ||
+    search.type === 'projets'
       ? { type: search.type }
       : {}),
     ...(typeof search.projet === 'string' && search.projet ? { projet: search.projet } : {}),
@@ -95,6 +119,10 @@ export const Route = createFileRoute('/_app/projets/corbeille')({
   loader: ({ context }) => context.queryClient.ensureQueryData(trashQuery),
   component: TrashPage,
 })
+
+/** Nothing at all when empty: an empty span would still take its gap beside the label. */
+const FilterCount = ({ of }: { of: number }) =>
+  of > 0 ? <span className="num opacity-60">{of}</span> : null
 
 function typing(target: EventTarget | null) {
   const element = target as HTMLElement | null
@@ -106,9 +134,9 @@ function typing(target: EventTarget | null) {
 }
 
 /**
- * One trash for everything the user may restore (mockup "Corbeille"): grouped by
- * day, filtered by type and project, several items at once with the bar at the
- * bottom. Restoring puts an item back; deleting for good cannot be undone and is
+ * One trash for everything the user may restore (mockup "Corbeille"): a table,
+ * latest deletion first, filtered by type and project, several items at once with
+ * the bar at the bottom. Restoring puts an item back; deleting for good cannot be undone and is
  * logged with who did it.
  */
 function TrashPage() {
@@ -135,9 +163,9 @@ function TrashPage() {
   const chosen = visible.filter((item) => selected.has(itemKey(item)))
   const filtered = Boolean(search.type || search.projet || search.q)
 
-  const groups = { today: [] as TrashItem[], week: [] as TrashItem[], older: [] as TrashItem[] }
-  for (const item of visible) groups[trashGroup(item.deletedAt)].push(item)
-  const order = [...groups.today, ...groups.week, ...groups.older]
+  const everything = visible.length > 0 && chosen.length === visible.length
+  const searchField = useRef<HTMLInputElement>(null)
+  useKeyShortcut('/', () => searchField.current?.focus())
 
   /** Takes items out of the list at once; puts them back if the server refuses. */
   function optimistic(keys: Set<string>) {
@@ -213,10 +241,10 @@ function TrashPage() {
       const next = new Set(current)
       const on = !current.has(key)
       // Maj + clic: everything between the last item clicked and this one.
-      const from = anchor.current ? order.findIndex((i) => itemKey(i) === anchor.current) : -1
-      const to = order.findIndex((i) => itemKey(i) === key)
+      const from = anchor.current ? visible.findIndex((i) => itemKey(i) === anchor.current) : -1
+      const to = visible.findIndex((i) => itemKey(i) === key)
       const span =
-        range && from >= 0 ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : [item]
+        range && from >= 0 ? visible.slice(Math.min(from, to), Math.max(from, to) + 1) : [item]
       for (const one of span) {
         if (on) next.add(itemKey(one))
         else next.delete(itemKey(one))
@@ -257,14 +285,10 @@ function TrashPage() {
 
   return (
     <main className="relative min-h-full" aria-labelledby="trash-title">
-      <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-4 pt-8 pb-32 sm:px-10">
+      <div className="mx-auto flex max-w-[1080px] flex-col px-4 pt-9 pb-32 sm:px-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1
-              id="trash-title"
-              className="flex items-center gap-2.5 text-[22px] font-semibold tracking-[-0.02em]"
-            >
-              <TrashIcon className="size-5" />
+            <h1 id="trash-title" className="text-2xl font-semibold tracking-[-0.02em]">
               Corbeille
             </h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
@@ -282,8 +306,8 @@ function TrashPage() {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Segmented label="Type">
+        <div className="mt-6 mb-3 flex flex-wrap items-center gap-2">
+          <Segmented label="Type" className="h-9">
             {FILTERS.map((filter) =>
               'soon' in filter ? (
                 <span
@@ -301,9 +325,7 @@ function TrashPage() {
                   onClick={() => setSearch({ type: filter.value })}
                 >
                   {filter.label}
-                  <span className="num opacity-60">
-                    {all.filter((item) => matches(item, filter.value)).length || ''}
-                  </span>
+                  <FilterCount of={all.filter((item) => matches(item, filter.value)).length} />
                 </SegmentedItem>
               ),
             )}
@@ -313,7 +335,7 @@ function TrashPage() {
               render={
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="lg"
                   className={cn(project && 'border-input bg-secondary')}
                 />
               }
@@ -336,7 +358,8 @@ function TrashPage() {
                 <DropdownMenuRadioItem value="" closeOnClick>
                   Tous les projets
                 </DropdownMenuRadioItem>
-                <DropdownMenuSeparator />
+                {/* No line with nothing under it: an empty trash names no project. */}
+                {data?.projects.length ? <DropdownMenuSeparator /> : null}
                 {(data?.projects ?? []).map((p) => (
                   <DropdownMenuRadioItem key={p.id} value={p.id} closeOnClick>
                     <ProjectIcon icon={p.icon} className="size-3.5 text-muted-foreground" />
@@ -346,19 +369,24 @@ function TrashPage() {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <div className="relative ml-auto w-full sm:w-[260px]">
+          <div className="relative ml-auto w-full sm:w-[220px]">
             <Search
               aria-hidden
-              className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle"
+              className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-subtle"
             />
             <Input
+              ref={searchField}
               type="search"
               aria-label="Rechercher dans la corbeille"
-              placeholder="Rechercher dans la corbeille"
+              aria-keyshortcuts="/"
+              placeholder="Rechercher"
               defaultValue={search.q}
-              className="pl-9"
+              className="h-9 pr-9 pl-9"
               onChange={(event) => setSearch({ q: event.target.value || undefined })}
             />
+            <span aria-hidden className="absolute top-1/2 right-2 flex -translate-y-1/2">
+              <Shortcut keys={['/']} />
+            </span>
           </div>
         </div>
 
@@ -373,7 +401,7 @@ function TrashPage() {
                 <EmptyDescription>
                   {filtered
                     ? 'Changez de filtre pour voir les autres éléments supprimés.'
-                    : 'Les projets, tâches et fichiers que vous supprimez arrivent ici.'}
+                    : 'Les projets, tâches, fichiers et réunions que vous supprimez arrivent ici.'}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -383,39 +411,62 @@ function TrashPage() {
             role="grid"
             aria-label="Éléments supprimés"
             aria-multiselectable="true"
-            className="overflow-hidden rounded-xl border bg-card"
+            className="overflow-hidden rounded-xl border border-input bg-card"
           >
-            {(['today', 'week', 'older'] as const)
-              .filter((group) => groups[group].length > 0)
-              .map((group) => (
-                <div key={group} role="rowgroup" aria-label={GROUP_LABELS[group]}>
-                  <div className="flex justify-between px-4 pt-3.5 pb-2 text-[11px] font-semibold tracking-[0.06em] text-subtle uppercase">
-                    <span>{GROUP_LABELS[group]}</span>
-                    <span className="num">{groups[group].length}</span>
-                  </div>
-                  {groups[group].map((item) => (
-                    <TrashRow
-                      key={itemKey(item)}
-                      item={item}
-                      project={projects.get(item.projectId)}
-                      meId={me.user.id}
-                      selected={selected.has(itemKey(item))}
-                      onToggle={(range) => toggle(item, range)}
-                      onRestore={() => restore.mutate([item])}
-                      onDelete={() => setConfirm({ items: [item], all: false })}
-                    />
-                  ))}
-                </div>
+            <div role="rowgroup">
+              <div
+                role="row"
+                className={cn(COLUMNS, 'h-10 border-b bg-secondary/50 text-xs font-medium')}
+              >
+                <span role="columnheader" className="flex">
+                  <Checkbox
+                    checked={everything}
+                    indeterminate={!everything && chosen.length > 0}
+                    aria-label="Tout sélectionner"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      setSelected(new Set(everything ? [] : visible.map(itemKey)))
+                    }}
+                  />
+                </span>
+                <span role="columnheader">Nom</span>
+                <span role="columnheader" className="hidden md:block">
+                  Supprimé
+                </span>
+                <span role="columnheader" className="hidden sm:block">
+                  Effacement
+                </span>
+                <span role="columnheader">
+                  <span className="sr-only">Actions</span>
+                </span>
+              </div>
+            </div>
+            <div role="rowgroup">
+              {visible.map((item) => (
+                <TrashRow
+                  key={itemKey(item)}
+                  item={item}
+                  project={projects.get(item.projectId)}
+                  meId={me.user.id}
+                  selected={selected.has(itemKey(item))}
+                  onToggle={(range) => toggle(item, range)}
+                  onRestore={() => restore.mutate([item])}
+                  onDelete={() => setConfirm({ items: [item], all: false })}
+                />
               ))}
+            </div>
           </div>
         )}
 
-        <p className="flex items-start gap-2 text-xs text-muted-foreground">
-          <Info aria-hidden className="mt-px size-3.5 flex-none" />
-          Vous voyez les éléments des projets dont vous êtes membre. Une restauration remet
-          l’élément à sa place d’origine ; si son dossier n’existe plus, il revient à la racine du
-          projet. Les suppressions restent inscrites au journal d’audit.
-        </p>
+        {visible.length > 0 ? (
+          <p className="mx-0.5 mt-3.5 text-xs text-muted-foreground">
+            <span className="num">
+              {visible.length} élément{visible.length > 1 ? 's' : ''}
+            </span>{' '}
+            · Un élément restauré retrouve sa place, ou la racine du projet si son dossier n’existe
+            plus.
+          </p>
+        ) : null}
       </div>
 
       {chosen.length > 0 ? (
@@ -504,29 +555,39 @@ function TrashRow({
   onRestore: () => void
   onDelete: () => void
 }) {
+  const count = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
+  // Where it was: "Refonte du site › Tâches", then what tells it apart.
+  const place = {
+    project: '',
+    task: 'Tâches',
+    file: 'Fichiers',
+    folder: 'Fichiers',
+    meeting: 'Comptes rendus',
+  }[item.type]
   const detail =
-    item.type === 'task'
-      ? item.key
-      : item.type === 'file'
-        ? formatSize(item.size ?? 0)
-        : item.type === 'folder'
-          ? `${item.holds?.items ?? 0} élément${(item.holds?.items ?? 0) > 1 ? 's' : ''}`
-          : [
-              item.holds?.tasks
-                ? `${item.holds.tasks} tâche${item.holds.tasks > 1 ? 's' : ''}`
-                : '',
-              item.holds?.files
-                ? `${item.holds.files} fichier${item.holds.files > 1 ? 's' : ''}`
-                : '',
-            ]
-              .filter(Boolean)
-              .join(', ') || 'vide'
+    item.type === 'meeting'
+      ? `réunion du ${heldOn.format(new Date(item.heldAt!))}`
+      : item.type === 'task'
+        ? item.key
+        : item.type === 'file'
+          ? formatSize(item.size ?? 0)
+          : item.type === 'folder'
+            ? `dossier, ${count(item.holds?.items ?? 0, 'élément')}`
+            : [
+                item.holds?.tasks ? count(item.holds.tasks, 'tâche') : '',
+                item.holds?.files ? count(item.holds.files, 'fichier') : '',
+              ]
+                .filter(Boolean)
+                .join(', ') || 'vide'
+  const days = daysLeft(item.purgeAt)
+  const who = `Supprimé par ${item.deletedByName ?? 'un ancien membre'}${item.deletedById === meId ? ' (vous)' : ''}`
   return (
     <div
       role="row"
       aria-selected={selected}
       className={cn(
-        'group/row flex items-center gap-3.5 border-t px-4 py-3 first-of-type:border-t-0',
+        COLUMNS,
+        'group/row min-h-14 border-b py-2 last:border-b-0',
         selected ? 'bg-primary/6' : 'hover:bg-foreground/3',
       )}
     >
@@ -540,7 +601,7 @@ function TrashRow({
           }}
         />
       </span>
-      <span role="gridcell" className="flex min-w-0 flex-1 items-center gap-3">
+      <span role="gridcell" className="flex min-w-0 items-center gap-3">
         {item.type === 'project' && project ? (
           <ProjectIcon
             icon={project.icon}
@@ -548,61 +609,58 @@ function TrashRow({
           />
         ) : item.type === 'task' ? (
           <ListChecks aria-hidden className="size-[18px] flex-none text-module-tasks" />
+        ) : item.type === 'meeting' ? (
+          <MessageSquareText aria-hidden className="size-[18px] flex-none text-muted-foreground" />
         ) : item.type === 'folder' ? (
           <Folder aria-hidden className="size-[18px] flex-none text-muted-foreground" />
         ) : (
           <FileIcon file={{ name: item.name, contentType: '' }} />
         )}
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-sm font-medium">{item.name}</span>
+          <span className="block truncate text-sm font-medium">{item.name}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {item.type === 'project' ? (
-              <span className="hidden flex-none rounded-full bg-secondary px-2 text-[11px] leading-5 text-foreground-2 sm:inline">
-                Restaure tout son contenu
-              </span>
+              'Projet · '
+            ) : project ? (
+              <>
+                <Link
+                  to="/projets/$projectId"
+                  params={{ projectId: project.id }}
+                  className="hover:text-foreground"
+                >
+                  {project.name}
+                </Link>
+                {` › ${place} · `}
+              </>
             ) : null}
-          </span>
-          <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-            <span className="num truncate">
-              {TYPE_LABELS[item.type]} · {detail}
-            </span>
-            {item.type !== 'project' && project ? (
-              <Link
-                to="/projets/$projectId"
-                params={{ projectId: project.id }}
-                className="inline-flex min-w-0 items-center gap-1.5 hover:text-foreground"
-              >
-                <ProjectIcon icon={project.icon} className="size-3 flex-none" />
-                <span className="truncate">{project.name}</span>
-              </Link>
-            ) : null}
+            <span className="num">{detail}</span>
           </span>
         </span>
       </span>
       <span
         role="gridcell"
-        className="hidden w-[190px] text-xs leading-snug text-muted-foreground md:block"
+        title={who}
+        className="hidden min-w-0 items-center gap-2 text-[13px] text-muted-foreground md:flex"
       >
-        Supprimé par {item.deletedByName ?? 'un ancien membre'}
-        {item.deletedById === meId ? ' (vous)' : ''}
-        <br />
-        <span className="num">{deletedWhen(item.deletedAt)}</span>
+        <UserAvatar
+          name={item.deletedByName ?? '?'}
+          image={item.deletedByImage}
+          size="sm"
+          className="flex-none"
+        />
+        <span className="sr-only">{who}, </span>
+        <span className="num truncate">{deletedWhen(item.deletedAt)}</span>
       </span>
       <span
         role="gridcell"
-        className="num hidden w-24 text-right text-xs text-muted-foreground sm:block"
+        className={cn(
+          'num hidden text-[13px] sm:block',
+          days <= 3 ? 'text-warning-soft' : 'text-muted-foreground',
+        )}
       >
-        {timeLeft(item.purgeAt)}
+        {timeLeft(days)}
       </span>
-      <span role="gridcell" className="flex gap-1.5">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onRestore}
-          aria-label={`Restaurer ${item.name}`}
-        >
-          Restaurer
-        </Button>
+      <span role="gridcell" className="flex justify-end">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={

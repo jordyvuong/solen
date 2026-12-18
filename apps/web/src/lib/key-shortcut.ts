@@ -12,7 +12,9 @@ export function useKeyShortcut(key: string, handler: () => void, enabled = true)
   useEffect(() => {
     if (!enabled) return
     function onKeyDown(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      // Some layouts type a sign with Shift ("/" on a French keyboard); not a letter.
+      if (event.shiftKey && /[a-z]/.test(key)) return
       if (event.key.toLowerCase() !== key) return
       const target = event.target as HTMLElement | null
       if (

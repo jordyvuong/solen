@@ -67,6 +67,9 @@ export const meeting = pgTable(
     finishedBy: text('finished_by').references(() => user.id, { onDelete: 'set null' }),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    /** In the trash: hidden everywhere, restorable for 30 days. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
   },
   (table) => [
     uniqueIndex('meeting_document_id_idx').on(table.documentId),

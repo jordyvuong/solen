@@ -68,6 +68,9 @@ export const AUDIT_ACTIONS = [
   // A comment on the cahier des charges, deleted (its author's own, or by a manager).
   'document.comment_deleted',
   'meeting.deleted',
+  'meeting.restored',
+  'meeting.erased',
+  'meeting.purged',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

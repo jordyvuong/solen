@@ -722,7 +722,8 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   const trashed = page.getByRole('grid', { name: 'Éléments supprimés' })
   await expect(trashed).toContainText('Refonte du site web')
   await expect(trashed).toContainText(`Supprimé par ${admin.name} (vous)`)
-  await trashed.getByRole('button', { name: 'Restaurer Refonte du site web' }).click()
+  await trashed.getByRole('button', { name: 'Plus d’actions pour Refonte du site web' }).click()
+  await page.getByRole('menuitem', { name: 'Restaurer' }).click()
   await expect(page.getByText('La corbeille est vide')).toBeVisible()
   await expect(menuLink).toBeVisible()
 
@@ -1286,6 +1287,26 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await page.reload()
   await expect(page.getByText('La recette est maintenue')).toBeVisible()
   await expect(editor.getByText('Le client veut tester les casques.')).toBeVisible()
+  // Deleted without a question, undone from the toast; then from the common trash.
+  const remove = async () => {
+    await page.getByRole('button', { name: 'Plus d’actions' }).click()
+    await page.getByRole('menuitem', { name: 'Supprimer la réunion' }).click()
+    await expect(page.getByText('Réunion supprimée').last()).toBeVisible()
+  }
+  await remove()
+  await page.getByRole('button', { name: /^Annuler/ }).click()
+  // Back, and open again (the other meeting of the series has the same title).
+  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  await remove()
+  await page.getByRole('link', { name: 'Corbeille', exact: true }).click()
+  await page.getByRole('button', { name: 'Plus d’actions pour Point hebdo' }).click()
+  await page.getByRole('menuitem', { name: 'Restaurer' }).click()
+  await expect(page.getByText('« Point hebdo » est de retour à sa place.')).toBeVisible()
+  await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
+  await page.getByRole('link', { name: 'Comptes rendus', exact: true }).click()
+  await page.getByRole('button', { name: /\d décisions?/ }).click()
+  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+
   await taskLink.click()
   await expect(page.getByText('Préparer le procès-verbal').first()).toBeVisible()
 

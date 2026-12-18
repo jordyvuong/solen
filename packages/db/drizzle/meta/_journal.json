@@ -183,6 +183,13 @@
       "when": 1797364022040,
       "tag": "0025_meeting_series",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797552402287,
+      "tag": "0026_meeting_trash",
+      "breakpoints": true
     }
   ]
 }

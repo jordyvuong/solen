@@ -207,6 +207,7 @@ export const meetingRequests = (projectId: string, meetingId: string) => ({
   update: (body: Partial<NewMeeting> & { endsAt?: string | null }) =>
     api(base(projectId, meetingId), { method: 'PATCH', body }),
   remove: () => api(base(projectId, meetingId), { method: 'DELETE' }),
+  restore: () => api(`${base(projectId, meetingId)}/restore`, { method: 'POST' }),
   status: (status: MeetingStatus) =>
     api(`${base(projectId, meetingId)}/status`, { method: 'POST', body: { status } }),
   attendees: (attendees: { userId: string; status: AttendeeStatus }[]) =>

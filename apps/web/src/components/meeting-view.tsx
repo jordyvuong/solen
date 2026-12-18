@@ -1,14 +1,4 @@
 import { elapsedMinutes } from '@repo/core'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@repo/ui/components/alert-dialog'
 import { Button } from '@repo/ui/components/button'
 import {
   DropdownMenu,
@@ -19,9 +9,11 @@ import {
 } from '@repo/ui/components/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import { cn } from '@repo/ui/lib/utils'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MapPin, MoreHorizontal, Plus, Repeat } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { showUndoToast } from '#components/undo-toast'
 import { DocumentEditor } from '#components/document-editor'
 import { MeetingDialog } from '#components/meeting-dialog'
 import { NextMeeting } from '#components/meeting-next'
@@ -31,6 +23,8 @@ import { useLiveDocument } from '#lib/live-document'
 import {
   CADENCE_LABEL,
   meetingQuery,
+  meetingsQuery,
+  meetingsKey,
   meetingRequests,
   momentOf,
   useMeetingChange,
@@ -86,7 +80,6 @@ function Loaded({
   const requests = meetingRequests(projectId, meeting.id)
   const { live, synced, state } = useLiveDocument(meeting.documentId)
   const [editing, setEditing] = useState(false)
-  const [deleting, setDeleting] = useState(false)
 
   const move = useMeetingChange(projectId, meeting.id, requests.status, (d, status) => ({
     ...d,
@@ -103,6 +96,32 @@ function Loaded({
     (d, title) => ({ ...d, meeting: { ...d.meeting, title } }),
   )
   const remove = useMeetingChange(projectId, meeting.id, requests.remove)
+  const queryClient = useQueryClient()
+  /** To the trash at once, with a toast to undo (DESIGN.md: what can be undone asks nothing). */
+  function deleteMeeting() {
+    remove.mutate(undefined, {
+      onSuccess: () => {
+        // Out of the list at once, so the page does not show it again while it reloads.
+        queryClient.setQueryData(meetingsQuery(projectId).queryKey, (list) =>
+          list ? { ...list, meetings: list.meetings.filter((m) => m.id !== meeting.id) } : list,
+        )
+        onDeleted()
+        showUndoToast({
+          title: 'Réunion supprimée',
+          description: meeting.title,
+          onUndo: async () => {
+            try {
+              await requests.restore()
+              await queryClient.invalidateQueries({ queryKey: meetingsKey(projectId) })
+              onOpen(meeting.id)
+            } catch (error) {
+              toast.error(errorMessage(error))
+            }
+          },
+        })
+      },
+    })
+  }
 
   return (
     <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
@@ -137,7 +156,7 @@ function Loaded({
                   Modifier la réunion
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+                <DropdownMenuItem variant="destructive" onClick={deleteMeeting}>
                   Supprimer la réunion
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -208,29 +227,6 @@ function Loaded({
         open={editing}
         onOpenChange={setEditing}
       />
-      <AlertDialog open={deleting} onOpenChange={setDeleting}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer « {meeting.title} » ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Les notes, l’ordre du jour, les décisions et les actions sont effacés pour de bon. Les
-              tâches déjà créées restent dans le projet.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                remove.mutate(undefined, { onSuccess: onDeleted })
-                setDeleting(false)
-              }}
-            >
-              Supprimer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }

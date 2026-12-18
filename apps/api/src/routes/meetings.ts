@@ -19,7 +19,7 @@ import {
   type MeetingStatus,
 } from '@repo/core'
 import { schema } from '@repo/db'
-import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
 import type { Tx } from '../http/audited'
@@ -37,6 +37,9 @@ type LinkedTask = {
   dueDate: string | null
   deletedAt: Date | null
 }
+
+/** Out of the trash: what every read of a meeting keeps to. */
+const kept = isNull(schema.meeting.deletedAt)
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -91,21 +94,32 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     return { s, project, access }
   }
 
-  async function loadMeeting(projectId: string, meetingId: string) {
+  async function loadMeeting(projectId: string, meetingId: string, { trashed = false } = {}) {
     if (!UUID.test(meetingId)) throw new HttpError(404, 'not_found')
     const [found] = await db
       .select()
       .from(schema.meeting)
-      .where(and(eq(schema.meeting.id, meetingId), eq(schema.meeting.projectId, projectId)))
+      .where(
+        and(
+          eq(schema.meeting.id, meetingId),
+          eq(schema.meeting.projectId, projectId),
+          trashed ? isNotNull(schema.meeting.deletedAt) : kept,
+        ),
+      )
       .limit(1)
     if (!found) throw new HttpError(404, 'not_found')
     return found
   }
 
   /** A meeting the caller may change (404 if invisible, 403 if read-only for them). */
-  async function writableMeeting(res: Response, projectId: string, meetingId: string) {
+  async function writableMeeting(
+    res: Response,
+    projectId: string,
+    meetingId: string,
+    options?: { trashed: boolean },
+  ) {
     const found = await projectFor(res, projectId)
-    const meeting = await loadMeeting(found.project.id, meetingId)
+    const meeting = await loadMeeting(found.project.id, meetingId, options)
     if (!canEditMeeting(found.access, meeting, found.s.userId))
       throw new HttpError(403, 'forbidden')
     if (isReadOnly(found.project.status)) throw new HttpError(409, 'project_closed')
@@ -195,7 +209,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     person: (id: string | null) => { name: string; image: string | null } | null,
   ) {
     if (!meeting.seriesId) return { series: null, next: null, carried: [] }
-    const inSeries = eq(schema.meeting.seriesId, meeting.seriesId)
+    const inSeries = and(eq(schema.meeting.seriesId, meeting.seriesId), kept)
     const [[series], [following], earlier] = await Promise.all([
       db
         .select({ cadence: schema.meetingSeries.cadence })
@@ -322,7 +336,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     const rows = await db
       .select()
       .from(schema.meeting)
-      .where(eq(schema.meeting.projectId, project.id))
+      .where(and(eq(schema.meeting.projectId, project.id), kept))
       .orderBy(desc(schema.meeting.startsAt))
     const ids = rows.map((row) => row.id)
     const tally = async (
@@ -381,7 +395,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       })
       .from(schema.meetingDecision)
       .innerJoin(schema.meeting, eq(schema.meeting.id, schema.meetingDecision.meetingId))
-      .where(eq(schema.meetingDecision.projectId, project.id))
+      .where(and(eq(schema.meetingDecision.projectId, project.id), kept))
       .orderBy(desc(schema.meeting.startsAt), asc(schema.meetingDecision.position))
       .limit(1000)
     const people = await members(project.id)
@@ -522,8 +536,11 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       req.params.meetingId,
     )
     await audited(req, res, s, async (tx) => {
-      // The meeting goes with its notes (cascade); the tasks made from its actions stay.
-      await tx.delete(schema.document).where(eq(schema.document.id, meeting.documentId))
+      // To the trash: notes, agenda, decisions and actions wait with it; its tasks stay.
+      await tx
+        .update(schema.meeting)
+        .set({ deletedAt: new Date(), deletedBy: s.userId })
+        .where(eq(schema.meeting.id, meeting.id))
       return {
         result: undefined,
         entry: {
@@ -535,6 +552,35 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       }
     })
     changed(s.organizationId, project.id)
+    // Refreshes the trash, and closes the notes still open elsewhere.
+    notify(s, project.id)
+    res.status(204).end()
+  })
+
+  router.post('/:projectId/meetings/:meetingId/restore', async (req, res) => {
+    const { s, project, meeting } = await writableMeeting(
+      res,
+      req.params.projectId,
+      req.params.meetingId,
+      { trashed: true },
+    )
+    await audited(req, res, s, async (tx) => {
+      await tx
+        .update(schema.meeting)
+        .set({ deletedAt: null, deletedBy: null })
+        .where(eq(schema.meeting.id, meeting.id))
+      return {
+        result: undefined,
+        entry: {
+          action: 'meeting.restored',
+          targetType: 'meeting',
+          targetId: meeting.id,
+          metadata: { projectId: project.id, title: meeting.title },
+        },
+      }
+    })
+    changed(s.organizationId, project.id, meeting.id)
+    notify(s, project.id)
     res.status(204).end()
   })
 
@@ -618,6 +664,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
           and(
             eq(schema.meeting.seriesId, meeting.seriesId),
             gt(schema.meeting.startsAt, meeting.startsAt),
+            kept,
           ),
         )
         .orderBy(asc(schema.meeting.startsAt))

@@ -16,7 +16,7 @@ export function Shortcut({
   className?: string
 }) {
   return (
-    <KbdGroup aria-hidden className={cn('ml-0.5 opacity-55', className)}>
+    <KbdGroup aria-hidden className={cn('ml-0.5 translate-y-px opacity-55', className)}>
       {keys.map((key) => (
         <Kbd key={key} className="h-auto min-w-0 bg-transparent px-0 text-[11px] text-current">
           {keyLabel(key)}

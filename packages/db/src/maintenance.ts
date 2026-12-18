@@ -473,3 +473,59 @@ async function deleteTrashedTasks(
     return due.length
   })
 }
+
+/** Meetings left in the trash longer than TRASH_RETENTION_DAYS, deleted for good every night. */
+export function purgeTrashedMeetings(db: Database, { now = new Date() }: { now?: Date } = {}) {
+  return deleteTrashedMeetings(db, { where: lte(schema.meeting.deletedAt, retentionLimit(now)) })
+}
+
+/** Meetings of the trash a person picked, deleted for good now: logged as `meeting.erased`. */
+export function deleteMeetingsNow(
+  db: Database,
+  { ids, deleter }: { ids: string[]; deleter: Deleter },
+) {
+  if (ids.length === 0) return Promise.resolve(0)
+  return deleteTrashedMeetings(db, {
+    deleter,
+    where: and(
+      inArray(schema.meeting.id, ids),
+      eq(schema.meeting.organizationId, deleter.organizationId),
+    ),
+  })
+}
+
+async function deleteTrashedMeetings(
+  db: Database,
+  { where, deleter }: { where: SQL | undefined; deleter?: Deleter },
+) {
+  return db.transaction(async (tx) => {
+    const due = await tx
+      .select()
+      .from(schema.meeting)
+      .where(and(isNotNull(schema.meeting.deletedAt), where))
+      .for('update')
+    if (due.length === 0) return 0
+    await tx.insert(schema.auditLog).values(
+      due.map((meeting) => ({
+        action: deleter ? ('meeting.erased' as const) : ('meeting.purged' as const),
+        organizationId: meeting.organizationId,
+        ...by(deleter),
+        targetType: 'meeting',
+        targetId: meeting.id,
+        metadata: {
+          projectId: meeting.projectId,
+          title: meeting.title,
+          deletedAt: meeting.deletedAt?.toISOString(),
+        },
+      })),
+    )
+    // The meeting goes with its notes (cascade); the tasks made from its actions stay.
+    await tx.delete(schema.document).where(
+      inArray(
+        schema.document.id,
+        due.map((meeting) => meeting.documentId),
+      ),
+    )
+    return due.length
+  })
+}

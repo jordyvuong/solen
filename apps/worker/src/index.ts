@@ -3,6 +3,7 @@ import {
   createStorageResolver,
   migrateOrganizationStorage,
   purgeTrashedFiles,
+  purgeTrashedMeetings,
   purgeTrashedProjects,
   purgeTrashedTasks,
 } from '@repo/db'
@@ -27,6 +28,7 @@ const workers = [
           purged: await purgeTrashedProjects(db, { storages }),
           files: await purgeTrashedFiles(db, { storages }),
           tasks: await purgeTrashedTasks(db),
+          meetings: await purgeTrashedMeetings(db),
         }
       }
       throw new Error(`Unknown job: ${job.name}`)
