@@ -16,7 +16,7 @@ Version **0.1** publiée ([releases](https://github.com/jordyvuong/ariane/releas
 - **Tâches** : tableau et liste, sous-tâches, dépendances, « Mes tâches » tous projets confondus.
 - **Fichiers** : dossiers, versions, aperçu, antivirus (ClamAV) à chaque dépôt, rangés sur le disque du serveur, un stockage compatible S3 ou un partage WebDAV, au choix de chaque organisation.
 
-À venir : documents et édition à plusieurs, intégrations (Slack, GitHub, Pennylane), budget et achats, puis l'accueil, la recherche et l'import. La feuille de route détaillée est dans le [cahier des charges](docs/cahier-des-charges.md).
+À venir : documents et édition à plusieurs, intégrations (Slack, GitHub, Pennylane), budget et achats, puis l'accueil, la recherche et l'import.
 
 ## Installation
 
@@ -46,7 +46,6 @@ Le dépôt est un monorepo pnpm : `apps/web` (React), `apps/api` (Express), `app
 
 ## Documentation
 
-- [Cahier des charges](docs/cahier-des-charges.md) : vision, principes d'expérience, feuille de route.
 - [Décisions d'architecture](docs/adr/) : un fichier par décision (comptes, sécurité, projets, validations, tâches, fichiers, stockage).
 - [Installation](docs/installation.md) et [publication des versions](docs/publication.md).
 - [DESIGN.md](DESIGN.md) : le style visuel.

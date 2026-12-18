@@ -2,7 +2,7 @@
 
 Ariane (nom de code) : plateforme open source (AGPL v3) de gestion de projets de A à Z pour PME et indépendants. Un espace par projet : cahier des charges, comptes rendus, tâches, validation par étapes, fichiers chez le client, budget et achats en option, connecteurs (Slack, GitHub, Pennylane).
 
-Le différenciateur est l'UX : une fonctionnalité qui viole un principe UX de `docs/cahier-des-charges.md` n'est pas terminée. Le style visuel est décrit dans `DESIGN.md`, le thème shadcn dans `apps/web/src/index.css` (à garder lors de l'initialisation de shadcn). Maquettes de référence : https://claude.ai/artifact/P2nWqc7pDThuBZnKwx8zRz
+Le différenciateur est l'UX : une fonctionnalité qui viole un principe UX de `docs/cahier-des-charges.md` (fichier local, non versionné) n'est pas terminée. Le style visuel est décrit dans `DESIGN.md`, le thème shadcn dans `apps/web/src/index.css` (à garder lors de l'initialisation de shadcn). Maquettes de référence : https://claude.ai/artifact/P2nWqc7pDThuBZnKwx8zRz
 
 ## Langue
 
