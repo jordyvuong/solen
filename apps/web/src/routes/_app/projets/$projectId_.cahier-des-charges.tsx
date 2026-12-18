@@ -1,4 +1,3 @@
-import { SPEC_SECTIONS } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
 import {
   Empty,
@@ -20,7 +19,7 @@ import { Segmented, SegmentedItem } from '#components/segmented'
 import { commentsQuery, useOpenComments, type Draft } from '#lib/document-comments'
 import { useMediaQuery } from '#lib/media-query'
 import { togglePlan, usePlanShortcut, usePlanShown } from '#lib/plan-visibility'
-import { ChevronDown, MessageSquare } from 'lucide-react'
+import { ChevronDown, MessageSquare, Plus } from 'lucide-react'
 import {
   Sheet,
   SheetContent,
@@ -37,6 +36,8 @@ import { specVersionsQuery, versionInForce, type Versions } from '#lib/document-
 import { initials } from '#lib/projects'
 import { useLiveDocument } from '#lib/live-document'
 import { SpecIcon } from '#components/icons'
+import { Shortcut } from '#components/shortcut'
+import { useKeyShortcut } from '#lib/key-shortcut'
 import { ApiError } from '#lib/api'
 import { specQuery, startSpec, STATE_LABEL, type OutlineItem, type SpecView } from '#lib/documents'
 import { when } from '#lib/files'
@@ -163,10 +164,55 @@ function SpecPage() {
     onError: (error) => toast.error(errorMessage(error)),
   })
 
+  useKeyShortcut(
+    'n',
+    () => start.mutate(false),
+    spec?.canEdit === true && !spec.document && !start.isPending,
+  )
+
   if (!spec) return null
   const { document, canEdit } = spec
+  // None yet: one way in, in the middle of the page (as the minutes do).
+  if (!document) {
+    return (
+      <main className="flex h-full min-h-0" aria-labelledby="spec-title">
+        <h1 id="spec-title" className="sr-only">
+          Cahier des charges
+        </h1>
+        <Empty className="m-auto max-w-sm border-0">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SpecIcon />
+            </EmptyMedia>
+            <EmptyTitle>Aucun cahier des charges</EmptyTitle>
+            <EmptyDescription>
+              {canEdit
+                ? 'Rédigez-le à partir des sections types, ou partez du document que vous avez reçu, puis faites-le relire et valider par l’équipe.'
+                : 'Quelqu’un de l’équipe doit le rédiger.'}
+            </EmptyDescription>
+          </EmptyHeader>
+          {canEdit ? (
+            <EmptyContent>
+              <Button
+                onClick={() => start.mutate(false)}
+                disabled={start.isPending}
+                aria-keyshortcuts="N"
+              >
+                <Plus aria-hidden />
+                Rédiger le cahier des charges
+                <Shortcut keys={['N']} />
+              </Button>
+              <Button variant="ghost" onClick={() => start.mutate(true)} disabled={start.isPending}>
+                Partir d’un document reçu
+              </Button>
+            </EmptyContent>
+          ) : null}
+        </Empty>
+      </main>
+    )
+  }
   // The comments go with the live text: not beside a version or a comparison.
-  const editing = Boolean(document && !version && !comparer)
+  const editing = !version && !comparer
   const panel = (
     <CommentsPanel
       projectId={projectId}
@@ -185,18 +231,16 @@ function SpecPage() {
           <SpecIcon className="size-4" />
           Cahier des charges
         </span>
-        {document ? (
-          <span
-            role={canEdit ? 'status' : undefined}
-            aria-live="polite"
-            className="text-xs text-muted-foreground"
-          >
-            {canEdit ? STATE_LABEL[state] : 'Lecture seule'}
-          </span>
-        ) : null}
-        {document && versions ? <VersionMenu projectId={projectId} data={versions} /> : null}
+        <span
+          role={canEdit ? 'status' : undefined}
+          aria-live="polite"
+          className="text-xs text-muted-foreground"
+        >
+          {canEdit ? STATE_LABEL[state] : 'Lecture seule'}
+        </span>
+        {versions ? <VersionMenu projectId={projectId} data={versions} /> : null}
         <span className="flex-1" />
-        {document && !comparer && !version && !wide ? (
+        {editing && !wide ? (
           <Button variant="outline" size="sm" onClick={() => setDrawer(true)}>
             <MessageSquare aria-hidden />
             Commentaires{openComments > 0 ? ` · ${openComments}` : ''}
@@ -222,34 +266,28 @@ function SpecPage() {
             {collaborators.length === 1 ? 'modifie aussi' : 'modifient aussi'}
           </span>
         ) : null}
-        {document ? (
+        {versions ? (
           <>
-            {versions ? <CompareButton projectId={projectId} data={versions} /> : null}
-            {versions ? (
-              <RequestValidation
-                projectId={projectId}
-                data={versions}
-                saving={state === 'saving'}
-              />
-            ) : null}
+            <CompareButton projectId={projectId} data={versions} />
+            <RequestValidation projectId={projectId} data={versions} saving={state === 'saving'} />
           </>
         ) : null}
       </div>
       <div className="flex px-4 pt-9 pb-16 sm:px-7">
         <div className="mx-auto flex w-full max-w-[1080px] items-start gap-12 2xl:max-w-[1420px]">
-          {document && triple ? <PlanColumn outline={outline} shown={planShown} /> : null}
+          {triple ? <PlanColumn outline={outline} shown={planShown} /> : null}
           <div className="min-w-0 flex-1">
             <div className="mx-auto w-full max-w-3xl">
-              {document && comparer && compareBase && !version && versions ? (
+              {comparer && compareBase && !version && versions ? (
                 <SpecCompare projectId={projectId} baseId={compareBase} data={versions} />
-              ) : document && version && versions ? (
+              ) : version && versions ? (
                 <SpecVersionView
                   projectId={projectId}
                   versionId={version}
                   data={versions}
                   onOutline={setOutline}
                 />
-              ) : document ? (
+              ) : (
                 <>
                   <header className="mb-8">
                     <h1 className="text-3xl leading-tight font-bold tracking-tight">
@@ -294,59 +332,22 @@ function SpecPage() {
                     </div>
                   )}
                 </>
-              ) : (
-                <Empty className="border">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <SpecIcon />
-                    </EmptyMedia>
-                    <EmptyTitle>Le cahier des charges n’est pas encore rédigé</EmptyTitle>
-                    <EmptyDescription>
-                      {canEdit
-                        ? 'Il démarre avec les sections types : vous écrivez dans chacune, l’équipe le relit.'
-                        : 'Quelqu’un de l’équipe doit le rédiger.'}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    <ol className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-                      {SPEC_SECTIONS.map((section) => (
-                        <li key={section}>{section}</li>
-                      ))}
-                    </ol>
-                    {canEdit ? (
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <Button onClick={() => start.mutate(false)} disabled={start.isPending}>
-                          Rédiger le cahier des charges
-                        </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => start.mutate(true)}
-                          disabled={start.isPending}
-                        >
-                          Partir d’un document reçu
-                        </Button>
-                      </div>
-                    ) : null}
-                  </EmptyContent>
-                </Empty>
               )}
             </div>
           </div>
-          {document ? (
-            <SidePanel
-              outline={outline}
-              changes={
-                comparer && compareBase && !version ? (
-                  <CompareChanges projectId={projectId} baseId={compareBase} />
-                ) : null
-              }
-              comments={editing && wide ? panel : null}
-              triple={triple}
-              tab={tab}
-              onTab={setTab}
-              openComments={openComments}
-            />
-          ) : null}
+          <SidePanel
+            outline={outline}
+            changes={
+              comparer && compareBase && !version ? (
+                <CompareChanges projectId={projectId} baseId={compareBase} />
+              ) : null
+            }
+            comments={editing && wide ? panel : null}
+            triple={triple}
+            tab={tab}
+            onTab={setTab}
+            openComments={openComments}
+          />
         </div>
       </div>
       {editing && !wide ? (

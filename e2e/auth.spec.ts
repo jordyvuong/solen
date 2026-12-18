@@ -996,8 +996,8 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
   await page.getByRole('link', { name: 'Cahier des charges', exact: true }).click()
 
-  // Not written yet: the sections to start from, and one button.
-  await expect(page.getByText('Le cahier des charges n’est pas encore rédigé')).toBeVisible()
+  // Not written yet: one way in, in the middle of the page.
+  await expect(page.getByText('Aucun cahier des charges')).toBeVisible()
   await page.getByRole('button', { name: 'Rédiger le cahier des charges' }).click()
   const editor = page.getByTestId('document-editor').locator('.bn-editor')
   await expect(editor.getByText('Périmètre', { exact: true })).toBeVisible()
