@@ -48,7 +48,7 @@ import { UserMenu } from './user-menu'
 const memberCount = (count: number) => `${count} membre${count > 1 ? 's' : ''}`
 
 /**
- * Single side menu (DESIGN.md, Main and settings mockups): organization on top,
+ * Single side menu (DESIGN.md): organization on top,
  * navigation and projects, profile with help and notifications at the bottom.
  * 240 px wide, or a column of icons when collapsed (Ctrl B).
  */
@@ -392,7 +392,7 @@ const subItem =
   'relative flex h-8 w-full items-center gap-3 rounded-lg px-2.5 text-sm [&_svg]:size-[18px] [&_svg]:shrink-0'
 
 /**
- * The parts of the open project (Tâches mockup): overview, tasks with what is
+ * The parts of the open project: overview, tasks with what is
  * left to do, then the modules to come. A module the project does not use
  * (budget) is not shown at all.
  */

@@ -85,7 +85,7 @@ const overDay: CollisionDetection = (args) =>
   args.pointerCoordinates ? pointerWithin(args) : closestCenter(args)
 
 /**
- * The calendar of a project's tasks (Calendrier mockup): tasks on their due date,
+ * The calendar of a project's tasks: tasks on their due date,
  * meetings, the end of each phase and the delivery. A week, a month or a list of
  * the month; tasks and planned meetings move by drag and drop (M with the keyboard).
  */

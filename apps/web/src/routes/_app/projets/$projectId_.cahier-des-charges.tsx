@@ -388,7 +388,7 @@ function LastRefusal({ projectId, data }: { projectId: string; data: Versions })
   )
 }
 
-/** Outline of the document and its comments (Documents mockup). Hidden on narrow windows: the comments then open from the top bar. */
+/** Outline of the document and its comments. Hidden on narrow windows: the comments then open from the top bar. */
 /** The Plan, built from the headings: a click goes to the section. */
 function PlanNav({ outline }: { outline: OutlineItem[] }) {
   function go(id: string) {

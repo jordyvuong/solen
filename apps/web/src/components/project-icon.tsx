@@ -10,7 +10,7 @@ const SHAPES: Record<Icon, React.ReactNode> = {
   star: <path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" />,
 }
 
-/** The shape a project picked as its icon (Création mockup): in the menu and on its page. */
+/** The shape a project picked as its icon: in the menu and on its page. */
 export function ProjectIcon({ icon, ...props }: { icon: Icon } & SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...props}>

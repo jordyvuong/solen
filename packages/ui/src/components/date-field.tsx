@@ -20,7 +20,7 @@ const longFormat = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'UTC',
 })
 
-/** "Lun. 6 janv. 2027" (Création mockup). */
+/** A long date: "Lun. 6 janv. 2027". */
 export function formatLongDay(iso: string) {
   const text = longFormat.format(toDate(iso))
   return text.charAt(0).toUpperCase() + text.slice(1)

@@ -63,7 +63,7 @@ async function render(image: HTMLImageElement, crop: Crop): Promise<Blob> {
 const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
 
 /**
- * Top of the profile (Profil mockup): the photo, which opens its menu, the name,
+ * Top of the profile: the photo, which opens its menu, the name,
  * the role and since when one is a member.
  * The photo is picked, framed in a square (zoom and drag) and sent; it shows
  * everywhere at once.
@@ -145,7 +145,7 @@ export function ProfileHero({ me }: { me: Me }) {
   return (
     <header className="flex items-center gap-5">
       <DropdownMenu>
-        {/* The photo opens its menu (Profil mockup): a ring when open, a camera on hover. */}
+        {/* The photo opens its menu: a ring when open, a camera on hover. */}
         <DropdownMenuTrigger
           aria-label="Changer la photo de profil"
           className="group relative flex-none rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-panel outline-none hover:ring-info/60 focus-visible:ring-info data-popup-open:ring-info"

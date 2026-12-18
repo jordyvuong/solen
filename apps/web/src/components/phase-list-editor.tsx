@@ -247,7 +247,7 @@ function PhaseRow({
   )
 }
 
-/** "2 critères" (Création mockup): the exit criteria of the phase, edited in place. */
+/** "2 critères": the exit criteria of the phase, edited in place. */
 function CriteriaPopover({
   phaseName,
   criteria,

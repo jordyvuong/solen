@@ -122,7 +122,7 @@ function Loading() {
 }
 
 /**
- * The detail panel of the Tâches mockup: title and description, the fields,
+ * The detail panel of a task: title and description, the fields,
  * sub-tasks, what it waits on, files, then its activity and comments. Every
  * change shows at once and is sent in the background.
  */
@@ -237,7 +237,7 @@ export function TaskDetail({
 }
 
 /**
- * The task in a large window over the board (Tâche — grande fenêtre mockup):
+ * The task in a large window over the board:
  * the text in a reading column, its properties and its place in the phase on
  * the right, the previous and next task of its column with K and J.
  */
@@ -705,7 +705,7 @@ function CriterionSelect({
   )
 }
 
-/** The exit criterion the task proves, and what that means (Tâche — grande fenêtre mockup). */
+/** The exit criterion the task proves, and what that means. */
 function CriterionCard({
   task,
   project,

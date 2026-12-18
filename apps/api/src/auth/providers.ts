@@ -13,7 +13,7 @@ export interface SsoConfig {
 
 export type SsoProviderId = 'google' | 'microsoft' | 'oidc'
 
-/** Shown on the sign-in screen, in this order (as in the mockup). */
+/** Shown on the sign-in screen, in this order. */
 export interface SignInProvider {
   id: SsoProviderId
   label: string

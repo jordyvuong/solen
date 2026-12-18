@@ -6,7 +6,7 @@ const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone:
 const MIN_LABEL_GAP = 8
 
 /**
- * Overview of the phases on a time line (Création mockup): one bar per phase on
+ * Overview of the phases on a time line: one bar per phase on
  * hatching (the time ahead), month names underneath.
  */
 export function PhaseCalendar({

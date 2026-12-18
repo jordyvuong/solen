@@ -13,7 +13,7 @@ const STATUS_PILL: Record<TaskStatus, string> = {
 }
 
 /**
- * A task in a list (Projet mockup, "Tâches de l'étape"; "Mes tâches"): a circle
+ * A task in a list ("Tâches de l'étape" on the project page, "Mes tâches"): a circle
  * to finish it, its title (to its board), its project, status, due date and
  * assignee.
  */

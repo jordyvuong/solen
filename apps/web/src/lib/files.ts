@@ -335,7 +335,7 @@ export function ago(iso: string, now = Date.now()) {
 }
 
 /**
- * Where a file is, in a few words (mockup "Preuve"): the task's number for a file
+ * Where a file is, in a few words: the task's number for a file
  * kept under Tâches, else its folder's name, else the project's root.
  */
 export function fileWhere(folders: ProjectFolder[], folderId: string | null) {

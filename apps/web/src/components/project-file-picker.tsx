@@ -14,7 +14,7 @@ import { FileBadge } from '#components/project-files'
 import { ago, filesQuery, fileWhere, formatSize, type ProjectFile } from '#lib/files'
 
 /**
- * The project's files, searchable, to pick one (mockup "Preuve"): one surface,
+ * The project's files, searchable, to pick one: one surface,
  * the search on top, recent files first with their type, where they are, when
  * and how big; ↑ ↓ to move, ↵ to take. A footer can be given (a drop button).
  */

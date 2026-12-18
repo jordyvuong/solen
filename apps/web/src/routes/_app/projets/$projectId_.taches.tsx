@@ -123,7 +123,7 @@ function typing(target: EventTarget | null) {
   )
 }
 
-/** The tasks of a project (Tâches mockup): the board, its filters, and the open task beside it. */
+/** The tasks of a project: the board, its filters, and the open task beside it. */
 function TasksPage() {
   const { projectId } = Route.useParams()
   const search = Route.useSearch()
@@ -151,7 +151,7 @@ function TasksPage() {
       void navigate({ search: (previous) => ({ ...previous, nouvelle: undefined }), replace: true })
   }
 
-  // Shortcuts of the mockups: C (or T) creates, F filters by phase, Space enlarges the
+  // Shortcuts: C (or T) creates, F filters by phase, Space enlarges the
   // open task (a focused button keeps Space), Esc closes it.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -181,7 +181,7 @@ function TasksPage() {
   if (!project) return null
 
   const current = currentPhase(project)
-  // By default the phase in progress (mockup: "Étape : Production"), else every task.
+  // By default the phase in progress ("Étape : Production"), else every task.
   // The calendar spans phases: there, every task.
   const calendar = search.vue === 'calendrier'
   const defaultStage = calendar ? ALL : (current?.id ?? ALL)
@@ -614,7 +614,7 @@ const chipClass = (active: boolean) =>
     active && 'text-foreground',
   )
 
-/** A filter chip of the mockup, opening the list of its values. */
+/** A filter chip, opening the list of its values. */
 function FilterMenu({
   label,
   value,

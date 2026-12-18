@@ -88,7 +88,7 @@ export function EvidenceChip({
 type Tab = 'file' | 'link'
 
 /**
- * "Ajouter une preuve" (mockup "Preuve"): a file of the project, searched or
+ * "Ajouter une preuve": a file of the project, searched or
  * dropped (kept under Preuves/<phase>), or a link that the server checks and
  * titles. Pull requests come with the GitHub connector. Checks the criterion.
  */

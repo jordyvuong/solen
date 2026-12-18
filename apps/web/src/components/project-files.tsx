@@ -88,7 +88,7 @@ const BADGE_COLOR: Record<FileFamily, string> = {
   other: 'bg-foreground/8 text-foreground-2',
 }
 
-/** A file's type as a small coloured square with its extension (PDF, PPTX), as in the mockup. */
+/** A file's type as a small coloured square with its extension (PDF, PPTX). */
 export function FileBadge({ file }: { file: { name: string; contentType: string } }) {
   const dot = file.name.lastIndexOf('.')
   const extension =

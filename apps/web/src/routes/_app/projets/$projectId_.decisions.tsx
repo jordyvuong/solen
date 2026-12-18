@@ -160,7 +160,7 @@ function Filter({
 }
 
 /**
- * Every decision of every meeting of the project, after the Décisions mockup
+ * Every decision of every meeting of the project
  * (docs/adr/0009-comptes-rendus.md, point 9): found again months later, each one leading
  * back to its meeting.
  */

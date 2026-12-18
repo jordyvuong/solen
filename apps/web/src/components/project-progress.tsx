@@ -194,7 +194,7 @@ export function ProjectProgress({
     )
   }
 
-  // In progress: the current phase and its exit criteria (Projet mockup).
+  // In progress: the current phase and its exit criteria.
   const phase = currentPhase(project)
   if (!phase) return null
   const done = phase.criteria.filter((c) => c.status !== 'unchecked').length
