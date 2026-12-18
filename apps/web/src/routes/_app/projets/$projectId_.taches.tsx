@@ -1,4 +1,4 @@
-import { canEditTasks, isReadOnly, type TaskStatus } from '@repo/core'
+import { addDays, canEditTasks, isReadOnly, localDay, type TaskStatus } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
 import {
   DropdownMenu,
@@ -16,11 +16,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router'
 import { ChevronDown, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { SoonTag } from '#components/app-shell/soon'
 import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { TasksDoneIcon } from '#components/icons'
 import { TaskBoard, type TaskMove } from '#components/task-board'
-import { Segmented, SegmentedItem, segmentedItem } from '#components/segmented'
+import { Segmented, SegmentedItem } from '#components/segmented'
+import { TaskCalendar } from '#components/task-calendar'
 import { TaskList } from '#components/task-list'
 import type { TaskMenuActions } from '#components/task-menu'
 import { TaskDetail, TaskWindow } from '#components/task-detail'
@@ -54,14 +54,23 @@ interface TasksSearch {
   agrandie?: true
   /** Opens with a new task being typed (Ctrl K, "Nouvelle tâche"). */
   nouvelle?: true
-  /** The list rather than the board (the default). */
-  vue?: 'liste'
+  /** The list or the calendar rather than the board (the default). */
+  vue?: 'liste' | 'calendrier'
+  /** The calendar's week or list, rather than the month (the default). */
+  periode?: 'semaine' | 'planning'
+  /** A day of the week or month the calendar shows; today by default. */
+  jour?: string
 }
 
 const ALL = 'toutes'
 const NO_PHASE = 'aucune'
 const NOBODY = 'personne'
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
+// A real day: "2026-02-30" from a hand-written link is not one.
+const isDay = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(value)) &&
+  addDays(value, 0) === value
 
 export const Route = createFileRoute('/_app/projets/$projectId_/taches')({
   staticData: { title: 'Projets' },
@@ -72,6 +81,11 @@ export const Route = createFileRoute('/_app/projets/$projectId_/taches')({
     etiquette: text(search.etiquette),
     ...(search.moi === true || search.moi === 'true' ? { moi: true as const } : {}),
     ...(search.agrandie === true || search.agrandie === 'true' ? { agrandie: true as const } : {}),
+    ...(search.vue === 'liste' || search.vue === 'calendrier' ? { vue: search.vue } : {}),
+    ...(search.periode === 'semaine' || search.periode === 'planning'
+      ? { periode: search.periode }
+      : {}),
+    ...(typeof search.jour === 'string' && isDay(search.jour) ? { jour: search.jour } : {}),
   }),
   loader: async ({ context, params }) => {
     try {
@@ -168,7 +182,10 @@ function TasksPage() {
 
   const current = currentPhase(project)
   // By default the phase in progress (mockup: "Étape : Production"), else every task.
-  const stage = search.etape ?? current?.id ?? ALL
+  // The calendar spans phases: there, every task.
+  const calendar = search.vue === 'calendrier'
+  const defaultStage = calendar ? ALL : (current?.id ?? ALL)
+  const stage = search.etape ?? defaultStage
   const stagePhase = project.phases.find((phase) => phase.id === stage)
   const labels = [...new Set(tasks.flatMap((task) => task.labels))].sort((a, b) =>
     a.localeCompare(b, 'fr'),
@@ -197,7 +214,7 @@ function TasksPage() {
     setSearch({ tache: undefined, agrandie: undefined })
   }
 
-  function create(status: TaskStatus, title: string) {
+  function create(status: TaskStatus, title: string, dueDate: string | null = null) {
     // The new task fits the filters, so it stays in sight.
     const phaseId = stage === ALL ? undefined : stage === NO_PHASE ? null : stage
     const assigneeId = search.moi
@@ -222,7 +239,7 @@ function TasksPage() {
       status,
       priority: 'none',
       assigneeId: assigneeId ?? null,
-      dueDate: null,
+      dueDate,
       phaseId: phaseId === undefined ? (current?.id ?? null) : phaseId,
       labels: taskLabels ?? [],
       rank,
@@ -240,7 +257,15 @@ function TasksPage() {
       request: () =>
         api(`/projects/${projectId}/tasks`, {
           method: 'POST',
-          body: { title, status, rank, phaseId, assigneeId, labels: taskLabels },
+          body: {
+            title,
+            status,
+            rank,
+            phaseId,
+            assigneeId,
+            labels: taskLabels,
+            dueDate: dueDate ?? undefined,
+          },
         }),
     })
   }
@@ -271,6 +296,15 @@ function TasksPage() {
           method: 'PATCH',
           body: status === task.status ? { rank } : { status, rank },
         }),
+    })
+  }
+
+  function setDue(task: TaskSummary, dueDate: string) {
+    change.mutate({
+      board: (list) => list.map((t) => (t.id === task.id ? { ...t, dueDate } : t)),
+      detail: { taskId: task.id, apply: (t) => ({ ...t, dueDate }) },
+      request: () =>
+        api(`/projects/${projectId}/tasks/${task.id}`, { method: 'PATCH', body: { dueDate } }),
     })
   }
 
@@ -374,7 +408,7 @@ function TasksPage() {
         </TopBarAction>
       ) : null}
       <main className="flex min-h-0 min-w-0 flex-1 flex-col" aria-labelledby="tasks-title">
-        <div className="flex min-h-16 flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6">
+        <div className="flex min-h-16 flex-none flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 sm:px-6">
           <h1 id="tasks-title" className="flex items-center gap-2.5 text-lg font-semibold">
             <TasksDoneIcon className="size-5" />
             Tâches
@@ -387,6 +421,7 @@ function TasksPage() {
             {[
               { value: 'liste' as const, label: 'Liste' },
               { value: undefined, label: 'Tableau' },
+              { value: 'calendrier' as const, label: 'Calendrier' },
             ].map((view) => (
               <SegmentedItem
                 key={view.label}
@@ -396,14 +431,10 @@ function TasksPage() {
                 {view.label}
               </SegmentedItem>
             ))}
-            <span className={cn(segmentedItem, 'opacity-60 hover:text-muted-foreground')}>
-              Calendrier
-              <SoonTag className="ml-0" />
-            </span>
           </Segmented>
         </div>
 
-        <div className="flex flex-none flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-6">
+        <div className="flex flex-none flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
           <FilterMenu
             open={stageMenuOpen}
             onOpenChange={setStageMenuOpen}
@@ -422,7 +453,7 @@ function TasksPage() {
             }
             value={stage}
             onValueChange={(etape) =>
-              setSearch({ etape: etape === current?.id ? undefined : etape })
+              setSearch({ etape: etape === defaultStage ? undefined : etape })
             }
             items={[
               { value: ALL, label: 'Toutes les étapes' },
@@ -486,32 +517,31 @@ function TasksPage() {
               Effacer les filtres
             </Button>
           ) : null}
-          <span
-            className={cn(
-              'ml-auto hidden gap-3 text-xs text-muted-foreground',
-              selected ? '2xl:flex' : 'xl:flex',
-            )}
-          >
-            {canEdit ? (
-              <span>
-                <Kbd>C</Kbd> créer
-              </span>
-            ) : null}
-            <span>
-              <Kbd>F</Kbd> filtrer
-            </span>
-            <span>
-              <Kbd>Espace</Kbd> ouvrir
-            </span>
-            {canEdit ? (
-              <span>
-                <Kbd>M</Kbd> déplacer
-              </span>
-            ) : null}
-          </span>
         </div>
 
-        {tasks.length === 0 && !creating ? (
+        {calendar ? (
+          <TaskCalendar
+            project={project}
+            tasks={visible}
+            selectedId={selected?.id}
+            period={search.periode ?? 'mois'}
+            anchor={search.jour}
+            canEdit={canEdit}
+            shortcuts={!search.agrandie}
+            creating={Boolean(creating)}
+            onCreatingChange={(next) => setCreating(next ? 'todo' : null)}
+            onCreate={(title, dueDate) => create('todo', title, dueDate)}
+            onShow={({ period, anchor }) =>
+              setSearch({
+                ...(period ? { periode: period === 'mois' ? undefined : period } : {}),
+                ...(anchor ? { jour: anchor === localDay(new Date()) ? undefined : anchor } : {}),
+              })
+            }
+            onOpen={open}
+            onDue={setDue}
+            menu={menu}
+          />
+        ) : tasks.length === 0 && !creating ? (
           <EmptyBoard canEdit={canEdit} onCreate={() => setCreating('todo')} />
         ) : search.vue === 'liste' ? (
           <TaskList

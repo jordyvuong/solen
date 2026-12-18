@@ -20,5 +20,6 @@ Les tâches sont le dernier gros morceau de la v0.1. Le cahier des charges les v
 ## Conséquences
 
 - Règles pures : `packages/core/src/tasks.ts` ; schéma : `packages/db/src/schema/tasks.ts` ; routes : `apps/api/src/routes/tasks.ts` (sous `/api/projects/:id/tasks`), `GET /api/projects/assigned-tasks` pour « Mes tâches ».
-- Plus tard : vues calendrier et Gantt, mentions (@) dans la description d'une tâche, fichiers joints, tâches types des modèles, PR GitHub liées.
+- Calendrier (vue d'un projet, `?vue=calendrier`) : les tâches à leur échéance, les réunions, la fin de chaque étape et la livraison, en semaine, mois ou planning (liste du mois). Une tâche et une réunion prévue se déplacent par glisser-déposer (M au clavier) ; une réunion terminée garde sa date. Semaine sans grille horaire : une tâche n'a pas d'heure. Le filtre d'étape y vaut « toutes » par défaut. La page Calendrier tous projets confondus et l'abonnement Google ou Outlook restent à venir.
+- Plus tard : vue Gantt, mentions (@) dans la description d'une tâche, fichiers joints, tâches types des modèles, PR GitHub liées.
 - Mentions (@) dans les commentaires : les membres du projet, invités compris, sont nommables ; le serveur retrouve les noms (`mentionsIn`, `packages/core`), les garde dans `task_comment.mentions` et écrit une fois à chaque personne nommée, jamais à l'auteur ; une modification n'écrit qu'aux noms ajoutés.

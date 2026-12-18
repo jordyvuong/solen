@@ -593,6 +593,71 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     .getByRole('button', { name: 'Tableau' })
     .click()
 
+  // The calendar: a task typed on a day falls due there, moves to another one, and is
+  // listed in the planning.
+  const views = page.getByRole('group', { name: 'Affichage' })
+  await views.getByRole('button', { name: 'Calendrier' }).click()
+  await expect(page).toHaveURL(/vue=calendrier/)
+  const cell = (offset: number) => {
+    const date = new Date()
+    date.setDate(15 + offset)
+    const name = new Intl.DateTimeFormat('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }).format(date)
+    return page.getByRole('group', { name, exact: true })
+  }
+  await cell(0).hover()
+  await cell(0)
+    .getByRole('button', { name: /^Nouvelle tâche le/ })
+    .click()
+  await page.getByLabel(/^Titre de la tâche du/).fill('Réserver la salle')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  const dated = cell(0).getByRole('button', { name: /^Réserver la salle/ })
+  await expect(dated).toBeVisible()
+  // Saved: it has its real id and can be moved.
+  await expect(dated).toHaveAttribute('aria-roledescription', 'draggable')
+  const held = await dated.boundingBox()
+  const target = await cell(1).boundingBox()
+  if (!held || !target) throw new Error('calendar not laid out')
+  await page.mouse.move(held.x + 20, held.y + held.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(target.x + target.width / 2, target.y + 50, { steps: 12 })
+  await page.mouse.up()
+  const movedTask = cell(1).getByRole('button', { name: /^Réserver la salle/ })
+  await expect(movedTask).toBeVisible()
+  await page.reload()
+  await expect(movedTask).toBeVisible()
+  // With the keyboard: M picks it up, an arrow moves it a day, M drops it.
+  await movedTask.focus()
+  await page.keyboard.press('m')
+  // Held: the announcement names the day under it.
+  const underIt = page.getByRole('status').filter({ hasText: /^\p{L}+ \d+ \p{L}+$/u })
+  await expect(underIt).toBeVisible()
+  // dnd-kit listens for the arrows one tick after the pick-up: a robot is faster than that.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
+  await page.keyboard.press('ArrowLeft')
+  // Over the day before, as announced: only then dropped.
+  await expect(underIt).toHaveText(
+    new RegExp(`^${(await cell(0).getAttribute('aria-label')) ?? ''}$`, 'i'),
+  )
+  await page.keyboard.press('m')
+  await expect(dated).toBeVisible()
+  await page.keyboard.press('p')
+  await expect(page).toHaveURL(/periode=planning/)
+  await expect(page.getByRole('button', { name: /^Réserver la salle/ })).toBeVisible()
+  await page.keyboard.press('s')
+  await expect(page).toHaveURL(/periode=semaine/)
+  await views.getByRole('button', { name: 'Tableau' }).click()
+  // Removed: the rest of the story counts the other two. The reload drops the undo toast.
+  await page.getByRole('button', { name: /Réserver la salle/ }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Supprimer la tâche' }).click()
+  await expect(page.getByText('Tâche supprimée')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Réserver la salle/ })).toHaveCount(0)
+
   // A right click on a card: open it in the large window, give it to someone…
   const questionnaire = review.getByRole('button', { name: /Envoyer le questionnaire/ })
   await questionnaire.click({ button: 'right' })
