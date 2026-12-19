@@ -23,6 +23,13 @@ Types de branches : `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`.
 - Seuls `feat`, `fix`, `perf` et `revert` apparaissent dans le CHANGELOG : choisir le type en pensant à celui qui lira les notes de version.
 - Une migration Drizzle déjà fusionnée n'est jamais modifiée : on en ajoute une nouvelle.
 
+## Sécurité
+
+Une faille se signale en privé : voir [SECURITY.md](SECURITY.md).
+
+- Une action GitHub s'épingle par l'empreinte complète de son commit, suivie de sa version en commentaire (`uses: actions/checkout@<sha> # v7.0.1`) ; Dependabot la tient à jour. Chaque job déclare les seules permissions dont il a besoin. Le workflow `Security` (zizmor) le vérifie.
+- Une faille dans une dépendance indirecte se corrige par une entrée `overrides` de `pnpm-workspace.yaml`, dans la même version majeure, retirée dès que le paquet parent exige la version corrigée.
+
 ## Versions
 
 [Versionnage sémantique](https://semver.org/lang/fr/), **une seule version pour tout le dépôt** : ce qu'on installe chez un client, c'est l'ensemble. Elle vit dans le `package.json` racine ; les paquets internes `@repo/*` restent en `0.0.0` et ne sont jamais publiés.

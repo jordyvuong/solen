@@ -1,0 +1,11 @@
+# Findings of the image scan (Trivy, CI job "Docker image build") accepted for a while.
+# Each entry says why and expires: past its date, the scan fails again until the
+# entry is renewed with a reason or removed.
+vulnerabilities:
+  - id: CVE-2026-124747
+    expired_at: 2027-01-15
+    statement: >-
+      Busybox and its subpackages (busybox-binsh, ssl_client). Fixed in 1.38.0-r12,
+      not yet published for Alpine 3.25 (only r9 on 2026-12-18). The image runs
+      busybox only for its entrypoint script and the health check, never on untrusted
+      input. `apk upgrade` in the Dockerfile picks up the fix once it is out.

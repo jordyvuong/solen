@@ -2,6 +2,16 @@ packages:
   - apps/*
   - packages/*
 
+# Changes to dependencies of dependencies. A security fix stays within the same major
+# version, and goes once the packages that pull it in require the fixed version.
+overrides:
+  'cross-spawn@7': ^7.1.1 # command injection on Windows, through eslint
+  'minimatch@11': ^11.0.10 # through eslint
+  # Optional peers of Better Auth for its CLI and test helpers: without these lines pnpm
+  # links them to the workspace's copies, and the production image ships a build tool.
+  'better-auth>drizzle-kit:peer': '-'
+  'better-auth>vitest:peer': '-'
+
 # Packages allowed to run install scripts (native binaries).
 allowBuilds:
   esbuild: true
