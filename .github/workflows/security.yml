@@ -8,8 +8,10 @@ on:
   schedule:
     - cron: '0 6 * * 1'
 
+# A new push to a pull request cancels its previous run; every commit on main is
+# checked to the end, each in its own group.
 concurrency:
-  group: security-${{ github.ref }}
+  group: security-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 permissions:
