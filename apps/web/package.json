@@ -30,7 +30,7 @@
     "better-auth": "^1.7.30",
     "cmdk": "^1.1.1",
     "lucide-react": "1.90.0",
-    "motion": "14.11.1",
+    "motion": "15.0.2",
     "prosemirror-state": "1.4.4",
     "prosemirror-view": "1.44.3",
     "react": "^19.3.1",
