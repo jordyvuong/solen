@@ -16,7 +16,7 @@ Types de branches : `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`.
 
 - Messages au format [Conventional Commits](https://www.conventionalcommits.org/), **en anglais** :
   `feat(core): add phase gate evaluation`, `fix(web): keep focus after closing the sheet`.
-- Portée (`scope`, facultative) : `web`, `api`, `worker`, `core`, `db`, `ui`, `docker`, `ci`, `deps`.
+- Portée (`scope`, facultative) : `web`, `api`, `worker`, `core`, `db`, `ui`, `docker`, `ci`, `deps` (`deps-dev` pour les dépendances de développement, mis par Dependabot).
 - Un changement incompatible porte un `!` : `feat(api)!: rename /projects payload fields`.
 - Fusion en **squash merge** uniquement : le titre de la PR devient le commit sur `main`. La CI vérifie donc que ce titre respecte le format (workflow `PR title`).
 - Chaque PR passe la CI (formatage, lint, typage, tests unitaires, Playwright, build de l'image Docker), puis la branche est supprimée.

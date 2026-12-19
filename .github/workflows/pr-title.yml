@@ -40,4 +40,5 @@ jobs:
             docker
             ci
             deps
+            deps-dev
           requireScope: false
