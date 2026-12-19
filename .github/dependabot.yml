@@ -1,6 +1,9 @@
 # Security updates open as soon as an advisory is published. Version updates come
 # once a week, grouped, after a week of cooldown: a compromised release is usually
 # found and pulled within days.
+#
+# The Node major version (image, @types/node) follows the LTS chosen in .nvmrc: moving
+# to the next one is a decision of its own, not a weekly update.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -16,6 +19,9 @@ updates:
       minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
@@ -40,6 +46,9 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker-compose
     directories: [/, /deploy]
