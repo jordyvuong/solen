@@ -1375,6 +1375,25 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await taskLink.click()
   await expect(page.getByText('Préparer le procès-verbal').first()).toBeVisible()
 
+  // The calendar across projects: what is mine first, everything on demand, and the choice kept.
+  await page.getByRole('link', { name: 'Calendrier', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{4}/)
+  await expect(page.getByRole('link', { name: /Point hebdo/ }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Nouvelle tâche', exact: false }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Nouvelle tâche' })
+  await dialog.getByLabel('Titre').fill('Relire le compte rendu')
+  await dialog.getByRole('button', { name: 'Créer la tâche' }).click()
+  const mine = page.getByRole('button', { name: /^Relire le compte rendu/ })
+  await expect(mine).toBeVisible()
+  const who = page.getByRole('group', { name: 'Qui' })
+  await who.getByRole('button', { name: 'Tout' }).click()
+  await page.reload()
+  await expect(who.getByRole('button', { name: 'Tout' })).toHaveAttribute('aria-pressed', 'true')
+  await who.getByRole('button', { name: 'Moi' }).click()
+  await mine.click()
+  await expect(page).toHaveURL(/taches\?.*tache=RSW-\d+/)
+  await expect(page.getByRole('complementary', { name: 'Relire le compte rendu' })).toBeVisible()
+
   await signOut(page)
 })
 

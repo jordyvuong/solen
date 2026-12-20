@@ -1,3 +1,4 @@
+import { calendarKey } from './calendar'
 import { commentsKey } from './document-comments'
 import { onDocumentChanged, type DocumentChanged } from './documents'
 import { useQueryClient } from '@tanstack/react-query'
@@ -40,6 +41,7 @@ export function useRealtime() {
           void queryClient.invalidateQueries({
             queryKey: meetingsKey(String((message as { projectId?: unknown }).projectId)),
           })
+          void queryClient.invalidateQueries({ queryKey: calendarKey })
         } else if (message?.type === 'storage.changed') {
           void queryClient.invalidateQueries({ queryKey: STORAGE_KEY })
         } else if (message?.type === 'members.changed') {

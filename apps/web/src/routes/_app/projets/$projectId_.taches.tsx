@@ -1,31 +1,25 @@
-import { addDays, canEditTasks, isReadOnly, localDay, type TaskStatus } from '@repo/core'
+import { addDays, canEditTasks, isReadOnly, type TaskStatus } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@repo/ui/components/dropdown-menu'
 import { Kbd } from '@repo/ui/components/kbd'
 import { Shortcut } from '#components/shortcut'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@repo/ui/components/sheet'
-import { cn } from '@repo/ui/lib/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router'
-import { ChevronDown, Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { TopBarAction } from '#components/app-shell/top-bar-slot'
 import { TasksDoneIcon } from '#components/icons'
 import { TaskBoard, type TaskMove } from '#components/task-board'
 import { Segmented, SegmentedItem } from '#components/segmented'
 import { TaskCalendar } from '#components/task-calendar'
+import { FilterMenu } from '#components/filter-menu'
+import { chipClass } from '#lib/chip'
 import { TaskList } from '#components/task-list'
 import type { TaskMenuActions } from '#components/task-menu'
 import { TaskDetail, TaskWindow } from '#components/task-detail'
 import { showUndoToast } from '#components/undo-toast'
 import { api, ApiError } from '#lib/api'
+import { anchorParam } from '#lib/calendar'
 import { currentPhase } from '#lib/gates'
 import { errorMessage } from '#lib/messages'
 import { useMediaQuery } from '#lib/media-query'
@@ -534,7 +528,7 @@ function TasksPage() {
             onShow={({ period, anchor }) =>
               setSearch({
                 ...(period ? { periode: period === 'mois' ? undefined : period } : {}),
-                ...(anchor ? { jour: anchor === localDay(new Date()) ? undefined : anchor } : {}),
+                ...(anchor ? { jour: anchorParam(anchor) } : {}),
               })
             }
             onOpen={open}
@@ -605,59 +599,6 @@ function TasksPage() {
         </Sheet>
       )}
     </div>
-  )
-}
-
-const chipClass = (active: boolean) =>
-  cn(
-    'inline-flex h-7 items-center gap-[7px] rounded-lg border bg-card px-2.5 text-xs whitespace-nowrap text-foreground-2 outline-none hover:border-input focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-pressed:border-info/60 aria-pressed:text-foreground',
-    active && 'text-foreground',
-  )
-
-/** A filter chip, opening the list of its values. */
-function FilterMenu({
-  label,
-  value,
-  items,
-  active,
-  disabled,
-  open,
-  onOpenChange,
-  onValueChange,
-}: {
-  label: ReactNode
-  value: string
-  items: { value: string; label: string }[]
-  active: boolean
-  disabled?: boolean
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
-  onValueChange: (value: string) => void
-}) {
-  const [first, ...rest] = items
-  return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger disabled={disabled} className={chipClass(active)}>
-        {label}
-        <ChevronDown aria-hidden className="size-3" strokeWidth={2.5} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={(next) => typeof next === 'string' && onValueChange(next)}
-        >
-          {first ? (
-            <DropdownMenuRadioItem value={first.value}>{first.label}</DropdownMenuRadioItem>
-          ) : null}
-          {rest.length > 0 ? <DropdownMenuSeparator /> : null}
-          {rest.map((item) => (
-            <DropdownMenuRadioItem key={item.value} value={item.value}>
-              {item.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppCalendrierRouteImport } from './routes/_app/calendrier'
 import { Route as AppCompteRouteImport } from './routes/_app/compte'
 import { Route as AppMesTachesRouteImport } from './routes/_app/mes-taches'
 import { Route as AppParametresRouteImport } from './routes/_app/parametres'
@@ -47,6 +48,11 @@ const AuthRoute = AuthRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCalendrierRoute = AppCalendrierRouteImport.update({
+  id: '/calendrier',
+  path: '/calendrier',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCompteRoute = AppCompteRouteImport.update({
@@ -174,6 +180,7 @@ const AppProjetsProjectIdValidationsGateIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/calendrier': typeof AppCalendrierRoute
   '/compte': typeof AppCompteRouteWithChildren
   '/mes-taches': typeof AppMesTachesRoute
   '/parametres': typeof AppParametresRoute
@@ -200,6 +207,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
+  '/calendrier': typeof AppCalendrierRoute
   '/mes-taches': typeof AppMesTachesRoute
   '/parametres': typeof AppParametresRoute
   '/connexion': typeof AuthConnexionRoute
@@ -227,6 +235,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_auth': typeof AuthRouteWithChildren
+  '/_app/calendrier': typeof AppCalendrierRoute
   '/_app/compte': typeof AppCompteRouteWithChildren
   '/_app/mes-taches': typeof AppMesTachesRoute
   '/_app/parametres': typeof AppParametresRoute
@@ -256,6 +265,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/calendrier'
     | '/compte'
     | '/mes-taches'
     | '/parametres'
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/calendrier'
     | '/mes-taches'
     | '/parametres'
     | '/connexion'
@@ -308,6 +319,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/_auth'
+    | '/_app/calendrier'
     | '/_app/compte'
     | '/_app/mes-taches'
     | '/_app/parametres'
@@ -361,6 +373,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/calendrier': {
+      id: '/_app/calendrier'
+      path: '/calendrier'
+      fullPath: '/calendrier'
+      preLoaderRoute: typeof AppCalendrierRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/compte': {
@@ -542,6 +561,7 @@ const AppCompteRouteWithChildren = AppCompteRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppCalendrierRoute: typeof AppCalendrierRoute
   AppCompteRoute: typeof AppCompteRouteWithChildren
   AppMesTachesRoute: typeof AppMesTachesRoute
   AppParametresRoute: typeof AppParametresRoute
@@ -561,6 +581,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCalendrierRoute: AppCalendrierRoute,
   AppCompteRoute: AppCompteRouteWithChildren,
   AppMesTachesRoute: AppMesTachesRoute,
   AppParametresRoute: AppParametresRoute,
