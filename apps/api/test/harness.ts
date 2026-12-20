@@ -1,17 +1,27 @@
 import type { LiveReader } from '../src/http/spec-versions'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createDb, createStorageResolver, migrateOrganizationStorage } from '@repo/db'
+import { createDb, createStorageResolver, migrateOrganizationStorage, schema } from '@repo/db'
 import { createLocalStorage, ScannerUnavailableError, type Scanner } from '@repo/storage'
 import { text } from 'node:stream/consumers'
 import type { EmailJob } from '@repo/queue'
+import { eq } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import request from 'supertest'
 import { createApp } from '../src/app'
 import { createAuditLogger } from '../src/audit'
 import { createAuth } from '../src/auth/auth'
 import { APP_URL, TEST_DATABASE_URL, TEST_REDIS_URL } from './env'
+
+/** Stands in for scrypt, which costs tens of milliseconds a password by design. */
+const sha256 = (password: string) => createHash('sha256').update(password).digest('hex')
+const fastPasswordHasher = {
+  hash: async (password: string) => sha256(password),
+  verify: async ({ hash, password }: { hash: string; password: string }) =>
+    hash === sha256(password),
+}
 
 /** Full API (real Postgres and Redis) with emails captured instead of queued. */
 export function createTestApp() {
@@ -53,6 +63,7 @@ export function createTestApp() {
     },
     audit,
     rateLimit: false,
+    passwordHasher: fastPasswordHasher,
   })
   /** The live documents, when a test file runs them (documents.test.ts). */
   const live: { read?: LiveReader } = {}
@@ -177,6 +188,10 @@ export async function addMember(
     .post(`/api/invitations/${id}/accept`)
     .send({ name: person.name, password: person.password })
     .expect(201)
-  const me = await signIn(t, person.email, person.password)
-  return (await me.get('/api/me').expect(200)).body.user.id as string
+  const [user] = await t.db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.email, person.email))
+  if (!user) throw new Error(`no account for ${person.email}`)
+  return user.id
 }

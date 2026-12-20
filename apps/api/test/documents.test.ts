@@ -177,6 +177,19 @@ interface Open {
   close(): void
 }
 
+/** Documents opened live by the current test. */
+const opened = new Set<string>()
+
+/**
+ * Resolves once the server let go of every document the test opened: the last socket
+ * closed, the save that follows it finished, and the document left memory. Each test
+ * then starts from a reset database, with nothing still writing to it.
+ */
+async function allClosed() {
+  await expect.poll(() => [...opened].filter((id) => sync.read(id)), { timeout: 5000 }).toEqual([])
+  opened.clear()
+}
+
 /** Opens a document live, like the page does; resolves once it is in sync (or refused). */
 async function openLive(
   documentId: string,
@@ -189,6 +202,7 @@ async function openLive(
       super(url, protocols, { headers: { cookie, origin } })
     }
   }
+  opened.add(documentId)
   const ydoc = new Y.Doc()
   const provider = new HocuspocusProvider({
     url: `${url}/${documentId}`,
@@ -226,7 +240,7 @@ const stored = async (documentId: string) => {
 
 describe('live editing', () => {
   // Closing the last connection saves in the background: let it end before the next reset.
-  afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)))
+  afterEach(allClosed)
 
   it('opens on the stored blocks, and keeps the Yjs state from then on', async () => {
     const doc = await start()
@@ -291,8 +305,15 @@ describe('live editing', () => {
     const reader = await openLive(doc.id, cookieOf(eve))
     expect(reader.provider.authorizedScope).toBe('readonly')
     reader.write('Je ne devrais pas pouvoir.')
-    await new Promise((resolve) => setTimeout(resolve, 2500))
+    // A writer who comes after: once their line is saved, the reader's would be too.
+    const writer = await openLive(doc.id, cookieOf(lea))
+    writer.write('Écrit par l’équipe.')
+    await expect
+      .poll(async () => textOf((await stored(doc.id)).content as never), { timeout: 5000 })
+      .toContain('Écrit par l’équipe.')
     expect(textOf((await stored(doc.id)).content as never)).not.toContain('Je ne devrais pas')
+    expect(writer.text()).not.toContain('Je ne devrais pas')
+    writer.close()
     reader.close()
   })
 
@@ -337,7 +358,7 @@ describe('live editing', () => {
 })
 
 describe('a live document that is not trusted', () => {
-  afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)))
+  afterEach(allClosed)
 
   /** Resolves with why the server closed the connection. */
   const closing = (live: Open) =>
@@ -366,8 +387,8 @@ describe('a live document that is not trusted', () => {
     attack(live)
     expect(await closed).toMatchObject({ code: DOCUMENT_RESET_CODE, reason: 'rejected' })
 
-    // Opened again: the good text is there, and saving works.
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    // Opened again, once the server dropped its copy: the good text is there, and saving works.
+    await expect.poll(() => sync.read(doc.id)).toBeUndefined()
     const again = await openLive(doc.id, cookieOf(lea))
     expect(again.text()).toContain('Avant.')
     again.write('Après.')
@@ -668,7 +689,7 @@ describe('versions of the cahier des charges', () => {
     const { body } = await lea.post(`${base()}/spec`).expect(201)
     const live = await openLive(body.document.id, cookieOf(lea))
     live.write('Tapé à l’instant')
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await expect.poll(() => textOf(sync.read(body.document.id) ?? [])).toContain('Tapé à l’instant')
     const version = (await ask(lea, { decision: 'approve' }).expect(201)).body
     const seen = (await lea.get(`${base()}/spec/versions/${version.id}`).expect(200)).body
     expect(textOf(seen.content)).toContain('Tapé à l’instant')

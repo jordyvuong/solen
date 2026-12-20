@@ -27,6 +27,14 @@ export interface AuthDeps {
   sso?: SsoConfig
   /** Disabled in tests only (AUTH_RATE_LIMIT=false). */
   rateLimit?: boolean
+  /**
+   * Replaces scrypt, in tests only: it is slow on purpose, and each test signs in a
+   * dozen people. Better Auth's own default otherwise.
+   */
+  passwordHasher?: {
+    hash: (password: string) => Promise<string>
+    verify: (data: { hash: string; password: string }) => Promise<boolean>
+  }
 }
 
 export const INVITATION_TTL_SECONDS = 7 * 24 * 60 * 60
@@ -44,6 +52,7 @@ export function createAuth({
   audit: writeAudit,
   sso = {},
   rateLimit = true,
+  passwordHasher,
 }: AuthDeps) {
   const audit = bestEffort(writeAudit)
   const trustedProviders = trustedEmailProviders(sso)
@@ -110,6 +119,7 @@ export function createAuth({
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       revokeSessionsOnPasswordReset: true,
+      ...(passwordHasher && { password: passwordHasher }),
       sendResetPassword: async ({ user, url }) => {
         // Not awaited by Better Auth's timing-safe flow; the worker delivers it.
         await enqueueEmail({
