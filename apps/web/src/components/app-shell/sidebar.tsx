@@ -154,7 +154,13 @@ export function Sidebar({
           onNavigate={onNavigate}
         />
         <Item collapsed={collapsed} icon={ApprovalIcon} label="Validations" />
-        <Item collapsed={collapsed} icon={CalendarIcon} label="Réunions" />
+        <Item
+          collapsed={collapsed}
+          icon={CalendarIcon}
+          label="Calendrier"
+          to="/calendrier"
+          onNavigate={onNavigate}
+        />
       </Group>
 
       {collapsed ? null : (
@@ -514,7 +520,7 @@ function Item({
   collapsed: boolean
   icon: IconComponent
   label: string
-  to?: '/' | '/mes-taches' | '/projets/corbeille'
+  to?: '/' | '/mes-taches' | '/calendrier' | '/projets/corbeille'
   /** Shown on the right ("Mes tâches" 5), and read with the label. */
   count?: number
   onNavigate?: () => void

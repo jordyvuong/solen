@@ -33,6 +33,7 @@ import {
   GearIcon,
   PeopleIcon,
   HomeIcon,
+  CalendarIcon,
   PersonIcon,
   ShieldIcon,
   SidebarIcon,
@@ -131,6 +132,13 @@ export function CommandPalette({
             >
               <PersonIcon />
               Mes tâches
+            </CommandItem>
+            <CommandItem
+              keywords={['réunions', 'échéances', 'planning', 'agenda']}
+              onSelect={run(() => navigate({ to: '/calendrier' }))}
+            >
+              <CalendarIcon />
+              Calendrier
             </CommandItem>
             <CommandItem onSelect={run(() => navigate({ to: '/compte' }))}>
               <PersonIcon />
