@@ -1,4 +1,5 @@
 import { cn } from '@repo/ui/lib/utils'
+import { filterSuggestionItems, type BlockNoteEditor } from '@blocknote/core'
 import { fr } from '@blocknote/core/locales'
 import { withCollaboration } from '@blocknote/core/yjs'
 import {
@@ -7,22 +8,26 @@ import {
   blockTypeSelectItems,
   FormattingToolbar,
   FormattingToolbarController,
+  getDefaultReactSlashMenuItems,
   getFormattingToolbarItems,
+  SuggestionMenuController,
   useBlockNoteEditor,
   useComponentsContext,
   useCreateBlockNote,
 } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/shadcn'
 import '@blocknote/shadcn/style.css'
-import { presenceColor, quoteOf } from '@repo/core'
+import { noteItemsOf, presenceColor, quoteOf, type DocumentBlock, type NoteItem } from '@repo/core'
 import { useQuery } from '@tanstack/react-query'
-import { MessageSquarePlus } from 'lucide-react'
+import { Flag, ListChecks, MessageSquarePlus } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
 import { createCommentMarks, anchorOf, type Place } from '#lib/comment-marks'
 import type { Draft, ThreadView } from '#lib/document-comments'
 import { outlineOf } from '#lib/document-outline'
 import type { OutlineItem } from '#lib/documents'
 import { FRAGMENT, type LiveDocument } from '#lib/live-document'
+import { ADD_LINE_EVENT } from '#lib/meeting-notes'
+import { documentSchema, MEETING_ITEM_LABEL } from '#lib/meeting-schema'
 import { meQuery } from '#lib/session'
 
 /** What a code editor says about the text it copied (VS Code: `{"mode":"markdown",…}`). */
@@ -83,16 +88,59 @@ function CommentButton() {
   )
 }
 
+/**
+ * The notes of a meeting (ADR 0009, point 2): a line is marked as a decision or an action,
+ * and the server keeps a row for each. Told the items written, as they are typed.
+ */
+export interface MeetingNotes {
+  onItems: (items: NoteItem[]) => void
+}
+
+/** Whether the document is a meeting's notes: its blocks and buttons appear. */
+const InMeeting = createContext(false)
+
+type Kind = keyof typeof MEETING_ITEM_LABEL
+const KINDS = [
+  { kind: 'decision', Icon: Flag, keys: 'Ctrl Alt D' },
+  { kind: 'action', Icon: ListChecks, keys: 'Ctrl Alt A' },
+] as const
+
+type NotesEditor = BlockNoteEditor<
+  typeof documentSchema.blockSchema,
+  typeof documentSchema.inlineContentSchema,
+  typeof documentSchema.styleSchema
+>
+
+/** Marks the line the cursor is in as a decision or an action; the same again takes the mark off. */
+function markLine(editor: NotesEditor, kind: Kind) {
+  const block = editor.getTextCursorPosition().block
+  editor.updateBlock(block, { type: block.type === kind ? 'paragraph' : kind })
+  editor.focus()
+}
+
+const isEmptyLine = (block: { content?: unknown }) =>
+  !Array.isArray(block.content) || block.content.length === 0
+
 const separator = (key: string) => <span key={key} aria-hidden="true" className="bn-separator" />
 
 /** The bar over a selection: block type, then text styles, then color and link. */
 function SelectionToolbar() {
   const editor = useBlockNoteEditor()
+  const inMeeting = useContext(InMeeting)
   // Three levels of titles are plenty for a specification; no folding ones.
   const blockTypes = blockTypeSelectItems(editor).filter(({ type, props }) => {
     if (type !== 'heading') return true
     return Number(props?.level) <= 3 && !props?.isToggleable
   })
+  if (inMeeting) {
+    for (const { kind, Icon } of KINDS) {
+      blockTypes.push({
+        name: MEETING_ITEM_LABEL[kind].name,
+        type: kind,
+        icon: Icon,
+      })
+    }
+  }
   const items = getFormattingToolbarItems().filter(
     (item) => !HIDDEN_TOOLBAR_ITEMS.has(String(item.key)),
   )
@@ -137,6 +185,7 @@ export function DocumentEditor({
   canEdit,
   onOutline,
   comments,
+  meeting,
   fill,
 }: {
   live: LiveDocument
@@ -144,6 +193,8 @@ export function DocumentEditor({
   /** Told the headings of the document, when it opens and as it changes. */
   onOutline?: (items: OutlineItem[]) => void
   comments?: EditorComments
+  /** A meeting's notes: lines can be marked as decisions and actions. */
+  meeting?: MeetingNotes
   /** Takes the height left by what surrounds it: a click anywhere below the text writes. */
   fill?: boolean
 }) {
@@ -154,6 +205,7 @@ export function DocumentEditor({
   const marks = useMemo(() => createCommentMarks(), [live])
   const editor = useCreateBlockNote(
     withCollaboration({
+      schema: documentSchema,
       dictionary: fr,
       pasteHandler,
       extensions: [marks.extension],
@@ -212,6 +264,50 @@ export function DocumentEditor({
   )
   useEffect(publishOutline, [publishOutline])
 
+  const publishItems = useCallback(
+    () => meeting?.onItems(noteItemsOf(editor.document as unknown as DocumentBlock[])),
+    [editor, meeting],
+  )
+  useEffect(publishItems, [publishItems])
+  const inMeeting = Boolean(meeting && canEdit)
+  // Keys D and A, from outside the notes: a new line of that kind at the end, ready to write.
+  useEffect(() => {
+    if (!inMeeting) return
+    const add = (event: Event) => {
+      const kind = (event as CustomEvent<Kind>).detail
+      const last = editor.document[editor.document.length - 1]
+      if (!last) return
+      const target =
+        last.type === 'paragraph' && isEmptyLine(last)
+          ? (editor.updateBlock(last, { type: kind }), last)
+          : editor.insertBlocks([{ type: kind }], last, 'after')[0]
+      if (target) editor.setTextCursorPosition(target, 'end')
+      editor.focus()
+    }
+    window.addEventListener(ADD_LINE_EVENT, add)
+    return () => window.removeEventListener(ADD_LINE_EVENT, add)
+  }, [editor, inMeeting])
+
+  /** The "/" menu: the usual blocks, and in a meeting the two marks. */
+  const slashItems = async (query: string) =>
+    filterSuggestionItems(
+      [
+        ...getDefaultReactSlashMenuItems(editor),
+        ...KINDS.map(({ kind, Icon }) => ({
+          title: MEETING_ITEM_LABEL[kind].name,
+          aliases: [kind, kind === 'decision' ? 'decision' : 'tache', 'reunion'],
+          group: 'Réunion',
+          subtext:
+            kind === 'decision'
+              ? 'Cette ligne est une décision'
+              : 'Cette ligne est une action à faire',
+          icon: <Icon size={18} />,
+          onItemClick: () => markLine(editor, kind),
+        })),
+      ],
+      query,
+    )
+
   const dark =
     typeof window !== 'undefined' && window.document.documentElement.classList.contains('dark')
 
@@ -229,12 +325,39 @@ export function DocumentEditor({
         editor={editor}
         editable={canEdit}
         theme={dark ? 'dark' : 'light'}
-        onChange={publishOutline}
+        onChange={() => {
+          publishOutline()
+          publishItems()
+        }}
         formattingToolbar={false}
+        slashMenu={!inMeeting}
+        onKeyDownCapture={(event) => {
+          if (!inMeeting) return
+          // Enter on an empty marked line goes back to plain text, instead of marking another.
+          if (event.key === 'Enter' && !event.shiftKey) {
+            const block = editor.getTextCursorPosition().block
+            if ((block.type === 'decision' || block.type === 'action') && isEmptyLine(block)) {
+              event.preventDefault()
+              editor.updateBlock(block, { type: 'paragraph' })
+            }
+            return
+          }
+          // Ctrl Alt D / Ctrl Alt A (Cmd Alt on a Mac), as Ctrl Alt M comments.
+          if (!(event.ctrlKey || event.metaKey) || !event.altKey) return
+          const kind = event.code === 'KeyD' ? 'decision' : event.code === 'KeyA' ? 'action' : null
+          if (!kind) return
+          event.preventDefault()
+          markLine(editor, kind)
+        }}
       >
-        <StartComment.Provider value={canComment ? start : null}>
-          <FormattingToolbarController formattingToolbar={SelectionToolbar} />
-        </StartComment.Provider>
+        <InMeeting.Provider value={inMeeting}>
+          <StartComment.Provider value={canComment ? start : null}>
+            <FormattingToolbarController formattingToolbar={SelectionToolbar} />
+          </StartComment.Provider>
+          {inMeeting ? (
+            <SuggestionMenuController triggerCharacter="/" getItems={slashItems} />
+          ) : null}
+        </InMeeting.Provider>
       </BlockNoteView>
     </div>
   )

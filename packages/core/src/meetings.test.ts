@@ -7,6 +7,7 @@ import {
   meetingMoment,
   minutesTemplate,
   nextOccurrence,
+  noteItemsOf,
 } from './meetings'
 
 const team = { orgRole: 'member', projectRole: 'contributor' } as const
@@ -62,6 +63,39 @@ describe('meeting minutes', () => {
     expect(canEditMeeting(team, over, 'a')).toBe(true)
     expect(canEditMeeting(manager, over, 'b')).toBe(true)
     expect(canEditMeeting({ orgRole: 'admin', projectRole: null }, over, 'b')).toBe(true)
+  })
+
+  it('reads the decisions and actions written in the notes, in order', () => {
+    const text = (value: string) => [{ type: 'text', text: value, styles: {} }]
+    const items = noteItemsOf([
+      { id: 'a', type: 'paragraph', content: text('Bonjour') },
+      { id: 'b', type: 'decision', content: text('  On garde\n la maquette B ') },
+      {
+        id: 'c',
+        type: 'bulletListItem',
+        content: text('liste'),
+        children: [
+          {
+            id: 'd',
+            type: 'action',
+            content: [
+              { type: 'text', text: 'Livrer ', styles: {} },
+              { type: 'link', href: 'https://x.example', content: text('la page') },
+            ],
+          },
+        ],
+      },
+      { id: 'e', type: 'action', content: [] },
+      { id: 'f', type: 'decision', content: text('x'.repeat(600)) },
+    ] as never)
+    expect(items.map(({ blockId, kind }) => [blockId, kind])).toEqual([
+      ['b', 'decision'],
+      ['d', 'action'],
+      ['f', 'decision'],
+    ])
+    expect(items[0]?.text).toBe('On garde la maquette B')
+    expect(items[1]?.text).toBe('Livrer la page')
+    expect(items[2]?.text).toHaveLength(500)
   })
 
   it('counts whole minutes, never negative', () => {

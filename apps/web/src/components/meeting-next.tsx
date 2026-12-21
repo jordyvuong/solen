@@ -31,10 +31,12 @@ export function NextMeeting({
   projectId,
   detail,
   onOpen,
+  variant = 'default',
 }: {
   projectId: string
   detail: MeetingDetail
   onOpen: (meetingId: string) => void
+  variant?: 'default' | 'outline'
 }) {
   const { meeting, series, next, canPlan } = detail
   const queryClient = useQueryClient()
@@ -62,7 +64,7 @@ export function NextMeeting({
 
   if (next) {
     return (
-      <Button size="sm" aria-keyshortcuts="S" onClick={() => onOpen(next.id)}>
+      <Button size="sm" variant={variant} aria-keyshortcuts="S" onClick={() => onOpen(next.id)}>
         <span className="max-sm:sr-only">Réunion suivante</span>
         <ArrowRight aria-hidden />
       </Button>
@@ -75,6 +77,7 @@ export function NextMeeting({
         render={
           <Button
             size="sm"
+            variant={variant}
             aria-keyshortcuts="S"
             aria-label="Préparer la réunion suivante"
             disabled={prepare.isPending}

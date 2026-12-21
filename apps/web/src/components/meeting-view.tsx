@@ -1,4 +1,4 @@
-import type { MeetingStatus } from '@repo/core'
+import type { MeetingStatus, NoteItem } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
 import {
   DropdownMenu,
@@ -11,16 +11,18 @@ import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/pop
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MapPin, MoreHorizontal, Plus, Repeat } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { showUndoToast } from '#components/undo-toast'
 import { DocumentEditor } from '#components/document-editor'
 import { MeetingDialog } from '#components/meeting-dialog'
 import { MinutesDialog } from '#components/meeting-minutes-dialog'
 import { NextMeeting } from '#components/meeting-next'
-import { Actions, Agenda, Decisions } from '#components/meeting-sections'
+import { Agenda, Carried, Summary } from '#components/meeting-sections'
 import { UserAvatar } from '#components/user-avatar'
 import { useLiveDocument } from '#lib/live-document'
+import { addNoteLine, withNoteItems } from '#lib/meeting-notes'
+import { useKeyShortcut } from '#lib/key-shortcut'
 import {
   CADENCE_LABEL,
   meetingQuery,
@@ -69,7 +71,7 @@ export function MeetingView({
 
 function Loaded({
   projectId,
-  detail,
+  detail: served,
   onDeleted,
   onOpen,
 }: {
@@ -78,9 +80,14 @@ function Loaded({
   onDeleted: () => void
   onOpen: (meetingId: string) => void
 }) {
+  /** What the notes say right now: the panel shows it before the server has saved. */
+  const [items, setItems] = useState<NoteItem[] | null>(null)
+  const detail = useMemo(() => withNoteItems(served, items), [served, items])
   const { meeting, canEdit } = detail
+  useKeyShortcut('d', () => addNoteLine('decision'), canEdit)
+  useKeyShortcut('a', () => addNoteLine('action'), canEdit)
   const requests = meetingRequests(projectId, meeting.id)
-  const { live, synced, state } = useLiveDocument(meeting.documentId)
+  const { live, synced, state, collaborators } = useLiveDocument(meeting.documentId)
   const [editing, setEditing] = useState(false)
   /** The review of the minutes: before finishing (and sending), or to send them again. */
   const [minutes, setMinutes] = useState<'finish' | 'send' | null>(null)
@@ -142,18 +149,21 @@ function Loaded({
     <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-[52px] flex-none items-center gap-2.5 border-b px-4 sm:px-6">
         <StatusPill detail={detail} />
-        {meeting.minutesSentAt ? (
-          <span className="text-xs text-muted-foreground">Compte rendu envoyé</span>
-        ) : null}
-        {canEdit ? (
-          <span role="status" className="text-xs text-muted-foreground">
-            {STATE_LABEL[state]}
-          </span>
-        ) : null}
+        <span className="truncate text-[13px] text-muted-foreground" role="status">
+          {meeting.status === 'done'
+            ? meeting.minutesSentAt
+              ? `Compte rendu envoyé le ${sentLabel(meeting.minutesSentAt)}`
+              : null
+            : meeting.status === 'live' && collaborators.length > 0
+              ? `${collaborators.length + 1} personnes rédigent`
+              : canEdit
+                ? STATE_LABEL[state]
+                : null}
+        </span>
         <span className="flex-1" />
         {/* One main action for where the meeting stands; the rest is in the menu. */}
-        {meeting.status === 'done' ? (
-          <NextMeeting projectId={projectId} detail={detail} onOpen={onOpen} />
+        {meeting.status === 'live' ? (
+          <NextMeeting projectId={projectId} detail={detail} onOpen={onOpen} variant="outline" />
         ) : null}
         {canEdit ? (
           <>
@@ -163,9 +173,21 @@ function Loaded({
               </Button>
             ) : meeting.status === 'live' ? (
               <Button size="sm" onClick={finish}>
-                Terminer la réunion
+                {detail.attendees.length > 0 ? 'Terminer et envoyer' : 'Terminer la réunion'}
               </Button>
-            ) : null}
+            ) : (
+              <>
+                <NextMeeting
+                  projectId={projectId}
+                  detail={detail}
+                  onOpen={onOpen}
+                  variant="outline"
+                />
+                <Button variant="outline" size="sm" onClick={() => move.mutate({ status: 'live' })}>
+                  Rouvrir
+                </Button>
+              </>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={<Button variant="ghost" size="icon-sm" aria-label="Plus d’actions" />}
@@ -178,11 +200,6 @@ function Loaded({
                 </DropdownMenuItem>
                 {meeting.status === 'planned' ? (
                   <DropdownMenuItem onClick={finish}>Terminer sans démarrer</DropdownMenuItem>
-                ) : null}
-                {meeting.status === 'done' ? (
-                  <DropdownMenuItem onClick={() => move.mutate({ status: 'live' })}>
-                    Rouvrir la réunion
-                  </DropdownMenuItem>
                 ) : null}
                 {meeting.status === 'done' && detail.attendees.length > 0 ? (
                   <DropdownMenuItem onClick={() => setMinutes('send')}>
@@ -199,60 +216,55 @@ function Loaded({
         ) : null}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto @2xl:flex @2xl:overflow-hidden">
-        <article className="min-w-0 @2xl:flex-1 @2xl:overflow-y-auto">
-          <div className="mx-auto flex min-h-full max-w-[820px] flex-col px-5 py-7 sm:px-14">
-            <div className="border-b pb-5">
-              <TitleField
-                key={meeting.title}
-                value={meeting.title}
-                disabled={!canEdit}
-                onSave={(title) => rename.mutate(title)}
-              />
-              <p className="num mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground">
-                {whenLabel(meeting.startsAt, meeting.endsAt)}
-                {detail.series ? (
-                  <span className="flex items-center gap-1">
-                    <Repeat aria-hidden className="size-3.5" />
-                    {CADENCE_LABEL[detail.series.cadence]}
-                  </span>
-                ) : null}
-                {meeting.location ? (
-                  <span className="flex items-center gap-1">
-                    <MapPin aria-hidden className="size-3.5" />
-                    {meeting.location}
-                  </span>
-                ) : null}
-              </p>
-              <Attendees projectId={projectId} detail={detail} />
-            </div>
-
-            <section
-              aria-labelledby="meeting-notes"
-              className="meeting-notes flex min-h-72 flex-1 flex-col pt-5"
-            >
-              <h2 id="meeting-notes" className="sr-only">
-                Notes
-              </h2>
-              {live && synced ? (
-                <DocumentEditor live={live} canEdit={canEdit} fill />
-              ) : (
-                <div className="text-sm text-muted-foreground" aria-busy>
-                  Ouverture des notes…
-                </div>
-              )}
-            </section>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <article className="mx-auto flex min-h-full max-w-[760px] flex-col gap-7 px-5 pt-8 pb-16 sm:px-10">
+          <div>
+            <TitleField
+              key={meeting.title}
+              value={meeting.title}
+              disabled={!canEdit}
+              onSave={(title) => rename.mutate(title)}
+            />
+            <p className="num mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground">
+              {whenLabel(meeting.startsAt, meeting.endsAt)}
+              {detail.series ? (
+                <span className="flex items-center gap-1">
+                  <Repeat aria-hidden className="size-3.5" />
+                  {CADENCE_LABEL[detail.series.cadence]}
+                </span>
+              ) : null}
+              {meeting.location ? (
+                <span className="flex items-center gap-1">
+                  <MapPin aria-hidden className="size-3.5" />
+                  {meeting.location}
+                </span>
+              ) : null}
+            </p>
+            <Attendees projectId={projectId} detail={detail} />
           </div>
-        </article>
 
-        <aside
-          aria-label="Suivi de la réunion"
-          className="flex flex-none flex-col gap-6 border-t px-4 py-5 @2xl:w-[300px] @2xl:overflow-y-auto @2xl:border-t-0 @2xl:border-l @4xl:w-[360px]"
-        >
-          <Agenda projectId={projectId} detail={detail} />
-          <Decisions projectId={projectId} detail={detail} />
-          <Actions projectId={projectId} detail={detail} />
-        </aside>
+          <Carried projectId={projectId} detail={detail} />
+          {meeting.status === 'done' ? <Summary projectId={projectId} detail={detail} /> : null}
+          {detail.agenda.length > 0 || canEdit ? (
+            <Agenda projectId={projectId} detail={detail} />
+          ) : null}
+
+          <section
+            aria-labelledby="meeting-notes"
+            className="meeting-notes flex min-h-72 flex-1 flex-col"
+          >
+            <h2 id="meeting-notes" className="sr-only">
+              Notes
+            </h2>
+            {live && synced ? (
+              <DocumentEditor live={live} canEdit={canEdit} meeting={{ onItems: setItems }} fill />
+            ) : (
+              <div className="text-sm text-muted-foreground" aria-busy>
+                Ouverture des notes…
+              </div>
+            )}
+          </section>
+        </article>
       </div>
 
       <MeetingDialog
@@ -273,6 +285,14 @@ function Loaded({
     </div>
   )
 }
+
+const sentLabel = (iso: string) =>
+  new Date(iso).toLocaleString('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 
 /** "À venir", "En cours · 18 min", "À terminer" or "Terminée", read from the hours. */
 function StatusPill({ detail }: { detail: MeetingDetail }) {

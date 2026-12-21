@@ -191,6 +191,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     const assigneeId = linked ? linked.assigneeId : action.assigneeId
     return {
       id: action.id,
+      blockId: action.blockId,
       body: linked ? linked.title : action.body,
       assigneeId,
       assigneeName: person(assigneeId)?.name ?? null,
@@ -326,6 +327,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       })),
       decisions: decisionRows.map((row) => ({
         id: row.id,
+        blockId: row.blockId,
         body: row.body,
         authorId: row.authorId,
         authorName: person(row.authorId)?.name ?? null,

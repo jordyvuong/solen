@@ -204,6 +204,13 @@
       "when": 1797881585076,
       "tag": "0028_meeting_started",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797884105407,
+      "tag": "0029_meeting_note_blocks",
+      "breakpoints": true
     }
   ]
 }

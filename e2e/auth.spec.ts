@@ -1301,25 +1301,44 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await page.keyboard.type('Le client veut tester les casques.')
   await expect(page.getByRole('status')).toHaveText('Enregistré')
 
-  // A decision, and an action that becomes a real task, found on the board.
-  await page.getByRole('button', { name: 'Ajouter une décision' }).click()
-  await page.getByLabel('Ajouter une décision').fill('La recette est maintenue')
+  // Written in the notes only: D and A, outside the notes, open a new line of that kind at the
+  // end. There is no summary while the meeting is under way.
+  await page.getByRole('heading', { name: 'Ordre du jour' }).click()
+  await page.keyboard.press('a')
+  await page.keyboard.type('Réserver dix casques')
   await page.keyboard.press('Enter')
-  await expect(page.getByText('La recette est maintenue')).toBeVisible()
-  await page.getByRole('button', { name: 'Ajouter une action' }).click()
-  await page.getByLabel('Ajouter une action').fill('Préparer le procès-verbal')
   await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Créer la tâche' }).click()
-  const taskLink = page.getByRole('link', { name: /^RSW-\d+$/ })
-  await expect(taskLink).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Actions' })).toHaveCount(0)
+  await expect(page.getByRole('status').first()).toHaveText('Enregistré')
+  await page.reload()
+  await expect(editor.getByText('Réserver dix casques')).toBeVisible()
+  await page.getByRole('heading', { name: 'Ordre du jour' }).click()
+  await page.keyboard.press('d')
+  await page.keyboard.type('La recette est maintenue')
+  await page.getByRole('heading', { name: 'Ordre du jour' }).click()
+  await page.keyboard.press('a')
+  await page.keyboard.type('Préparer le procès-verbal')
+  await expect(page.getByRole('status').first()).toHaveText('Enregistré')
   await page.getByRole('button', { name: 'Démarrer la réunion' }).click()
   await expect(page.getByText(/^En cours/).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Démarrer la réunion' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Terminer la réunion' }).click()
-  await expect(page.getByRole('dialog').getByText('La recette est maintenue')).toBeVisible()
+  await page.getByRole('button', { name: 'Terminer et envoyer' }).click()
+  // The review: what the notes hold, with who and what task, set here.
+  const review = page.getByRole('dialog')
+  await expect(review.getByText('La recette est maintenue')).toBeVisible()
+  await review.getByRole('button', { name: 'Responsable : aucun' }).first().click()
+  await page.getByRole('menuitem', { name: 'Claire Dupont' }).click()
+  await review.getByRole('button', { name: 'Créer les tâches' }).click()
+  await expect(review.getByText(/^RSW-\d+$/)).toHaveCount(0)
   await page.getByRole('button', { name: /^Terminer et envoyer à/ }).click()
   await expect(page.getByText('Terminée')).toBeVisible()
-  await expect(page.getByText('Compte rendu envoyé', { exact: true })).toBeVisible()
+  // The summary is there once it is over, each decision leading back to its line.
+  await expect(
+    page.getByRole('region', { name: 'Décisions' }).getByText('La recette est maintenue'),
+  ).toBeVisible()
+  await expect(page.getByRole('link', { name: /^RSW-\d+$/ })).toHaveCount(2)
+  await expect(page.getByText(/^Compte rendu envoyé le/)).toBeVisible()
 
   // The next one, a week later: the people, the point left untreated and the action left undone.
   await page.getByRole('button', { name: 'Préparer la réunion suivante' }).click()
@@ -1356,7 +1375,7 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await expect(page.getByRole('button', { name: 'Réunion suivante' })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'La recette est maintenue' })).toBeVisible()
   await expect(editor.getByText('Le client veut tester les casques.')).toBeVisible()
   // Deleted without a question, undone from the toast; then from the common trash.
   const remove = async () => {
@@ -1367,7 +1386,7 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await remove()
   await page.getByRole('button', { name: /^Annuler/ }).click()
   // Back, and open again (the other meeting of the series has the same title).
-  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'La recette est maintenue' })).toBeVisible()
   await remove()
   await page.getByRole('link', { name: 'Corbeille', exact: true }).click()
   await page.getByRole('button', { name: 'Plus d’actions pour Point hebdo' }).click()
@@ -1376,9 +1395,12 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await page.getByRole('link', { name: 'Refonte du site web' }).first().click()
   await page.getByRole('link', { name: 'Comptes rendus', exact: true }).click()
   await page.getByRole('button', { name: /\d décisions?/ }).click()
-  await expect(page.getByText('La recette est maintenue')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'La recette est maintenue' })).toBeVisible()
 
-  await taskLink.click()
+  await page
+    .getByRole('link', { name: /^RSW-\d+$/ })
+    .last()
+    .click()
   await expect(page.getByText('Préparer le procès-verbal').first()).toBeVisible()
 
   // The calendar across projects: what is mine first, everything on demand, and the choice kept.

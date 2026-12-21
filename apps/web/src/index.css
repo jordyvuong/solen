@@ -302,6 +302,43 @@
   --level: 1.25em;
 }
 
+/* A decision or an action written in the notes (lib/meeting-schema.ts): a line with the
+   same mark as in the side panel, and a hint while it is empty. */
+.bn-container .meeting-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  width: 100%;
+}
+
+.bn-container .meeting-note-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 1.5em;
+}
+
+.bn-container .meeting-note-decision .meeting-note-mark {
+  color: var(--color-violet-400);
+}
+
+.bn-container .meeting-note-action .meeting-note-mark {
+  color: var(--color-emerald-400);
+}
+
+.bn-container .meeting-note-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.bn-container .meeting-note-text:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
 .bn-container .comment-mark {
   border-radius: 2px;
   background: color-mix(in oklab, var(--warning) 16%, transparent);
