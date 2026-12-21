@@ -11,7 +11,9 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { Assignee, Due } from '#components/meeting-sections'
 import { UserAvatar } from '#components/user-avatar'
+import { today, useActionEdit } from '#lib/meeting-actions'
 import { meetingRequests, meetingsKey, type MeetingDetail } from '#lib/meetings'
 import { errorMessage } from '#lib/messages'
 
@@ -41,7 +43,10 @@ export function MinutesDialog({
   const requests = meetingRequests(projectId, meeting.id)
   const queryClient = useQueryClient()
   const [chosen, setChosen] = useState(() => new Set(attendees.map((a) => a.userId)))
+  const { change, team } = useActionEdit(projectId, detail)
   const left = detail.actions.filter((action) => !action.done)
+  /** Lines of the notes the server has not kept yet: they have no row to give a task to. */
+  const saving = detail.actions.some((action) => action.id.startsWith('pending-'))
   const withoutOwner = left.filter((action) => !action.assigneeId).length
   const withoutTask = left.filter((action) => !action.task).length
 
@@ -115,7 +120,7 @@ export function MinutesDialog({
 
         <section
           aria-label="Contenu"
-          className="flex max-h-48 flex-col gap-3 overflow-y-auto text-sm"
+          className="flex max-h-64 flex-col gap-3 overflow-y-auto text-sm"
         >
           <div>
             <h3 className="mb-1 text-xs font-medium text-muted-foreground">
@@ -131,15 +136,28 @@ export function MinutesDialog({
             <h3 className="mb-1 text-xs font-medium text-muted-foreground">
               {plural(left.length, 'action à faire', 'actions à faire')}
             </h3>
-            <ul className="flex flex-col gap-1">
-              {left.map((action) => (
-                <li key={action.id}>
-                  {action.body}
-                  <span className="text-muted-foreground">
-                    {action.assigneeName ? ` · ${action.assigneeName}` : ' · sans responsable'}
-                  </span>
-                </li>
-              ))}
+            <ul className="flex flex-col">
+              {left.map((action) => {
+                const locked = Boolean(action.task) || action.id.startsWith('pending-')
+                const late = Boolean(action.dueDate) && action.dueDate! < today()
+                return (
+                  <li key={action.id} className="flex min-h-9 items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">{action.body}</span>
+                    <Assignee
+                      action={action}
+                      team={team}
+                      disabled={locked}
+                      onPick={(assigneeId) => change.mutate({ id: action.id, assigneeId })}
+                    />
+                    <Due
+                      action={action}
+                      late={late}
+                      disabled={locked}
+                      onChange={(dueDate) => change.mutate({ id: action.id, dueDate })}
+                    />
+                  </li>
+                )
+              })}
             </ul>
           </div>
         </section>
@@ -159,7 +177,7 @@ export function MinutesDialog({
                 <button
                   type="button"
                   className="underline underline-offset-4"
-                  disabled={makeTasks.isPending}
+                  disabled={makeTasks.isPending || saving}
                   onClick={() => makeTasks.mutate()}
                 >
                   Créer {withoutTask > 1 ? 'les tâches' : 'la tâche'}

@@ -117,10 +117,15 @@ export const meetingDecision = pgTable(
     meetingId: meetingId(),
     position: integer('position').notNull(),
     body: text('body').notNull(),
+    /** The block of the notes it is written in; none when typed in the side panel. */
+    blockId: text('block_id'),
     authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index('meeting_decision_meeting_id_idx').on(table.meetingId, table.position)],
+  (table) => [
+    index('meeting_decision_meeting_id_idx').on(table.meetingId, table.position),
+    uniqueIndex('meeting_decision_block_idx').on(table.meetingId, table.blockId),
+  ],
 )
 
 /**
@@ -135,6 +140,8 @@ export const meetingAction = pgTable(
     meetingId: meetingId(),
     position: integer('position').notNull(),
     body: text('body').notNull(),
+    /** The block of the notes it is written in; none when typed in the side panel. */
+    blockId: text('block_id'),
     assigneeId: text('assignee_id').references(() => user.id, { onDelete: 'set null' }),
     dueDate: date('due_date'),
     /** Ticked by hand while no task stands for it. */
@@ -145,5 +152,6 @@ export const meetingAction = pgTable(
   (table) => [
     index('meeting_action_meeting_id_idx').on(table.meetingId, table.position),
     index('meeting_action_task_id_idx').on(table.taskId),
+    uniqueIndex('meeting_action_block_idx').on(table.meetingId, table.blockId),
   ],
 )

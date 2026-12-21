@@ -85,6 +85,51 @@ export function meetingEnd(startsAt: Date, endsAt: Date | null): Date {
     : new Date(startsAt.getTime() + MEETING_MINUTES * 60_000)
 }
 
+/** The blocks of the notes that stand for a decision or an action (`@repo/meeting-blocks`). */
+export const MEETING_ITEM_BLOCKS = { decision: 'decision', action: 'action' } as const
+
+export interface NoteItem {
+  /** The id of the block in the notes: what ties the line to its row. */
+  blockId: string
+  kind: 'decision' | 'action'
+  /** What is written, whitespace collapsed and cut to what the list allows. */
+  text: string
+}
+
+/** The text of a block's inline content (links included). */
+function inlineText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content
+    .map((part: { type?: string; text?: string; content?: unknown }) =>
+      part.type === 'text' ? (part.text ?? '') : inlineText(part.content),
+    )
+    .join('')
+}
+
+/**
+ * The decisions and actions written in the notes, in reading order. A line without text yet
+ * is skipped, one too long is cut (the writer cannot be refused while typing).
+ */
+export function noteItemsOf(blocks: readonly DocumentBlock[]): NoteItem[] {
+  const items: NoteItem[] = []
+  const visit = (list: readonly DocumentBlock[]) => {
+    for (const block of list) {
+      const kind = Object.entries(MEETING_ITEM_BLOCKS).find(([, type]) => type === block.type)?.[0]
+      if (kind === 'decision' || kind === 'action') {
+        const text = inlineText((block as { content?: unknown }).content)
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, kind === 'decision' ? DECISION_MAX : ACTION_MAX)
+        if (text) items.push({ blockId: block.id, kind, text })
+      }
+      if (block.children) visit(block.children)
+    }
+  }
+  visit(blocks)
+  return items
+}
+
 /** The rhythm of a series of meetings. */
 export const MEETING_CADENCES = ['weekly', 'biweekly', 'monthly'] as const
 export type MeetingCadence = (typeof MEETING_CADENCES)[number]

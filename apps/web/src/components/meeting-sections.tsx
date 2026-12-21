@@ -1,4 +1,4 @@
-import { ACTION_MAX, AGENDA_ITEM_MAX, DECISION_MAX, MAX_MEETING_ITEMS } from '@repo/core'
+import { AGENDA_ITEM_MAX, MAX_MEETING_ITEMS } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
 import { Checkbox } from '@repo/ui/components/checkbox'
 import { DateField } from '@repo/ui/components/date-field'
@@ -18,6 +18,8 @@ import { Shortcut } from '#components/shortcut'
 import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
 import { useKeyShortcut } from '#lib/key-shortcut'
+import { temporary } from '#lib/meeting-notes'
+import { today, useActionEdit } from '#lib/meeting-actions'
 import {
   dayOf,
   meetingRequests,
@@ -35,7 +37,6 @@ const REMOVE =
   '-my-0.5 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
 
 const pending = (id: string) => id.startsWith('pending-')
-const temporary = () => `pending-${crypto.randomUUID()}`
 
 /** "Ajouter une décision" (D): a row that turns into an input; Enter adds, Escape closes. */
 function AddRow({
@@ -106,20 +107,31 @@ function AddRow({
 function Section({
   id,
   title,
+  count,
   aside,
+  plain,
   children,
 }: {
   id: string
   title: string
+  count?: string
   aside?: React.ReactNode
+  /** Outside the summary card: a heading of the page rather than a part of the card. */
+  plain?: boolean
   children: React.ReactNode
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="text-sm font-semibold">
+    <section aria-labelledby={id} className={cn('flex flex-col gap-1.5', !plain && 'px-4.5 py-4')}>
+      <div className="flex min-h-6 items-center gap-2">
+        <h2
+          id={id}
+          className={
+            plain ? 'text-base font-semibold' : 'text-[13px] font-semibold text-foreground-2'
+          }
+        >
           {title}
         </h2>
+        {count ? <span className="num text-[13px] text-muted-foreground">{count}</span> : null}
         {aside}
       </div>
       {children}
@@ -163,7 +175,7 @@ export function Agenda({ projectId, detail }: SectionProps) {
     (d, id) => ({ ...d, agenda: d.agenda.filter((i) => i.id !== id) }),
   )
   return (
-    <Section id="meeting-agenda" title="Ordre du jour">
+    <Section id="meeting-agenda" title="Ordre du jour" plain>
       <ul className="flex flex-col">
         {agenda.map((item) => (
           <li key={item.id} className={ROW}>
@@ -213,18 +225,37 @@ export function Agenda({ projectId, detail }: SectionProps) {
   )
 }
 
-export function Decisions({ projectId, detail }: SectionProps) {
-  const { meeting, decisions, canEdit } = detail
-  const requests = meetingRequests(projectId, meeting.id)
-  const add = useMeetingChange(
-    projectId,
-    meeting.id,
-    (body: string) => requests.add('decisions', { body }),
-    (d, body) => ({
-      ...d,
-      decisions: [...d.decisions, { id: temporary(), body, authorId: null, authorName: null }],
-    }),
+/** Brings the line of the notes a decision or an action was written in into view. */
+function showInNotes(blockId: string | null) {
+  if (!blockId) return
+  const block = document.querySelector(`[data-id="${CSS.escape(blockId)}"]`)
+  block?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+/**
+ * The summary of a finished meeting: decisions and actions as the notes say them, with what the text cannot say (who, when, which task).
+ */
+export function Summary({ projectId, detail }: SectionProps) {
+  const { decisions, actions, carried } = detail
+  if (decisions.length === 0 && actions.length === 0 && carried.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Aucune décision ni action notée pendant cette réunion.
+      </p>
+    )
+  }
+  return (
+    <div className="rounded-xl border">
+      <Decisions projectId={projectId} detail={detail} />
+      <div className="border-t" />
+      <Actions projectId={projectId} detail={detail} />
+    </div>
   )
+}
+
+function Decisions({ projectId, detail }: SectionProps) {
+  const { meeting, canEdit, decisions } = detail
+  const requests = meetingRequests(projectId, meeting.id)
   const drop = useMeetingChange(
     projectId,
     meeting.id,
@@ -232,20 +263,35 @@ export function Decisions({ projectId, detail }: SectionProps) {
     (d, id) => ({ ...d, decisions: d.decisions.filter((i) => i.id !== id) }),
   )
   return (
-    <Section id="meeting-decisions" title="Décisions">
+    <Section
+      id="meeting-decisions"
+      title="Décisions"
+      count={decisions.length ? String(decisions.length) : undefined}
+    >
       <ul className="flex flex-col">
         {decisions.map((decision) => (
           <li key={decision.id} className={ROW}>
-            <Flag aria-hidden className="mt-0.5 size-4 flex-none text-violet-400" />
+            <Flag aria-hidden className="mt-1 size-3.5 flex-none text-violet-400" />
             <div className="min-w-0 flex-1">
-              <p className="break-words">{decision.body}</p>
+              {decision.blockId ? (
+                <button
+                  type="button"
+                  title="Voir dans les notes"
+                  onClick={() => showInNotes(decision.blockId)}
+                  className="text-left break-words underline-offset-3 outline-none hover:underline focus-visible:underline"
+                >
+                  {decision.body}
+                </button>
+              ) : (
+                <p className="break-words">{decision.body}</p>
+              )}
               {decision.authorName ? (
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Proposée par {decision.authorName}
                 </p>
               ) : null}
             </div>
-            {canEdit && !pending(decision.id) ? (
+            {canEdit && !pending(decision.id) && !decision.blockId ? (
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -259,95 +305,16 @@ export function Decisions({ projectId, detail }: SectionProps) {
           </li>
         ))}
       </ul>
-      {decisions.length === 0 && !canEdit ? (
-        <p className="text-sm text-muted-foreground">Aucune décision.</p>
-      ) : null}
-      {canEdit ? (
-        <AddRow
-          label="Ajouter une décision"
-          keyName="D"
-          placeholder="Ce qui a été décidé"
-          limit={DECISION_MAX}
-          full={decisions.length >= MAX_MEETING_ITEMS}
-          onAdd={(body) => add.mutate(body)}
-        />
+      {decisions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Aucune décision notée.</p>
       ) : null}
     </Section>
   )
 }
 
-export function Actions({ projectId, detail }: SectionProps) {
-  const { meeting, actions, people, canEdit } = detail
-  const requests = meetingRequests(projectId, meeting.id)
-  const team = people.filter((person) => person.role !== 'guest')
-  const add = useMeetingChange(
-    projectId,
-    meeting.id,
-    (body: string) =>
-      requests.add('actions', { body, assigneeId: null, dueDate: null, done: false }),
-    (d, body) => ({
-      ...d,
-      actions: [
-        ...d.actions,
-        {
-          id: temporary(),
-          body,
-          assigneeId: null,
-          assigneeName: null,
-          assigneeImage: null,
-          dueDate: null,
-          done: false,
-          task: null,
-        },
-      ],
-    }),
-  )
-  const change = useMeetingChange(
-    projectId,
-    meeting.id,
-    ({ id, ...body }: { id: string } & Record<string, unknown>) =>
-      requests.change('actions', id, body),
-    (d, { id, ...body }) => ({
-      ...d,
-      actions: d.actions.map((a) => {
-        if (a.id !== id) return a
-        const assignee =
-          'assigneeId' in body ? (team.find((p) => p.id === body.assigneeId) ?? null) : undefined
-        return {
-          ...a,
-          ...(typeof body.done === 'boolean' && { done: body.done }),
-          ...('dueDate' in body && { dueDate: body.dueDate as string | null }),
-          ...(assignee !== undefined && {
-            assigneeId: assignee?.id ?? null,
-            assigneeName: assignee?.name ?? null,
-            assigneeImage: assignee?.image ?? null,
-          }),
-        }
-      }),
-    }),
-  )
-  // Once a task stands for the action, ticking it moves the task.
-  const tick = useMeetingChange(
-    projectId,
-    meeting.id,
-    ({ action, done }: { action: MeetingAction; done: boolean }) =>
-      action.task
-        ? api(`/projects/${projectId}/tasks/${action.task.id}`, {
-            method: 'PATCH',
-            body: { status: done ? 'done' : 'todo' },
-          })
-        : requests.change('actions', action.id, { done }),
-    (d, { action, done }) => ({
-      ...d,
-      actions: d.actions.map((a) => (a.id === action.id ? { ...a, done } : a)),
-    }),
-  )
-  const drop = useMeetingChange(
-    projectId,
-    meeting.id,
-    (id: string) => requests.drop('actions', id),
-    (d, id) => ({ ...d, actions: d.actions.filter((a) => a.id !== id) }),
-  )
+/** The actions an earlier meeting of the series left undone, to tick here or on their task. */
+export function Carried({ projectId, detail }: SectionProps) {
+  const { meeting } = detail
   // An action an earlier meeting left: ticked on its task, or on its own meeting.
   const tickCarried = useMeetingChange(
     projectId,
@@ -377,81 +344,19 @@ export function Actions({ projectId, detail }: SectionProps) {
         },
       },
     )
-  const makeTask = useMeetingChange(projectId, meeting.id, (id: string) => requests.makeTask(id))
-  const makeAll = useMeetingChange(projectId, meeting.id, () => requests.makeAllTasks())
-  const without = actions.filter((a) => !a.task && !pending(a.id)).length
-
+  if (detail.carried.length === 0) return null
   return (
-    <Section
-      id="meeting-actions"
-      title="Actions"
-      aside={
-        without > 1 && canEdit ? (
-          <Button variant="ghost" size="xs" onClick={() => makeAll.mutate()}>
-            <ListChecks aria-hidden />
-            Tout créer en tâches
-          </Button>
-        ) : null
-      }
-    >
-      {detail.carried.length > 0 ? (
-        <div className="mb-1">
-          <h3 className="text-xs text-muted-foreground">Reportées des réunions précédentes</h3>
-          <ul className="flex flex-col">
-            {detail.carried.map((action) => (
-              <li key={action.id} className={cn(ROW, 'flex-col gap-1')}>
-                <div className="flex w-full items-start gap-2.5">
-                  <Checkbox
-                    className="mt-0.5"
-                    aria-label={`Fait : ${action.body}`}
-                    checked={action.done}
-                    disabled={!detail.canPlan}
-                    onCheckedChange={(done) => carry(action, Boolean(done))}
-                  />
-                  <span
-                    className={cn(
-                      'min-w-0 flex-1 break-words',
-                      action.done && 'text-muted-foreground line-through',
-                    )}
-                  >
-                    {action.body}
-                  </span>
-                </div>
-                <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 pl-6.5 text-xs text-muted-foreground">
-                  <span>
-                    Du {dayOf(action.from.startsAt)} {monthOf(action.from.startsAt)}
-                  </span>
-                  {action.assigneeName ? <span>· {action.assigneeName}</span> : null}
-                  {action.dueDate ? (
-                    <span className="num">· pour le {formatDay(action.dueDate)}</span>
-                  ) : null}
-                  <span className="flex-1" />
-                  {action.task ? (
-                    <Link
-                      to="/projets/$projectId/taches"
-                      params={{ projectId }}
-                      search={{ tache: action.task.key }}
-                      className="rounded-md border px-2 py-0.5 text-xs font-medium text-foreground-2 hover:bg-foreground/5"
-                    >
-                      {action.task.key}
-                    </Link>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+    <Section id="meeting-carried" title="Reportées des réunions précédentes" plain>
       <ul className="flex flex-col">
-        {actions.map((action) => (
+        {detail.carried.map((action) => (
           <li key={action.id} className={cn(ROW, 'flex-col gap-1')}>
             <div className="flex w-full items-start gap-2.5">
               <Checkbox
                 className="mt-0.5"
                 aria-label={`Fait : ${action.body}`}
                 checked={action.done}
-                disabled={!canEdit || pending(action.id)}
-                onCheckedChange={(done) => tick.mutate({ action, done: Boolean(done) })}
+                disabled={!detail.canPlan}
+                onCheckedChange={(done) => carry(action, Boolean(done))}
               />
               <span
                 className={cn(
@@ -461,30 +366,15 @@ export function Actions({ projectId, detail }: SectionProps) {
               >
                 {action.body}
               </span>
-              {canEdit && !action.task && !pending(action.id) ? (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Retirer l’action : ${action.body}`}
-                  className={REMOVE}
-                  onClick={() => drop.mutate(action.id)}
-                >
-                  <X aria-hidden />
-                </Button>
-              ) : null}
             </div>
-            <div className="flex w-full flex-wrap items-center gap-1.5 pl-6.5">
-              <Assignee
-                action={action}
-                team={team}
-                disabled={!canEdit || Boolean(action.task) || pending(action.id)}
-                onPick={(assigneeId) => change.mutate({ id: action.id, assigneeId })}
-              />
-              <Due
-                action={action}
-                disabled={!canEdit || Boolean(action.task) || pending(action.id)}
-                onChange={(dueDate) => change.mutate({ id: action.id, dueDate })}
-              />
+            <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 pl-6.5 text-xs text-muted-foreground">
+              <span>
+                Du {dayOf(action.from.startsAt)} {monthOf(action.from.startsAt)}
+              </span>
+              {action.assigneeName ? <span>· {action.assigneeName}</span> : null}
+              {action.dueDate ? (
+                <span className="num">· pour le {formatDay(action.dueDate)}</span>
+              ) : null}
               <span className="flex-1" />
               {action.task ? (
                 <Link
@@ -495,33 +385,143 @@ export function Actions({ projectId, detail }: SectionProps) {
                 >
                   {action.task.key}
                 </Link>
-              ) : canEdit && !pending(action.id) ? (
-                <Button variant="outline" size="xs" onClick={() => makeTask.mutate(action.id)}>
-                  Créer la tâche
-                </Button>
               ) : null}
             </div>
           </li>
         ))}
       </ul>
-      {actions.length === 0 && !canEdit ? (
-        <p className="text-sm text-muted-foreground">Aucune action.</p>
-      ) : null}
-      {canEdit ? (
-        <AddRow
-          label="Ajouter une action"
-          keyName="A"
-          placeholder="Ce qui reste à faire"
-          limit={ACTION_MAX}
-          full={actions.length >= MAX_MEETING_ITEMS}
-          onAdd={(body) => add.mutate(body)}
-        />
+    </Section>
+  )
+}
+
+function Actions({ projectId, detail }: SectionProps) {
+  const { meeting, actions, canEdit } = detail
+  const requests = meetingRequests(projectId, meeting.id)
+  const { change, team } = useActionEdit(projectId, detail)
+  // Once a task stands for the action, ticking it moves the task.
+  const tick = useMeetingChange(
+    projectId,
+    meeting.id,
+    ({ action, done }: { action: MeetingAction; done: boolean }) =>
+      action.task
+        ? api(`/projects/${projectId}/tasks/${action.task.id}`, {
+            method: 'PATCH',
+            body: { status: done ? 'done' : 'todo' },
+          })
+        : requests.change('actions', action.id, { done }),
+    (d, { action, done }) => ({
+      ...d,
+      actions: d.actions.map((a) => (a.id === action.id ? { ...a, done } : a)),
+    }),
+  )
+  const drop = useMeetingChange(
+    projectId,
+    meeting.id,
+    (id: string) => requests.drop('actions', id),
+    (d, id) => ({ ...d, actions: d.actions.filter((a) => a.id !== id) }),
+  )
+  const makeTask = useMeetingChange(projectId, meeting.id, (id: string) => requests.makeTask(id))
+  const makeAll = useMeetingChange(projectId, meeting.id, () => requests.makeAllTasks())
+  const without = actions.filter((a) => !a.task && !pending(a.id)).length
+
+  const ticked = actions.filter((a) => a.done).length
+  return (
+    <Section
+      id="meeting-actions"
+      title="Actions"
+      count={actions.length ? `${ticked}/${actions.length} faites` : undefined}
+      aside={
+        canEdit && without > 1 ? (
+          <Button variant="ghost" size="xs" className="ml-auto" onClick={() => makeAll.mutate()}>
+            <ListChecks aria-hidden />
+            Tout créer en tâches
+          </Button>
+        ) : null
+      }
+    >
+      <ul className="flex flex-col">
+        {actions.map((action) => {
+          const locked = !canEdit || Boolean(action.task) || pending(action.id)
+          const late = !action.done && Boolean(action.dueDate) && action.dueDate! < today()
+          return (
+            <li key={action.id} className="group flex min-h-9 items-center gap-3 py-0.5 text-sm">
+              <Checkbox
+                aria-label={`Fait : ${action.body}`}
+                checked={action.done}
+                disabled={!canEdit || pending(action.id)}
+                onCheckedChange={(done) => tick.mutate({ action, done: Boolean(done) })}
+              />
+              {action.blockId ? (
+                <button
+                  type="button"
+                  title="Voir dans les notes"
+                  onClick={() => showInNotes(action.blockId)}
+                  className={cn(
+                    'min-w-0 flex-1 truncate text-left outline-none hover:underline focus-visible:underline',
+                    action.done && 'text-muted-foreground line-through',
+                  )}
+                >
+                  {action.body}
+                </button>
+              ) : (
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 truncate',
+                    action.done && 'text-muted-foreground line-through',
+                  )}
+                >
+                  {action.body}
+                </span>
+              )}
+              <Assignee
+                action={action}
+                team={team}
+                disabled={locked}
+                onPick={(assigneeId) => change.mutate({ id: action.id, assigneeId })}
+              />
+              <Due
+                action={action}
+                late={late}
+                disabled={locked}
+                onChange={(dueDate) => change.mutate({ id: action.id, dueDate })}
+              />
+              {action.task ? (
+                <Link
+                  to="/projets/$projectId/taches"
+                  params={{ projectId }}
+                  search={{ tache: action.task.key }}
+                  className="num text-xs text-foreground-2 underline decoration-border underline-offset-3 hover:decoration-current"
+                >
+                  {action.task.key}
+                </Link>
+              ) : canEdit && !pending(action.id) ? (
+                <Button variant="outline" size="xs" onClick={() => makeTask.mutate(action.id)}>
+                  Créer la tâche
+                </Button>
+              ) : null}
+              {canEdit && !action.task && !pending(action.id) && !action.blockId ? (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Retirer l’action : ${action.body}`}
+                  className={REMOVE}
+                  onClick={() => drop.mutate(action.id)}
+                >
+                  <X aria-hidden />
+                </Button>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+      {actions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Aucune action notée.</p>
       ) : null}
     </Section>
   )
 }
 
-function Assignee({
+export function Assignee({
   action,
   team,
   disabled,
@@ -574,18 +574,23 @@ function Assignee({
   )
 }
 
-function Due({
+export function Due({
   action,
+  late,
   disabled,
   onChange,
 }: {
   action: MeetingAction
+  late: boolean
   disabled: boolean
   onChange: (dueDate: string | null) => void
 }) {
   if (disabled) {
     return action.dueDate ? (
-      <span className="num w-20 text-xs text-muted-foreground">{formatDay(action.dueDate)}</span>
+      <span className={cn('num text-xs', late ? 'text-red-300' : 'text-muted-foreground')}>
+        {late ? 'En retard · ' : ''}
+        {formatDay(action.dueDate)}
+      </span>
     ) : null
   }
   return (
@@ -593,7 +598,10 @@ function Due({
       hideLabel
       label={`Échéance : ${action.body}`}
       placeholder="Échéance"
-      className="w-auto [&_button]:h-6 [&_button]:gap-1.5 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-1.5 [&_button]:text-xs dark:[&_button]:border-transparent dark:[&_button]:bg-transparent"
+      className={cn(
+        'w-auto [&_button]:h-6 [&_button]:gap-1.5 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-1.5 [&_button]:text-xs dark:[&_button]:border-transparent dark:[&_button]:bg-transparent',
+        late && '[&_button]:text-red-300',
+      )}
       value={action.dueDate ?? ''}
       onChange={(date) => onChange(date || null)}
     />

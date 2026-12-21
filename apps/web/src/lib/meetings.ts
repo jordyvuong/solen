@@ -44,6 +44,8 @@ export interface AgendaItem {
 
 export interface Decision {
   id: string
+  /** The block of the notes it is written in; none when typed in the panel. */
+  blockId: string | null
   body: string
   authorId: string | null
   authorName: string | null
@@ -51,6 +53,7 @@ export interface Decision {
 
 export interface MeetingAction {
   id: string
+  blockId: string | null
   body: string
   assigneeId: string | null
   assigneeName: string | null

@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { WebSocket } from 'ws'
 import * as Y from 'yjs'
 import { createDocumentSync, type DocumentSync } from '../src/document-sync'
+import { meetingNotesSchema } from '../src/meeting-notes'
 import { createRealtime, type Realtime } from '../src/realtime'
 import { APP_URL } from './env'
 import { addMember, ADMIN, createTestApp, setUp, signIn } from './harness'
@@ -815,5 +816,93 @@ describe('versions of the cahier des charges', () => {
       await compare(lea, '?base=not-an-id', 404)
       await compare(lea, `?base=${version.id}`, 200)
     })
+  })
+})
+
+describe('decisions and actions written in the notes of a meeting', () => {
+  afterEach(allClosed)
+  const notes = ServerBlockNoteEditor.create({ schema: meetingNotesSchema })
+
+  /** Writes a block of the given type at the end of the notes, as the editor would. */
+  function writeBlock(live: Open, type: string, id: string, text: string) {
+    const group = live.ydoc.getXmlFragment('prosemirror').get(0) as Y.XmlElement
+    const source = notes.blocksToYDoc([
+      { id, type, content: [{ type: 'text', text, styles: {} }] },
+    ] as never)
+    const [added] = (source.getXmlFragment('prosemirror').get(0) as Y.XmlElement).toArray()
+    group.insert(group.length, [(added as Y.XmlElement).clone()])
+  }
+
+  const open = async () => {
+    const created = await lea
+      .post(`/api/projects/${project.id}/meetings`)
+      .send({ title: 'Point hebdo', startsAt: '2026-12-03T10:00:00.000Z' })
+      .expect(201)
+    const meetingId = created.body.id as string
+    const [row] = await t.db
+      .select({ documentId: schema.meeting.documentId })
+      .from(schema.meeting)
+      .where(eq(schema.meeting.id, meetingId))
+    return { meetingId, documentId: row!.documentId }
+  }
+  const rows = async (meetingId: string) => ({
+    decisions: await t.db
+      .select()
+      .from(schema.meetingDecision)
+      .where(eq(schema.meetingDecision.meetingId, meetingId)),
+    actions: await t.db
+      .select()
+      .from(schema.meetingAction)
+      .where(eq(schema.meetingAction.meetingId, meetingId)),
+  })
+
+  it('makes a row of each, follows the text, and drops the row with its block', async () => {
+    const { meetingId, documentId } = await open()
+    // Typed in the side panel: no block, left alone by everything below.
+    await lea
+      .post(`/api/projects/${project.id}/meetings/${meetingId}/decisions`)
+      .send({ body: 'Saisie à droite' })
+      .expect(201)
+    t.published.length = 0
+    const live = await openLive(documentId, cookieOf(tom))
+    writeBlock(live, 'decision', 'blk-d', 'On garde la maquette B')
+    writeBlock(live, 'action', 'blk-a', 'Livrer la page')
+    await expect.poll(async () => (await rows(meetingId)).actions.length, { timeout: 6000 }).toBe(1)
+    let now = await rows(meetingId)
+    expect(now.decisions.map((r) => [r.body, r.blockId])).toEqual([
+      ['Saisie à droite', null],
+      ['On garde la maquette B', 'blk-d'],
+    ])
+    expect(now.decisions[1]?.authorId).not.toBeNull()
+    expect(now.actions[0]).toMatchObject({ body: 'Livrer la page', blockId: 'blk-a', done: false })
+    expect(
+      t.published.some(
+        (m) => m.message.type === 'meeting.changed' && m.message.meetingId === meetingId,
+      ),
+    ).toBe(true)
+
+    // The text is rewritten in the notes: the row follows, whoever it was given to.
+    const group = live.ydoc.getXmlFragment('prosemirror').get(0) as Y.XmlElement
+    const container = group
+      .toArray()
+      .find((el) => (el as Y.XmlElement).getAttribute('id') === 'blk-a')
+    const text = ((container as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlText
+    text.delete(0, text.length)
+    text.insert(0, 'Livrer la page d’accueil')
+    await expect
+      .poll(async () => (await rows(meetingId)).actions[0]?.body, { timeout: 6000 })
+      .toBe('Livrer la page d’accueil')
+
+    // The block goes: its row goes, the one typed aside stays.
+    const index = group
+      .toArray()
+      .findIndex((el) => (el as Y.XmlElement).getAttribute('id') === 'blk-d')
+    group.delete(index, 1)
+    await expect
+      .poll(async () => (await rows(meetingId)).decisions.length, { timeout: 6000 })
+      .toBe(1)
+    now = await rows(meetingId)
+    expect(now.decisions[0]?.body).toBe('Saisie à droite')
+    live.close()
   })
 })

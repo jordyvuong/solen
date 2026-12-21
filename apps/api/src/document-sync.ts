@@ -25,6 +25,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 import * as Y from 'yjs'
 import type { Auth } from './auth/auth'
 import { HttpError } from './http/errors'
+import { meetingNotesSchema, syncNoteItems } from './meeting-notes'
 import { loadProject } from './http/projects'
 import {
   authenticateSocket,
@@ -96,7 +97,7 @@ export function createDocumentSync({
   const budget = { ...DEFAULT_LIMITS, ...limits }
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES })
   const expectedOrigin = new URL(appUrl).origin
-  const blocks = ServerBlockNoteEditor.create()
+  const blocks = ServerBlockNoteEditor.create({ schema: meetingNotesSchema })
   const connections = new Map<WebSocket, { context: Context; canEdit: boolean }>()
   /** Which socket speaks for each presence entry (Yjs client id), per document. */
   const presence = new Map<string, Map<number, string>>()
@@ -303,6 +304,7 @@ export function createDocumentSync({
       .returning({
         organizationId: schema.document.organizationId,
         projectId: schema.document.projectId,
+        kind: schema.document.kind,
         revision: schema.document.revision,
         updatedAt: schema.document.updatedAt,
       })
@@ -316,6 +318,21 @@ export function createDocumentSync({
         updatedAt: saved.updatedAt.toISOString(),
         ...(client && { updatedByName: client.userName }),
       })
+      // The decisions and actions written in a meeting's notes are rows too.
+      if (saved.kind === 'minutes') {
+        try {
+          const meeting = await syncNoteItems(db, documentName, content, client?.userId ?? null)
+          if (meeting) {
+            publish(meeting.organizationId, {
+              type: 'meeting.changed',
+              projectId: meeting.projectId,
+              meetingId: meeting.id,
+            })
+          }
+        } catch (error) {
+          console.error(`document ${documentName}: decisions and actions not synced`, error)
+        }
+      }
     }
     if (compact) {
       // The pages still hold the old history: they must not merge it back.
