@@ -1312,8 +1312,14 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await page.getByRole('button', { name: 'Créer la tâche' }).click()
   const taskLink = page.getByRole('link', { name: /^RSW-\d+$/ })
   await expect(taskLink).toBeVisible()
+  await page.getByRole('button', { name: 'Démarrer la réunion' }).click()
+  await expect(page.getByText(/^En cours/).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Démarrer la réunion' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Terminer la réunion' }).click()
+  await expect(page.getByRole('dialog').getByText('La recette est maintenue')).toBeVisible()
+  await page.getByRole('button', { name: /^Terminer et envoyer à/ }).click()
   await expect(page.getByText('Terminée')).toBeVisible()
+  await expect(page.getByText('Compte rendu envoyé', { exact: true })).toBeVisible()
 
   // The next one, a week later: the people, the point left untreated and the action left undone.
   await page.getByRole('button', { name: 'Préparer la réunion suivante' }).click()

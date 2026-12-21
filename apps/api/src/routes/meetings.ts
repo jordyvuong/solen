@@ -25,6 +25,7 @@ import { z } from 'zod'
 import type { Tx } from '../http/audited'
 import { HttpError, parseBody } from '../http/errors'
 import { loadProject } from '../http/projects'
+import { sessionOf } from '../http/session'
 import { insertTasks } from '../http/tasks'
 import type { DocumentContext } from './documents'
 
@@ -85,7 +86,7 @@ const actionFields = z.object({
  * team writes, the direction reads, guests do not see the page.
  */
 export function registerMeetingRoutes(router: Router, context: DocumentContext) {
-  const { db, scope, audited, publish, notify } = context
+  const { db, scope, audited, publish, notify, enqueueEmail, appUrl } = context
 
   async function projectFor(res: Response, projectId: string) {
     const s = await scope(res)
@@ -301,7 +302,9 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
         endsAt: meeting.endsAt,
         location: meeting.location,
         status: meeting.status,
+        startedAt: meeting.startedAt,
         finishedAt: meeting.finishedAt,
+        minutesSentAt: meeting.minutesSentAt,
         createdBy: meeting.createdBy,
       },
       series,
@@ -369,6 +372,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
         startsAt: row.startsAt,
         endsAt: row.endsAt,
         status: row.status,
+        startedAt: row.startedAt,
         agenda: by(agenda, row.id),
         decisions: by(decisions, row.id),
         actions: by(actions, row.id),
@@ -584,6 +588,17 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     res.status(204).end()
   })
 
+  /** A zone the runtime knows, else UTC: the hours of the e-mail are told in the sender's. */
+  const knownZone = (zone: string | undefined) => {
+    try {
+      return zone
+        ? new Intl.DateTimeFormat('fr-FR', { timeZone: zone }).resolvedOptions().timeZone
+        : 'UTC'
+    } catch {
+      return 'UTC'
+    }
+  }
+
   router.post('/:projectId/meetings/:meetingId/status', async (req, res) => {
     const body = parseBody(z.object({ status: z.enum(MEETING_STATUSES) }), req.body)
     const { s, project, meeting } = await writableMeeting(
@@ -594,16 +609,114 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     if (!canMoveMeeting(meeting.status, body.status as MeetingStatus)) {
       throw new HttpError(409, 'invalid_transition')
     }
+    const now = new Date()
     await db
       .update(schema.meeting)
       .set(
         body.status === 'done'
-          ? { status: 'done', finishedAt: new Date(), finishedBy: s.userId }
-          : { status: 'planned', finishedAt: null, finishedBy: null },
+          ? { status: 'done', finishedAt: now, finishedBy: s.userId }
+          : body.status === 'live'
+            ? // Started, or reopened: the first start keeps its hour.
+              {
+                status: 'live',
+                startedAt: meeting.startedAt ?? now,
+                finishedAt: null,
+                finishedBy: null,
+              }
+            : { status: 'planned', startedAt: null, finishedAt: null, finishedBy: null },
       )
       .where(eq(schema.meeting.id, meeting.id))
     changed(s.organizationId, project.id, meeting.id)
     res.status(204).end()
+  })
+
+  /**
+   * Sends the minutes (decisions and actions left, never the notes) to some of the
+   * participants, as often as asked: the page shows who gets it before it goes. Answers
+   * how many mails were queued; none queued is an error, so nobody believes it left.
+   */
+  router.post('/:projectId/meetings/:meetingId/minutes', async (req, res) => {
+    const body = parseBody(
+      z.object({
+        userIds: z.array(z.string().min(1)).min(1).max(MAX_MEETING_ITEMS),
+        timeZone: z.string().max(64).optional(),
+      }),
+      req.body,
+    )
+    const { s, project, access } = await projectFor(res, req.params.projectId)
+    if (!canEditMeeting(access, { status: 'planned', createdBy: s.userId }, s.userId)) {
+      throw new HttpError(403, 'forbidden')
+    }
+    const meeting = await loadMeeting(project.id, req.params.meetingId)
+    const rows = await db
+      .select({
+        id: schema.user.id,
+        name: schema.user.name,
+        email: schema.user.email,
+        role: schema.projectMember.role,
+      })
+      .from(schema.meetingAttendee)
+      .innerJoin(schema.user, eq(schema.user.id, schema.meetingAttendee.userId))
+      .leftJoin(
+        schema.projectMember,
+        and(
+          eq(schema.projectMember.projectId, meeting.projectId),
+          eq(schema.projectMember.userId, schema.meetingAttendee.userId),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.meetingAttendee.meetingId, meeting.id),
+          inArray(schema.meetingAttendee.userId, body.userIds),
+        ),
+      )
+    // Only participants: the page cannot send the minutes to someone who was not there.
+    if (rows.length !== new Set(body.userIds).size) throw new HttpError(400, 'not_a_member')
+    const { decisions, actions } = await detail(project.id, project.code, meeting)
+    const left = actions.filter((action) => !action.done)
+    const timeZone = knownZone(body.timeZone)
+    const senderName = sessionOf(res).user.name
+    const results = await Promise.allSettled(
+      rows.map((person) =>
+        enqueueEmail({
+          template: 'meeting-minutes',
+          to: person.email,
+          data: {
+            name: person.name,
+            senderName,
+            projectName: project.name,
+            meetingTitle: meeting.title,
+            startsAt: meeting.startsAt.toISOString(),
+            endsAt: meeting.endsAt.toISOString(),
+            timeZone,
+            decisions: decisions.map((decision) => decision.body),
+            actions: left.map((action) => ({
+              body: action.body,
+              assigneeName: action.assigneeName,
+              dueDate: action.dueDate,
+              mine: action.assigneeId === person.id,
+            })),
+            // A guest does not see the meeting page: no link.
+            url:
+              person.role && person.role !== 'guest'
+                ? `${appUrl}/projets/${project.id}/comptes-rendus?reunion=${meeting.id}`
+                : null,
+          },
+        }),
+      ),
+    )
+    const sent = results.filter((result) => result.status === 'fulfilled').length
+    for (const result of results) {
+      if (result.status === 'rejected')
+        console.error('meeting minutes email not queued', result.reason)
+    }
+    if (sent === 0) throw new HttpError(502, 'email_unavailable')
+    await db
+      .update(schema.meeting)
+      .set({ minutesSentAt: new Date() })
+      .where(eq(schema.meeting.id, meeting.id))
+    changed(s.organizationId, project.id, meeting.id)
+    res.json({ sent, failed: rows.length - sent })
   })
 
   router.put('/:projectId/meetings/:meetingId/attendees', async (req, res) => {

@@ -43,6 +43,8 @@ export function createTestApp() {
   const storageJobs: { organizationId: string; startedBy: string }[] = []
   /** ClamAV stand-in: flags the EICAR test file, or is down when a test says so. */
   const antivirus = { down: false }
+  /** The mail queue, down when a test says so. */
+  const mailQueue = { down: false }
   const scanner: Scanner = {
     async scan(content) {
       const body = await text(content)
@@ -77,6 +79,7 @@ export function createTestApp() {
       audit,
       publish: (organizationId, message) => published.push({ organizationId, message }),
       enqueueEmail: async (job) => {
+        if (mailQueue.down) throw new Error('queue down')
         emails.push(job)
       },
       appUrl: APP_URL,
@@ -116,6 +119,7 @@ export function createTestApp() {
     },
     storageDir,
     antivirus,
+    mailQueue,
     /** Audit log entries, oldest first. */
     async auditLog() {
       return client<
@@ -139,6 +143,7 @@ export function createTestApp() {
       published.length = 0
       storageJobs.length = 0
       antivirus.down = false
+      mailQueue.down = false
       await client`truncate table "audit_log", "two_factor", "invitation", "member", "organization", "session", "account", "user" cascade`
       await redis.flushdb()
       rmSync(join(storageDir, 'projets'), { recursive: true, force: true })

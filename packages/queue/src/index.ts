@@ -99,6 +99,33 @@ export const emailJobSchema = z.discriminatedUnion('template', [
       url: z.url(),
     }),
   }),
+  /** To each participant of a meeting once it is over: what was decided and who does what. */
+  z.object({
+    template: z.literal('meeting-minutes'),
+    to: z.email(),
+    data: z.object({
+      name: z.string(),
+      senderName: z.string(),
+      projectName: z.string(),
+      meetingTitle: z.string(),
+      startsAt: z.string(),
+      endsAt: z.string(),
+      /** IANA zone the hours are told in (the sender's). */
+      timeZone: z.string(),
+      decisions: z.array(z.string()),
+      /** The actions left to do, `YYYY-MM-DD` due dates; `mine` for the recipient's own. */
+      actions: z.array(
+        z.object({
+          body: z.string(),
+          assigneeName: z.string().nullable(),
+          dueDate: z.string().nullable(),
+          mine: z.boolean(),
+        }),
+      ),
+      /** The meeting page; none for a guest, who does not see it. */
+      url: z.url().nullable(),
+    }),
+  }),
 ])
 
 export const storageMigrationJobSchema = z.object({

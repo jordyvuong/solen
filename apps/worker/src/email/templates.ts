@@ -15,7 +15,11 @@ const escapeHtml = (value: string) =>
     .replaceAll("'", '&#39;')
 
 /** Plain, light layout: email clients render dark themes unreliably. */
-function layout(paragraphs: string[], action: { label: string; url: string }, footer: string) {
+function layout(
+  paragraphs: string[],
+  action: { label: string; url: string } | null,
+  footer: string,
+) {
   const body = paragraphs
     .map((p) => `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#27272a">${p}</p>`)
     .join('')
@@ -24,10 +28,23 @@ function layout(paragraphs: string[], action: { label: string; url: string }, fo
 <table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:14px">
 <tr><td style="padding:28px">
 ${body}
-<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:10px 16px;border-radius:9px;background:#111113;color:#fafafa;font-size:14px;font-weight:500;text-decoration:none">${escapeHtml(action.label)}</a></p>
+${action ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:10px 16px;border-radius:9px;background:#111113;color:#fafafa;font-size:14px;font-weight:500;text-decoration:none">${escapeHtml(action.label)}</a></p>` : '<div style="height:8px"></div>'}
 <p style="margin:0;font-size:12px;line-height:1.6;color:#63636b">${footer}</p>
 </td></tr></table></body></html>`
 }
+
+const dayOf = (iso: string, timeZone: string) =>
+  new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone }).format(new Date(iso))
+const hourOf = (iso: string, timeZone: string) =>
+  new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit', timeZone })
+    .format(new Date(iso))
+    .replace(':', ' h ')
+    .replace(/ h 00$/, ' h')
+/** `2026-12-18` → « 18 déc. » (a calendar date has no zone). */
+const dueOf = (date: string) =>
+  new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  )
 
 export function renderEmail(job: EmailJob): RenderedEmail {
   switch (job.template) {
@@ -95,6 +112,49 @@ export function renderEmail(job: EmailJob): RenderedEmail {
           [`Bonjour ${escapeHtml(name)},`, escapeHtml(line), `« ${escapeHtml(comment)} »`],
           { label: 'Répondre', url },
           'Vous recevez ce message parce que votre nom est suivi d’un @ dans ce commentaire.',
+        ),
+      }
+    }
+    case 'meeting-minutes': {
+      const d = job.data
+      const when = `${dayOf(d.startsAt, d.timeZone)}, ${hourOf(d.startsAt, d.timeZone)} – ${hourOf(d.endsAt, d.timeZone)}`
+      const line = (a: (typeof d.actions)[number], withOwner: boolean) =>
+        `${a.body}${withOwner && a.assigneeName ? ` — ${a.assigneeName}` : ''}${a.dueDate ? ` (pour le ${dueOf(a.dueDate)})` : ''}`
+      const mine = d.actions.filter((a) => a.mine)
+      const others = d.actions.filter((a) => !a.mine)
+      const lists = [
+        { title: 'Décisions', items: d.decisions },
+        { title: 'À faire de votre côté', items: mine.map((a) => line(a, false)) },
+        {
+          title: mine.length ? 'Autres actions' : 'Actions',
+          items: others.map((a) => line(a, true)),
+        },
+      ].filter((list) => list.items.length > 0)
+      const intro = `${d.senderName} vous envoie le compte rendu de la réunion « ${d.meetingTitle} » du projet « ${d.projectName} » (${when}). Voici ce qu’il faut en retenir.`
+      const nothing = 'Aucune décision ni action n’a été notée.'
+      return {
+        subject: `Compte rendu : ${d.meetingTitle}`,
+        text: [
+          `Bonjour ${d.name},`,
+          intro,
+          ...(lists.length
+            ? lists.map((l) => `${l.title}\n${l.items.map((i) => `- ${i}`).join('\n')}`)
+            : [nothing]),
+          ...(d.url ? [`Ouvrir la réunion : ${d.url}`] : []),
+        ].join('\n\n'),
+        html: layout(
+          [
+            `Bonjour ${escapeHtml(d.name)},`,
+            escapeHtml(intro),
+            ...(lists.length
+              ? lists.map(
+                  (l) =>
+                    `<strong>${escapeHtml(l.title)}</strong><br>${l.items.map((i) => `• ${escapeHtml(i)}`).join('<br>')}`,
+                )
+              : [nothing]),
+          ],
+          d.url ? { label: 'Ouvrir la réunion', url: d.url } : null,
+          'Vous recevez ce message parce que vous participiez à cette réunion. Les notes restent dans Ariane.',
         ),
       }
     }

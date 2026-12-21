@@ -20,21 +20,32 @@ describe('meeting minutes', () => {
   })
 
   it('closes and reopens', () => {
+    expect(canMoveMeeting('planned', 'live')).toBe(true)
     expect(canMoveMeeting('planned', 'done')).toBe(true)
+    expect(canMoveMeeting('live', 'done')).toBe(true)
     expect(canMoveMeeting('done', 'planned')).toBe(true)
     expect(canMoveMeeting('done', 'done')).toBe(false)
   })
 
-  it('reads where a meeting stands from its hours', () => {
-    const meeting = {
-      status: 'planned',
-      startsAt: new Date('2026-12-03T10:00:00Z'),
-      endsAt: new Date('2026-12-03T10:30:00Z'),
-    } as const
+  it('reads where a meeting stands: started by someone, not by the clock', () => {
+    const meeting = { status: 'planned', startsAt: new Date('2026-12-03T10:00:00Z') } as const
     const at = (time: string) => meetingMoment(meeting, new Date(`2026-12-03T${time}:00Z`))
     expect(at('09:59')).toBe('upcoming')
-    expect(at('10:00')).toBe('live')
-    expect(at('10:30')).toBe('past')
+    expect(at('10:00')).toBe('due')
+    // Started early or late, it is under way until someone finishes it.
+    expect(meetingMoment({ ...meeting, status: 'live' }, new Date('2026-12-03T09:00:00Z'))).toBe(
+      'live',
+    )
+    expect(meetingMoment({ ...meeting, status: 'live' }, new Date('2026-12-03T17:59:00Z'))).toBe(
+      'live',
+    )
+    // Forgotten: started and never finished.
+    expect(
+      meetingMoment(
+        { ...meeting, status: 'live', startedAt: new Date('2026-12-03T10:05:00Z') },
+        new Date('2026-12-04T09:00:00Z'),
+      ),
+    ).toBe('overdue')
     expect(meetingMoment({ ...meeting, status: 'done' }, new Date())).toBe('done')
   })
 

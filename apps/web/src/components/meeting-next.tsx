@@ -62,7 +62,7 @@ export function NextMeeting({
 
   if (next) {
     return (
-      <Button size="sm" variant="outline" aria-keyshortcuts="S" onClick={() => onOpen(next.id)}>
+      <Button size="sm" aria-keyshortcuts="S" onClick={() => onOpen(next.id)}>
         <span className="max-sm:sr-only">Réunion suivante</span>
         <ArrowRight aria-hidden />
       </Button>
@@ -75,7 +75,6 @@ export function NextMeeting({
         render={
           <Button
             size="sm"
-            variant="outline"
             aria-keyshortcuts="S"
             aria-label="Préparer la réunion suivante"
             disabled={prepare.isPending}

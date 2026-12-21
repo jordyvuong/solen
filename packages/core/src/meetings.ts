@@ -5,7 +5,7 @@
 import { canEditDocuments, type DocumentBlock } from './documents'
 import type { OrgRole, ProjectRole } from './roles'
 
-export const MEETING_STATUSES = ['planned', 'done'] as const
+export const MEETING_STATUSES = ['planned', 'live', 'done'] as const
 export type MeetingStatus = (typeof MEETING_STATUSES)[number]
 
 export const ATTENDEE_STATUSES = ['invited', 'present', 'excused'] as const
@@ -26,7 +26,7 @@ export function minutesTemplate(): DocumentBlock[] {
   return [{ id: 'minutes-notes', type: 'paragraph', content: [], children: [] }]
 }
 
-/** A meeting is over once someone says so, and may be reopened. */
+/** Anyone who writes may start, finish or reopen a meeting at any time, early or late. */
 export function canMoveMeeting(from: MeetingStatus, to: MeetingStatus): boolean {
   return from !== to
 }
@@ -49,17 +49,25 @@ export function canEditMeeting(
   )
 }
 
+/** A started meeting nobody finished stops reading "En cours" after this long. */
+export const LIVE_MEETING_HOURS = 8
+
 /**
- * Where a meeting stands: nobody starts it (calls happen elsewhere), its hours say it.
- * Past its end and not closed, it waits to be.
+ * Where a meeting stands: someone starts it (the button, whenever the call really begins:
+ * early, late, or not at all) and finishes it. Planned, it is `upcoming` until its hour,
+ * then waits `due` to be started.
  */
 export function meetingMoment(
-  meeting: { status: MeetingStatus; startsAt: Date; endsAt: Date },
+  meeting: { status: MeetingStatus; startsAt: Date; startedAt?: Date | null },
   now: Date,
-): 'upcoming' | 'live' | 'past' | 'done' {
+): 'upcoming' | 'due' | 'live' | 'overdue' | 'done' {
   if (meeting.status === 'done') return 'done'
-  if (now < meeting.startsAt) return 'upcoming'
-  return now < meeting.endsAt ? 'live' : 'past'
+  if (meeting.status === 'live') {
+    // Nobody finished it: past a working day it is no longer "under way".
+    const since = (meeting.startedAt ?? meeting.startsAt).getTime()
+    return now.getTime() - since > LIVE_MEETING_HOURS * 3_600_000 ? 'overdue' : 'live'
+  }
+  return now < meeting.startsAt ? 'upcoming' : 'due'
 }
 
 /** Whole minutes since the meeting started (never negative). */
