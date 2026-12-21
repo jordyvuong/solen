@@ -111,6 +111,99 @@ describe('meetings', () => {
     ])
   })
 
+  it('sends the minutes to the chosen participants, never the notes, as often as asked', async () => {
+    const id = await meeting(lea)
+    await lea
+      .put(`${base()}/${id}/attendees`)
+      .send({
+        attendees: [
+          { userId: ids.lea, status: 'present' },
+          { userId: ids.tom, status: 'excused' },
+          { userId: ids.gil, status: 'invited' },
+        ],
+      })
+      .expect(204)
+    await lea.post(`${base()}/${id}/decisions`).send({ body: 'On garde B' }).expect(201)
+    await lea
+      .post(`${base()}/${id}/actions`)
+      .send({ body: 'Livrer', assigneeId: ids.tom, dueDate: '2026-12-10', done: false })
+      .expect(201)
+    const mails = () => t.emails.filter((job) => job.template === 'meeting-minutes')
+    t.emails.length = 0
+    const sent = await lea
+      .post(`${base()}/${id}/minutes`)
+      .send({ userIds: [ids.lea, ids.tom, ids.gil], timeZone: 'Europe/Paris' })
+      .expect(200)
+    expect(sent.body).toEqual({ sent: 3, failed: 0 })
+    const byAddress = Object.fromEntries(mails().map((job) => [job.to, job.data]))
+    expect(byAddress[TOM.email]).toMatchObject({
+      decisions: ['On garde B'],
+      actions: [{ body: 'Livrer', mine: true, assigneeName: 'Thomas Roux' }],
+      url: expect.stringContaining(`reunion=${id}`),
+    })
+    expect(byAddress[LEA.email]?.actions[0]?.mine).toBe(false)
+    // A guest cannot open the page: the mail carries no link.
+    expect(byAddress[GIL.email]?.url).toBeNull()
+    expect((await detail(lea, id)).meeting.minutesSentAt).not.toBeNull()
+
+    // Again, to one person only (a correction): the choice is theirs, there is no limit.
+    t.emails.length = 0
+    await lea
+      .post(`${base()}/${id}/minutes`)
+      .send({ userIds: [ids.tom] })
+      .expect(200)
+    expect(mails().map((job) => job.to)).toEqual([TOM.email])
+    // Only to people who were in the meeting.
+    await lea
+      .post(`${base()}/${id}/minutes`)
+      .send({ userIds: [ids.eve] })
+      .expect(400)
+    // Guests and the direction do not send.
+    await gil
+      .post(`${base()}/${id}/minutes`)
+      .send({ userIds: [ids.tom] })
+      .expect(404)
+    await eve
+      .post(`${base()}/${id}/minutes`)
+      .send({ userIds: [ids.tom] })
+      .expect(403)
+  })
+
+  it('does not say the minutes left when the mail queue is down', async () => {
+    const id = await meeting(lea)
+    await lea
+      .put(`${base()}/${id}/attendees`)
+      .send({ attendees: [{ userId: ids.tom, status: 'invited' }] })
+      .expect(204)
+    t.mailQueue.down = true
+    await lea
+      .post(`${base()}/${id}/minutes`)
+      .send({ userIds: [ids.tom] })
+      .expect(502)
+    expect((await detail(lea, id)).meeting.minutesSentAt).toBeNull()
+  })
+
+  it('starts a meeting whenever it really begins, even long before its hour', async () => {
+    const id = await meeting(lea)
+    await lea.post(`${base()}/${id}/status`).send({ status: 'live' }).expect(204)
+    const live = (await detail(lea, id)).meeting
+    expect(live.status).toBe('live')
+    const startedAt = live.startedAt
+    expect(startedAt).not.toBeNull()
+    // Finished, then reopened: it is under way again, from its first start.
+    await lea.post(`${base()}/${id}/status`).send({ status: 'done' }).expect(204)
+    await lea.post(`${base()}/${id}/status`).send({ status: 'live' }).expect(204)
+    expect((await detail(lea, id)).meeting).toMatchObject({
+      status: 'live',
+      startedAt,
+      finishedAt: null,
+    })
+    // Never started: it can still be finished (minutes written afterwards).
+    const late = await meeting(lea)
+    await lea.post(`${base()}/${late}/status`).send({ status: 'done' }).expect(204)
+    expect((await detail(lea, late)).meeting.startedAt).toBeNull()
+  })
+
   it('closes a meeting, and reopens it', async () => {
     const id = await meeting(tom)
     await lea.post(`${base()}/${id}/status`).send({ status: 'done' }).expect(204)

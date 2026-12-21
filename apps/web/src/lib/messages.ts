@@ -100,6 +100,8 @@ const AUTH_MESSAGES: Record<string, string> = {
   unsupported_media_type: 'Ce dépôt n’a pas pu être lu. Réessayez depuis Ariane.',
   too_deep: 'Les dossiers s’imbriquent sur douze niveaux au plus.',
   path_too_long: 'Ce chemin est trop long pour le disque : raccourcissez des noms de dossiers.',
+  email_unavailable:
+    'Les e-mails ne partent pas pour le moment : le compte rendu n’a pas été envoyé. Réessayez dans un instant.',
   bad_origin: 'Cette demande ne vient pas d’Ariane : elle a été refusée.',
   cannot_change_own_role: 'Un autre administrateur doit changer votre rôle.',
   last_admin: 'L’organisation garde toujours au moins un administrateur.',

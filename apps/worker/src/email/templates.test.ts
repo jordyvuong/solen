@@ -127,4 +127,39 @@ describe('renderEmail', () => {
     expect(email.text).toContain('tâche RSW-12 « Valider <la> maquette »')
     expect(email.html).toContain('Valider &lt;la&gt; maquette')
   })
+
+  it('sends the minutes of a meeting: decisions first, the recipient’s own actions apart', () => {
+    const data = {
+      name: 'Thomas',
+      senderName: 'Léa',
+      projectName: 'Refonte du site web',
+      meetingTitle: 'Point <hebdo>',
+      startsAt: '2026-12-03T13:00:00.000Z',
+      endsAt: '2026-12-03T14:30:00.000Z',
+      timeZone: 'Europe/Paris',
+      decisions: ['On garde la maquette B'],
+      actions: [
+        { body: 'Livrer la page', assigneeName: 'Thomas', dueDate: '2026-12-10', mine: true },
+        { body: 'Relire le texte', assigneeName: 'Ève', dueDate: null, mine: false },
+      ],
+      url: 'https://projets.example.com/projets/1/comptes-rendus?reunion=2',
+    }
+    const email = renderEmail({ template: 'meeting-minutes', to: 'tom@example.com', data })
+    expect(email.subject).toBe('Compte rendu : Point <hebdo>')
+    expect(email.text).toContain('jeudi 3 décembre 2026, 14 h – 15 h 30')
+    expect(email.text).toMatch(/Décisions\n- On garde la maquette B/)
+    expect(email.text).toMatch(/À faire de votre côté\n- Livrer la page \(pour le 10 déc\.\)/)
+    expect(email.text).toMatch(/Autres actions\n- Relire le texte — Ève/)
+    expect(email.text).toContain('Ouvrir la réunion : https://')
+    expect(email.html).toContain('Point &lt;hebdo&gt;')
+
+    // A guest does not see the meeting page: no link.
+    const guest = renderEmail({
+      template: 'meeting-minutes',
+      to: 'gil@client.example',
+      data: { ...data, url: null, decisions: [], actions: [] },
+    })
+    expect(guest.text).not.toContain('Ouvrir la réunion')
+    expect(guest.text).toContain('Aucune décision ni action')
+  })
 })

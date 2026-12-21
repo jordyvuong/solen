@@ -63,8 +63,12 @@ export const meeting = pgTable(
     /** A room, or the link of a call. */
     location: text('location'),
     status: text('status').$type<MeetingStatus>().notNull().default('planned'),
+    /** When someone pressed Start: the real hour, early or late. */
+    startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     finishedBy: text('finished_by').references(() => user.id, { onDelete: 'set null' }),
+    /** When the minutes went out by e-mail: they go out once (ADR 0009, point 8). */
+    minutesSentAt: timestamp('minutes_sent_at', { withTimezone: true }),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     /** In the trash: hidden everywhere, restorable for 30 days. */

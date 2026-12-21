@@ -1,4 +1,4 @@
-import { elapsedMinutes } from '@repo/core'
+import type { MeetingStatus } from '@repo/core'
 import { Button } from '@repo/ui/components/button'
 import {
   DropdownMenu,
@@ -16,6 +16,7 @@ import { toast } from 'sonner'
 import { showUndoToast } from '#components/undo-toast'
 import { DocumentEditor } from '#components/document-editor'
 import { MeetingDialog } from '#components/meeting-dialog'
+import { MinutesDialog } from '#components/meeting-minutes-dialog'
 import { NextMeeting } from '#components/meeting-next'
 import { Actions, Agenda, Decisions } from '#components/meeting-sections'
 import { UserAvatar } from '#components/user-avatar'
@@ -27,6 +28,7 @@ import {
   meetingsKey,
   meetingRequests,
   momentOf,
+  runningMinutes,
   useMeetingChange,
   whenLabel,
   type Attendee,
@@ -80,21 +82,34 @@ function Loaded({
   const requests = meetingRequests(projectId, meeting.id)
   const { live, synced, state } = useLiveDocument(meeting.documentId)
   const [editing, setEditing] = useState(false)
+  /** The review of the minutes: before finishing (and sending), or to send them again. */
+  const [minutes, setMinutes] = useState<'finish' | 'send' | null>(null)
 
-  const move = useMeetingChange(projectId, meeting.id, requests.status, (d, status) => ({
-    ...d,
-    meeting: {
-      ...d.meeting,
-      status,
-      finishedAt: status === 'done' ? new Date().toISOString() : null,
-    },
-  }))
+  const move = useMeetingChange(
+    projectId,
+    meeting.id,
+    ({ status }: { status: MeetingStatus }) => requests.status(status),
+    (d, { status }) => ({
+      ...d,
+      meeting: {
+        ...d.meeting,
+        status,
+        startedAt: status === 'planned' ? null : (d.meeting.startedAt ?? new Date().toISOString()),
+        finishedAt: status === 'done' ? new Date().toISOString() : null,
+      },
+    }),
+  )
   const rename = useMeetingChange(
     projectId,
     meeting.id,
     (title: string) => requests.update({ title }),
     (d, title) => ({ ...d, meeting: { ...d.meeting, title } }),
   )
+  /** Finishing: through the review of the minutes when people were there, else at once. */
+  function finish() {
+    if (detail.attendees.length > 0) setMinutes('finish')
+    else move.mutate({ status: 'done' })
+  }
   const remove = useMeetingChange(projectId, meeting.id, requests.remove)
   const queryClient = useQueryClient()
   /** To the trash at once, with a toast to undo (DESIGN.md: what can be undone asks nothing). */
@@ -127,21 +142,27 @@ function Loaded({
     <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-[52px] flex-none items-center gap-2.5 border-b px-4 sm:px-6">
         <StatusPill detail={detail} />
+        {meeting.minutesSentAt ? (
+          <span className="text-xs text-muted-foreground">Compte rendu envoyé</span>
+        ) : null}
         {canEdit ? (
           <span role="status" className="text-xs text-muted-foreground">
             {STATE_LABEL[state]}
           </span>
         ) : null}
         <span className="flex-1" />
-        <NextMeeting projectId={projectId} detail={detail} onOpen={onOpen} />
+        {/* One main action for where the meeting stands; the rest is in the menu. */}
+        {meeting.status === 'done' ? (
+          <NextMeeting projectId={projectId} detail={detail} onOpen={onOpen} />
+        ) : null}
         {canEdit ? (
           <>
-            {meeting.status === 'done' ? (
-              <Button size="sm" variant="outline" onClick={() => move.mutate('planned')}>
-                Rouvrir
+            {meeting.status === 'planned' ? (
+              <Button size="sm" onClick={() => move.mutate({ status: 'live' })}>
+                Démarrer la réunion
               </Button>
-            ) : momentOf(meeting, new Date()) !== 'upcoming' ? (
-              <Button size="sm" onClick={() => move.mutate('done')}>
+            ) : meeting.status === 'live' ? (
+              <Button size="sm" onClick={finish}>
                 Terminer la réunion
               </Button>
             ) : null}
@@ -155,6 +176,19 @@ function Loaded({
                 <DropdownMenuItem onClick={() => setEditing(true)}>
                   Modifier la réunion
                 </DropdownMenuItem>
+                {meeting.status === 'planned' ? (
+                  <DropdownMenuItem onClick={finish}>Terminer sans démarrer</DropdownMenuItem>
+                ) : null}
+                {meeting.status === 'done' ? (
+                  <DropdownMenuItem onClick={() => move.mutate({ status: 'live' })}>
+                    Rouvrir la réunion
+                  </DropdownMenuItem>
+                ) : null}
+                {meeting.status === 'done' && detail.attendees.length > 0 ? (
+                  <DropdownMenuItem onClick={() => setMinutes('send')}>
+                    {meeting.minutesSentAt ? 'Renvoyer le compte rendu' : 'Envoyer le compte rendu'}
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={deleteMeeting}>
                   Supprimer la réunion
@@ -227,6 +261,15 @@ function Loaded({
         open={editing}
         onOpenChange={setEditing}
       />
+      {minutes ? (
+        <MinutesDialog
+          projectId={projectId}
+          detail={detail}
+          finishing={minutes === 'finish'}
+          onClose={() => setMinutes(null)}
+          onFinish={() => move.mutate({ status: 'done' })}
+        />
+      ) : null}
     </div>
   )
 }
@@ -243,8 +286,8 @@ function StatusPill({ detail }: { detail: MeetingDetail }) {
   const moment = momentOf(meeting, now)
   const live = moment === 'live'
   const label = live
-    ? `En cours · ${elapsedMinutes(new Date(meeting.startsAt), now)} min`
-    : { upcoming: 'À venir', past: 'À terminer', done: 'Terminée' }[moment]
+    ? `En cours · ${runningMinutes(meeting, now)} min`
+    : { upcoming: 'À venir', due: 'À démarrer', overdue: 'À terminer', done: 'Terminée' }[moment]
   return (
     <span
       className={cn(

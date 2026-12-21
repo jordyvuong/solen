@@ -20,6 +20,8 @@ export interface MeetingSummary {
   startsAt: string
   endsAt: string
   status: MeetingStatus
+  /** When someone pressed Start. */
+  startedAt: string | null
   agenda: number
   decisions: number
   actions: number
@@ -80,7 +82,10 @@ export interface MeetingDetail {
     endsAt: string
     location: string | null
     status: MeetingStatus
+    startedAt: string | null
     finishedAt: string | null
+    /** When the minutes last went out by e-mail. */
+    minutesSentAt: string | null
     createdBy: string | null
   }
   /** The rhythm, if the meeting comes back. */
@@ -236,8 +241,16 @@ export const meetingRequests = (projectId: string, meetingId: string) => ({
     api(base(projectId, meetingId), { method: 'PATCH', body }),
   remove: () => api(base(projectId, meetingId), { method: 'DELETE' }),
   restore: () => api(`${base(projectId, meetingId)}/restore`, { method: 'POST' }),
-  status: (status: MeetingStatus) =>
-    api(`${base(projectId, meetingId)}/status`, { method: 'POST', body: { status } }),
+  status: (status: MeetingStatus, options: { send?: boolean } = {}) =>
+    api(`${base(projectId, meetingId)}/status`, {
+      method: 'POST',
+      body: {
+        status,
+        ...(options.send
+          ? { send: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
+          : {}),
+      },
+    }),
   attendees: (attendees: { userId: string; status: AttendeeStatus }[]) =>
     api(`${base(projectId, meetingId)}/attendees`, { method: 'PUT', body: { attendees } }),
   add: (list: 'agenda' | 'decisions' | 'actions', body: Record<string, unknown>) =>
@@ -257,6 +270,12 @@ export const meetingRequests = (projectId: string, meetingId: string) => ({
     }),
   makeTask: (actionId: string) =>
     api(`${base(projectId, meetingId)}/actions/${actionId}/task`, { method: 'POST' }),
+  /** Mails the minutes to these participants (any number of times); says how many left. */
+  sendMinutes: (userIds: string[]) =>
+    api<{ sent: number; failed: number }>(`${base(projectId, meetingId)}/minutes`, {
+      method: 'POST',
+      body: { userIds, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    }),
   makeAllTasks: () => api(`${base(projectId, meetingId)}/actions/tasks`, { method: 'POST' }),
 })
 
@@ -308,25 +327,32 @@ export function groupOf(meeting: MeetingSummary, now: Date): MeetingGroup {
 }
 
 export const momentOf = (
-  meeting: { status: MeetingStatus; startsAt: string; endsAt: string },
+  meeting: { status: MeetingStatus; startsAt: string; startedAt?: string | null },
   now: Date,
 ) =>
   meetingMoment(
     {
       status: meeting.status,
       startsAt: new Date(meeting.startsAt),
-      endsAt: new Date(meeting.endsAt),
+      startedAt: meeting.startedAt ? new Date(meeting.startedAt) : null,
     },
     now,
   )
+
+/** Minutes since someone pressed Start (the planned hour when the start was not recorded). */
+export const runningMinutes = (
+  meeting: { startedAt: string | null; startsAt: string },
+  now: Date,
+) => elapsedMinutes(new Date(meeting.startedAt ?? meeting.startsAt), now)
 
 /** What a meeting says of itself in the list. */
 export function summaryOf(meeting: MeetingSummary, now: Date) {
   const moment = momentOf(meeting, now)
   if (moment === 'live') {
-    return `En cours · ${elapsedMinutes(new Date(meeting.startsAt), now)} min`
+    return `En cours · ${runningMinutes(meeting, now)} min`
   }
-  if (moment === 'past') return 'À terminer'
+  if (moment === 'overdue') return 'À terminer'
+  if (moment === 'due') return 'À démarrer'
   const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
   if (moment === 'upcoming') {
     return `${timeOf(meeting.startsAt)} · ${meeting.agenda > 0 ? 'ordre du jour prêt' : 'à préparer'}`

@@ -1,0 +1,1 @@
+ALTER TABLE "meeting" ADD COLUMN "minutes_sent_at" timestamp with time zone;
