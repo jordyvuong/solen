@@ -224,7 +224,7 @@ export interface TaskChange {
 }
 
 /**
- * Applies a task change at once (optimistic, CLAUDE.md), sends it, and rolls
+ * Applies a task change at once (optimistic), sends it, and rolls
  * back with the API's reason if it is refused. Then the project refetches: its
  * tasks, and its criteria a task may have checked.
  */

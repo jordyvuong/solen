@@ -18,8 +18,8 @@ import { loadProject } from '../http/projects'
 import { namedIn, tellMentioned } from '../http/mentions'
 import { sessionOf } from '../http/session'
 import type { DocumentContext } from './documents'
+import { UUID } from '../http/ids'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const body = z.string().trim().min(1).max(DOCUMENT_COMMENT_MAX)
 const newThread = z.object({
   body,

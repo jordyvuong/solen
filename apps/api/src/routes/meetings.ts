@@ -16,7 +16,6 @@ import {
   MEETING_TITLE_MAX,
   minutesTemplate,
   taskKey,
-  type MeetingStatus,
 } from '@repo/core'
 import { schema } from '@repo/db'
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
@@ -28,6 +27,7 @@ import { loadProject } from '../http/projects'
 import { sessionOf } from '../http/session'
 import { insertTasks } from '../http/tasks'
 import type { DocumentContext } from './documents'
+import { UUID } from '../http/ids'
 
 type LinkedTask = {
   id: string
@@ -41,8 +41,6 @@ type LinkedTask = {
 
 /** Out of the trash: what every read of a meeting keeps to. */
 const kept = isNull(schema.meeting.deletedAt)
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const when = z
   .string()
@@ -608,7 +606,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       req.params.projectId,
       req.params.meetingId,
     )
-    if (!canMoveMeeting(meeting.status, body.status as MeetingStatus)) {
+    if (!canMoveMeeting(meeting.status, body.status)) {
       throw new HttpError(409, 'invalid_transition')
     }
     const now = new Date()
@@ -917,30 +915,32 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     res.status(204).end()
   })
 
-  /** Agenda, decisions and actions: the same three routes each (add at the end, change, remove). */
   /** The path of these routes is built, so Express cannot type its parameters. */
   const ids = (req: { params: unknown }) =>
     req.params as { projectId: string; meetingId: string; itemId: string }
 
-  function listRoutes<T extends z.ZodType>(
+  /**
+   * Agenda, decisions and actions: the same three routes each (add at the end, change, remove).
+   * The three tables share their columns, but Drizzle cannot type a write to a union of
+   * tables: hence `as never` on insert and update.
+   */
+  function listRoutes<C, U>(
     name: 'agenda' | 'decisions' | 'actions',
     table:
       typeof schema.meetingAgendaItem | typeof schema.meetingDecision | typeof schema.meetingAction,
-    fields: T,
     options: {
+      /** What adding a row takes: the text, the rest defaults. */
+      createFields: z.ZodType<C>
+      /** What a change may hold: any of the fields. */
+      changeFields: z.ZodType<U>
       /** What a new row holds beyond the fields. */
-      create: (body: z.infer<T>, userId: string) => Record<string, unknown>
-      check?: (projectId: string, body: Partial<z.infer<T>>) => Promise<void>
+      create: (body: C, userId: string) => Record<string, unknown>
+      check?: (projectId: string, body: C | U) => Promise<void>
     },
   ) {
     const base = `/:projectId/meetings/:meetingId/${name}`
     router.post(base, async (req, res) => {
-      const partial = (fields as unknown as z.ZodObject<z.ZodRawShape>).partial()
-      const required = Object.keys((fields as unknown as z.ZodObject<z.ZodRawShape>).shape)
-      const body = parseBody(partial, req.body) as Record<string, unknown>
-      // `done` and the optional links default; the text is required.
-      const first = required[0]!
-      if (body[first] === undefined) throw new HttpError(400, 'invalid_body')
+      const body = parseBody(options.createFields, req.body)
       const { s, project, meeting } = await writableMeeting(
         res,
         ids(req).projectId,
@@ -949,7 +949,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       if ((await count(name, meeting.id)) >= MAX_MEETING_ITEMS) {
         throw new HttpError(409, 'too_many_items')
       }
-      await options.check?.(project.id, body as Partial<z.infer<T>>)
+      await options.check?.(project.id, body)
       const [last] = await db
         .select({ position: sql<number>`coalesce(max(${table.position}), 0)::int` })
         .from(table)
@@ -961,7 +961,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
           projectId: project.id,
           meetingId: meeting.id,
           position: (last?.position ?? 0) + 1,
-          ...options.create(body as z.infer<T>, s.userId),
+          ...options.create(body, s.userId),
         } as never)
         .returning({ id: table.id })
       changed(s.organizationId, project.id, meeting.id)
@@ -969,17 +969,14 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     })
 
     router.patch(`${base}/:itemId`, async (req, res) => {
-      const body = parseBody(
-        (fields as unknown as z.ZodObject<z.ZodRawShape>).partial(),
-        req.body,
-      ) as Record<string, unknown>
+      const body = parseBody(options.changeFields, req.body)
       const { s, project, meeting } = await writableMeeting(
         res,
         ids(req).projectId,
         ids(req).meetingId,
       )
       if (!UUID.test(ids(req).itemId)) throw new HttpError(404, 'not_found')
-      await options.check?.(project.id, body as Partial<z.infer<T>>)
+      await options.check?.(project.id, body)
       const updated = await db
         .update(table)
         .set(body as never)
@@ -1005,7 +1002,9 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     })
   }
 
-  listRoutes('agenda', schema.meetingAgendaItem, agendaFields, {
+  listRoutes('agenda', schema.meetingAgendaItem, {
+    createFields: agendaFields.partial().required({ title: true }),
+    changeFields: agendaFields.partial(),
     create: (body) => ({
       title: body.title,
       presenterId: body.presenterId ?? null,
@@ -1013,10 +1012,14 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
     }),
     check: (projectId, body) => checkPeople(projectId, body.presenterId ? [body.presenterId] : []),
   })
-  listRoutes('decisions', schema.meetingDecision, decisionFields, {
+  listRoutes('decisions', schema.meetingDecision, {
+    createFields: decisionFields,
+    changeFields: decisionFields.partial(),
     create: (body, userId) => ({ body: body.body, authorId: userId }),
   })
-  listRoutes('actions', schema.meetingAction, actionFields, {
+  listRoutes('actions', schema.meetingAction, {
+    createFields: actionFields.partial().required({ body: true }),
+    changeFields: actionFields.partial(),
     create: (body) => ({
       body: body.body,
       assigneeId: body.assigneeId ?? null,

@@ -35,6 +35,7 @@ import {
   type LiveReader,
   type VersionRow,
 } from '../http/spec-versions'
+import { UUID } from '../http/ids'
 
 export interface VersionContext {
   db: Database
@@ -47,7 +48,6 @@ export interface VersionContext {
   liveDocument?: LiveReader
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const message = z
   .string()
   .trim()
