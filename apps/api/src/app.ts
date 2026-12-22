@@ -1,5 +1,5 @@
 import type { Scanner } from '@repo/storage'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database, StorageResolver } from '@repo/db'
 import type { EmailJob } from '@repo/queue'
@@ -126,10 +126,12 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
 
   if (webDir && existsSync(join(webDir, 'index.html'))) {
     app.use(express.static(webDir, { index: false, maxAge: '1y', immutable: true }))
-    // Single-page app: every other GET returns index.html, never cached.
+    // Single-page app: every other GET returns index.html, never cached by the
+    // browser. Read once: the build does not change while the server runs.
+    const indexHtml = readFileSync(join(webDir, 'index.html'))
     app.get('/{*path}', (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache')
-      res.sendFile(join(webDir, 'index.html'))
+      res.type('html').send(indexHtml)
     })
   }
 

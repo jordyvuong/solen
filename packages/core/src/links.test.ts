@@ -60,4 +60,23 @@ describe('pageTitle', () => {
     )
     expect(pageTitle('<p>no title</p>')).toBeNull()
   })
+
+  it('reads attributes in any order and quoted either way', () => {
+    expect(pageTitle(`<meta content="L'atelier" property='og:title'>`)).toBe("L'atelier")
+    expect(pageTitle('<meta data-property="og:title" content="no"><title>Yes</title>')).toBe('Yes')
+    expect(pageTitle('<title>Never closed')).toBeNull()
+  })
+
+  it('stays fast on a hostile page', () => {
+    // 256 KB is what the link check reads; one regular expression took seconds here.
+    for (const html of [
+      '<meta'.repeat(52_000),
+      '<title>'.repeat(37_000),
+      '<meta property="og:title"'.repeat(10_000),
+    ]) {
+      const start = Date.now()
+      expect(pageTitle(html)).toBeNull()
+      expect(Date.now() - start).toBeLessThan(500)
+    }
+  })
 })
