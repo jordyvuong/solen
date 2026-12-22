@@ -12,7 +12,7 @@ import { meQuery } from '#lib/session'
 
 export const Route = createFileRoute('/_app/compte/')({
   staticData: { title: 'Mon compte' },
-  head: () => ({ meta: [{ title: 'Profil · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Profil · Solen' }] }),
   component: Profile,
 })
 

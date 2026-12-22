@@ -85,7 +85,7 @@ export function MinutesDialog({
         <DialogHeader>
           <DialogTitle>{finishing ? 'Terminer la réunion' : 'Envoyer le compte rendu'}</DialogTitle>
           <DialogDescription>
-            Les décisions et les actions partent par e-mail. Les notes restent dans Ariane.
+            Les décisions et les actions partent par e-mail. Les notes restent dans Solen.
           </DialogDescription>
         </DialogHeader>
 
@@ -192,7 +192,7 @@ export function MinutesDialog({
             {guests.length === 1
               ? `${guests[0]!.name} est invité du projet`
               : `${guests.length} destinataires sont invités du projet`}{' '}
-            : le message part hors de l’équipe, sans lien vers Ariane.
+            : le message part hors de l’équipe, sans lien vers Solen.
           </p>
         ) : null}
 

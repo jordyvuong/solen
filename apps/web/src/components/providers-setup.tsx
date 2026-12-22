@@ -73,7 +73,7 @@ const GUIDES: Record<SignInProviderId, Guide> = {
     name: 'Autre SSO',
     hint: 'OpenID Connect',
     register: {
-      title: 'Déclarez Ariane dans votre fournisseur d’identité',
+      title: 'Déclarez Solen dans votre fournisseur d’identité',
       text: 'Keycloak, Authentik, Okta… Client confidentiel, flux « authorization code ». Adresse de redirection :',
     },
     fields: (origin) => [{ label: 'URI de redirection', value: callback(origin, 'oidc') }],
@@ -164,7 +164,7 @@ export function ProvidersSetup({
           </Step>
           <Step number={2} title="Renseignez les identifiants sur le serveur">
             <p className="text-[13px] text-muted-foreground">
-              Dans le fichier <code className="text-foreground-2">.env</code> d’Ariane, avec les
+              Dans le fichier <code className="text-foreground-2">.env</code> de Solen, avec les
               valeurs obtenues :
             </p>
             <CodeBlock key={selected} value={guide.env} />
@@ -176,7 +176,7 @@ export function ProvidersSetup({
               Le secret reste sur votre serveur : il n’est ni enregistré en base ni affiché ici.
             </p>
           </Step>
-          <Step number={3} title="Redémarrez Ariane, puis testez avec votre compte">
+          <Step number={3} title="Redémarrez Solen, puis testez avec votre compte">
             <p className="text-[13px] text-muted-foreground">
               Le bouton de connexion apparaît sur l’écran de connexion. Essayez-le dans une fenêtre
               privée.

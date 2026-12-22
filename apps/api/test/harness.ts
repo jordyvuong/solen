@@ -30,7 +30,7 @@ export function createTestApp() {
   const emails: EmailJob[] = []
   const audit = createAuditLogger(db)
   /** Project files of this test file, in a folder of its own. */
-  const storageDir = mkdtempSync(join(tmpdir(), 'ariane-files-'))
+  const storageDir = mkdtempSync(join(tmpdir(), 'solen-files-'))
   const storage = createLocalStorage(storageDir)
   const storageHost = {
     imposed: null,

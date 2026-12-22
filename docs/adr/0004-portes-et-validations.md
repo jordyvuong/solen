@@ -4,7 +4,7 @@ Date : 2026-11-29 · Statut : accepté
 
 ## Contexte
 
-Le différenciateur d'Ariane : « une phase ne se ferme que sur preuve ». Le cahier des charges fixe le cycle de vie d'un projet (brouillon, validé, en cours, recette, clôturé), les règles des portes de phase (critères cochés ou levés par le valideur, refus commenté, validation avec réserves) et le mode solo (auto-validation tracée). La maquette Validation montre l'examen d'une demande. Restaient à trancher : si et par qui le lancement est approuvé, comment se clôture un projet, qui peut valider une phase, et si l'on peut demander une validation avant que tout soit coché.
+Le différenciateur de Solen : « une phase ne se ferme que sur preuve ». Le cahier des charges fixe le cycle de vie d'un projet (brouillon, validé, en cours, recette, clôturé), les règles des portes de phase (critères cochés ou levés par le valideur, refus commenté, validation avec réserves) et le mode solo (auto-validation tracée). La maquette Validation montre l'examen d'une demande. Restaient à trancher : si et par qui le lancement est approuvé, comment se clôture un projet, qui peut valider une phase, et si l'on peut demander une validation avant que tout soit coché.
 
 ## Décisions
 

@@ -1,21 +1,30 @@
-import { cn } from '@repo/ui/lib/utils'
-
-/** The Ariane mark: a white "A" on the accent tile. */
+/** The Solen mark: three stepped bars on a dark tile (docs/brand/solen-icone.svg). */
 export function Logo({ size = 52, className }: { size?: number; className?: string }) {
   return (
-    <div
-      className={cn('flex flex-none items-center justify-center rounded-[14px] bg-info', className)}
-      style={{ width: size, height: size }}
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      className={className}
+      role="img"
+      aria-label="Solen"
     >
-      <svg
-        width={Math.round(size * 0.54)}
-        height={Math.round(size * 0.54)}
-        viewBox="0 0 24 24"
-        fill="#FFFFFF"
-        aria-hidden="true"
-      >
-        <path d="M12 2.5 3.5 21h3.6l1.7-4h6.4l1.7 4h3.6zM10.1 14 12 9.4l1.9 4.6z" />
-      </svg>
-    </div>
+      <rect width="48" height="48" rx="12.5" fill="#232327" />
+      <rect
+        x=".5"
+        y=".5"
+        width="47"
+        height="47"
+        rx="12"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeOpacity=".1"
+      />
+      <g transform="translate(24 24) scale(.72) translate(-24 -24)" fill="#FAFAFA">
+        <rect x="7" y="9" width="20" height="8" rx="4" fillOpacity=".42" />
+        <rect x="14" y="20" width="20" height="8" rx="4" fillOpacity=".75" />
+        <rect x="21" y="31" width="20" height="8" rx="4" />
+      </g>
+    </svg>
   )
 }

@@ -51,11 +51,11 @@ export function renderEmail(job: EmailJob): RenderedEmail {
     case 'invitation': {
       const { organizationName, inviterName, url } = job.data
       return {
-        subject: `${inviterName} vous invite à rejoindre ${organizationName} sur Ariane`,
-        text: `${inviterName} vous invite à rejoindre ${organizationName} sur Ariane.\n\nAccepter l'invitation : ${url}\n\nCe lien est valable 7 jours. Si vous ne vous attendiez pas à cette invitation, ignorez ce message.`,
+        subject: `${inviterName} vous invite à rejoindre ${organizationName} sur Solen`,
+        text: `${inviterName} vous invite à rejoindre ${organizationName} sur Solen.\n\nAccepter l'invitation : ${url}\n\nCe lien est valable 7 jours. Si vous ne vous attendiez pas à cette invitation, ignorez ce message.`,
         html: layout(
           [
-            `<strong>${escapeHtml(inviterName)}</strong> vous invite à rejoindre <strong>${escapeHtml(organizationName)}</strong> sur Ariane.`,
+            `<strong>${escapeHtml(inviterName)}</strong> vous invite à rejoindre <strong>${escapeHtml(organizationName)}</strong> sur Solen.`,
           ],
           { label: "Accepter l'invitation", url },
           'Ce lien est valable 7 jours. Si vous ne vous attendiez pas à cette invitation, ignorez ce message.',
@@ -154,7 +154,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
               : [nothing]),
           ],
           d.url ? { label: 'Ouvrir la réunion', url: d.url } : null,
-          'Vous recevez ce message parce que vous participiez à cette réunion. Les notes restent dans Ariane.',
+          'Vous recevez ce message parce que vous participiez à cette réunion. Les notes restent dans Solen.',
         ),
       }
     }
@@ -174,7 +174,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
     case 'reset-password': {
       const { name, url } = job.data
       return {
-        subject: 'Réinitialiser votre mot de passe Ariane',
+        subject: 'Réinitialiser votre mot de passe Solen',
         text: `Bonjour ${name},\n\nPour choisir un nouveau mot de passe : ${url}\n\nCe lien est valable 1 heure. Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.`,
         html: layout(
           [`Bonjour ${escapeHtml(name)},`, 'Vous avez demandé à réinitialiser votre mot de passe.'],
@@ -186,10 +186,10 @@ export function renderEmail(job: EmailJob): RenderedEmail {
     case 'magic-link': {
       const { name, url } = job.data
       return {
-        subject: 'Votre lien de connexion à Ariane',
+        subject: 'Votre lien de connexion à Solen',
         text: `Bonjour ${name},\n\nPour vous connecter : ${url}\n\nCe lien est valable 15 minutes et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message.`,
         html: layout(
-          [`Bonjour ${escapeHtml(name)},`, 'Voici votre lien de connexion à Ariane.'],
+          [`Bonjour ${escapeHtml(name)},`, 'Voici votre lien de connexion à Solen.'],
           { label: 'Me connecter', url },
           "Ce lien est valable 15 minutes et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message.",
         ),
@@ -200,7 +200,7 @@ export function renderEmail(job: EmailJob): RenderedEmail {
       const reason =
         'Votre compte est protégé par la double authentification : la connexion par lien n’est pas disponible. Connectez-vous avec votre mot de passe et votre code.'
       return {
-        subject: 'Connexion à Ariane : utilisez votre mot de passe',
+        subject: 'Connexion à Solen : utilisez votre mot de passe',
         text: `Bonjour ${name},\n\n${reason}\n\nSe connecter : ${url}\n\nSi vous n'avez rien demandé, ignorez ce message.`,
         html: layout(
           [`Bonjour ${escapeHtml(name)},`, reason],

@@ -37,7 +37,7 @@ export interface StorageView {
     bytes: number
   }[]
   disk: { totalBytes: number; freeBytes: number; nearlyFull: boolean } | null
-  /** Where the project folders are, readable without Ariane. */
+  /** Where the project folders are, readable without Solen. */
   path: string
   /** Largest file accepted: set by the host. */
   maxFileBytes: number
@@ -60,7 +60,7 @@ export const DRIVER_LABELS: Record<StorageDriver, string> = {
 }
 
 export const DRIVER_HINTS: Record<StorageDriver, string> = {
-  local: 'Les fichiers restent sur le serveur d’Ariane',
+  local: 'Les fichiers restent sur le serveur de Solen',
   s3: 'MinIO, OVH, Scaleway, AWS',
   webdav: 'Nextcloud, Synology, QNAP',
 }
@@ -172,7 +172,7 @@ const TEST_CAUSES: Record<string, string> = {
   unauthorized: 'identifiant ou mot de passe refusé.',
   bucket_not_found: 'ce bucket n’existe pas.',
   not_found: 'l’adresse ne mène à rien : vérifiez-la.',
-  blocked_address: 'l’hébergeur d’Ariane interdit les serveurs d’un réseau privé.',
+  blocked_address: 'l’hébergeur de Solen interdit les serveurs d’un réseau privé.',
   mismatch: 'le fichier relu n’est pas celui qui a été écrit.',
   unknown: 'le serveur a refusé sans dire pourquoi.',
 }

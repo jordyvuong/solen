@@ -7,12 +7,12 @@ describe('renderEmail', () => {
       template: 'invitation',
       to: 'marie@example.com',
       data: {
-        organizationName: 'Studio Ariane',
+        organizationName: 'Studio Solen',
         inviterName: 'Jordy',
         url: 'https://projets.example.com/invitation/abc',
       },
     })
-    expect(email.subject).toBe('Jordy vous invite à rejoindre Studio Ariane sur Ariane')
+    expect(email.subject).toBe('Jordy vous invite à rejoindre Studio Solen sur Solen')
     expect(email.text).toContain('https://projets.example.com/invitation/abc')
     expect(email.html).toContain('href="https://projets.example.com/invitation/abc"')
   })
@@ -26,7 +26,7 @@ describe('renderEmail', () => {
         url: 'https://projets.example.com/api/auth/magic-link/verify?token=t',
       },
     })
-    expect(email.subject).toBe('Votre lien de connexion à Ariane')
+    expect(email.subject).toBe('Votre lien de connexion à Solen')
     expect(email.text).toContain('15 minutes')
     expect(email.html).toContain(
       'href="https://projets.example.com/api/auth/magic-link/verify?token=t"',

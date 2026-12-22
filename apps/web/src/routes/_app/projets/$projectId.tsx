@@ -72,7 +72,7 @@ export const Route = createFileRoute('/_app/projets/$projectId')({
     }
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.crumb ?? 'Projet'} · Ariane` }],
+    meta: [{ title: `${loaderData?.crumb ?? 'Projet'} · Solen` }],
   }),
   notFoundComponent: ProjectNotFound,
   component: ProjectPage,
@@ -374,7 +374,7 @@ function PhaseMark({ status }: { status: PhaseStatus }) {
   )
 }
 
-const HIDE_KEY = (projectId: string) => `ariane.getting-started.${projectId}`
+const HIDE_KEY = (projectId: string) => `solen.getting-started.${projectId}`
 
 function readHidden(projectId: string) {
   try {

@@ -10,7 +10,7 @@ const alertVariants = cva(
         default: 'bg-card text-card-foreground',
         destructive:
           'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
-        // Ariane additions (not in shadcn): status colors of DESIGN.md.
+        // Solen additions (not in shadcn): status colors of DESIGN.md.
         warning:
           'border-warning/25 bg-warning/8 text-foreground-2 *:data-[slot=alert-description]:text-foreground-2 *:[svg]:text-warning',
         success:

@@ -15,8 +15,8 @@ describeStorage(
     const prefix = `tests/${randomUUID()}`
     const storage = createWebdavStorage({
       url: url!,
-      username: process.env.WEBDAV_TEST_USER ?? 'ariane',
-      password: process.env.WEBDAV_TEST_PASSWORD ?? 'ariane-secret',
+      username: process.env.WEBDAV_TEST_USER ?? 'solen',
+      password: process.env.WEBDAV_TEST_PASSWORD ?? 'solen-secret',
       prefix,
     })
     return {

@@ -1,14 +1,17 @@
-# Ariane
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/solen-logo-fond-sombre.svg" />
+    <img src="docs/brand/solen-logo-fond-clair.svg" alt="Solen" height="48" />
+  </picture>
+</h1>
 
 Plateforme open source de gestion de projets de A à Z, pour les PME et les indépendants. Un espace par projet, qui en couvre tout le cycle de vie : cahier des charges, comptes rendus, tâches, validations, fichiers et, en option, budget et achats. Elle s'installe chez vous, et vos fichiers restent sur le stockage de votre choix.
-
-> « Ariane » est un nom de code, en attendant le nom définitif.
 
 **Ce qui la distingue : une phase ne se ferme que sur preuve.** Chaque phase a ses critères, ses livrables et ses valideurs, et ne passe à la suivante qu'une fois validée et tracée. L'interface vise la rapidité : mises à jour immédiates, raccourcis clavier, palette de commandes (Ctrl K).
 
 ## Où en est le projet
 
-Version **0.2** publiée ([releases](https://github.com/jordyvuong/ariane/releases)). Disponible aujourd'hui :
+Version **0.2** publiée ([releases](https://github.com/jordyvuong/solen/releases)). Disponible aujourd'hui :
 
 - **Comptes et organisation** : inscription sur invitation, double authentification, connexion par lien, Google, Microsoft ou SSO (OpenID Connect), rôles, journal d'audit.
 - **Projets** : phases, équipes et rôles par projet, modèles, corbeille restaurable pendant 30 jours.
@@ -22,7 +25,7 @@ Version **0.2** publiée ([releases](https://github.com/jordyvuong/ariane/releas
 
 ## Installation
 
-Ariane s'installe avec Docker Compose, HTTPS automatique compris : voir [docs/installation.md](docs/installation.md).
+Solen s'installe avec Docker Compose, HTTPS automatique compris : voir [docs/installation.md](docs/installation.md).
 
 ## Développement
 
@@ -56,4 +59,4 @@ Le dépôt est un monorepo pnpm : `apps/web` (React), `apps/api` (Express), `app
 
 ## Licence
 
-[GNU AGPL v3](LICENSE). Vous pouvez utiliser, modifier et vendre un service fondé sur Ariane ; si vous le proposez en ligne à des tiers, vous devez publier vos modifications sous la même licence.
+[GNU AGPL v3](LICENSE). Vous pouvez utiliser, modifier et vendre un service fondé sur Solen ; si vous le proposez en ligne à des tiers, vous devez publier vos modifications sous la même licence.

@@ -17,7 +17,7 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute('/_auth/nouveau-mot-de-passe')({
   validateSearch: searchSchema,
-  head: () => ({ meta: [{ title: 'Nouveau mot de passe · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Nouveau mot de passe · Solen' }] }),
   component: ResetPassword,
 })
 

@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_app/parametres_/stockage')({
     if (context.me.role !== 'admin') throw redirect({ to: '/' })
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(storageQuery),
-  head: () => ({ meta: [{ title: 'Stockage · Paramètres · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Stockage · Paramètres · Solen' }] }),
   component: StorageSettings,
 })
 
@@ -215,7 +215,7 @@ function Location({ view, onChange }: { view: StorageView; onChange: () => void 
           </Button>
         </div>
         <div className="mt-2 text-xs text-muted-foreground">
-          Les fichiers y sont rangés par projet et restent lisibles sans Ariane.
+          Les fichiers y sont rangés par projet et restent lisibles sans Solen.
         </div>
       </div>
       {view.managedByEnv ? null : (

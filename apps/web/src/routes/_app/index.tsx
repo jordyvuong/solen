@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_app/')({
       context.queryClient.ensureQueryData(awaitingQuery),
       context.queryClient.ensureQueryData(assignedTasksQuery),
     ]),
-  head: () => ({ meta: [{ title: 'Ce qui m’attend · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Ce qui m’attend · Solen' }] }),
   component: Home,
 })
 

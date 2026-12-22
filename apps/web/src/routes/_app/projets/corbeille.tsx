@@ -115,7 +115,7 @@ export const Route = createFileRoute('/_app/projets/corbeille')({
     ...(typeof search.projet === 'string' && search.projet ? { projet: search.projet } : {}),
     ...(typeof search.q === 'string' && search.q ? { q: search.q } : {}),
   }),
-  head: () => ({ meta: [{ title: 'Corbeille · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Corbeille · Solen' }] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(trashQuery),
   component: TrashPage,
 })

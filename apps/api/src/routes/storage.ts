@@ -118,7 +118,7 @@ type TestResult = { ok: true } | { ok: false; step: 'write' | 'read' | 'remove';
 
 /** Writes, reads back and removes a small file: what the app will do with the storage. */
 async function testStorage(storage: Storage): Promise<TestResult> {
-  const key = `.ariane-test/${randomUUID()}`
+  const key = `.solen-test/${randomUUID()}`
   const content = randomUUID()
   let step: 'write' | 'read' | 'remove' = 'write'
   try {
@@ -261,7 +261,7 @@ export function storageRouter({
       .limit(5)
   }
 
-  /** Where the project folders are, readable without Ariane (the path an admin can browse). */
+  /** Where the project folders are, readable without Solen (the path an admin can browse). */
   function folderPath(storages: StorageResolver, driver: string, config: Record<string, unknown>) {
     const text = (value: unknown) => (typeof value === 'string' ? value : '')
     const join_ = (...parts: string[]) => parts.filter(Boolean).join('/')

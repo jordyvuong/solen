@@ -7,7 +7,7 @@ import { assignedTasksQuery } from '#lib/tasks'
 export const Route = createFileRoute('/_app/mes-taches')({
   staticData: { title: 'Mes tâches' },
   loader: ({ context }) => context.queryClient.ensureQueryData(assignedTasksQuery),
-  head: () => ({ meta: [{ title: 'Mes tâches · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Mes tâches · Solen' }] }),
   component: MyTasksPage,
 })
 

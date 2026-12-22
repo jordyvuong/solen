@@ -188,7 +188,7 @@ export function createDocumentSync({
 
   const hocuspocus = new Hocuspocus<Context>({
     quiet: true,
-    name: 'ariane',
+    name: 'solen',
     // Saved a second after the last keystroke, at the latest five seconds into a long burst.
     debounce: 1000,
     maxDebounce: 5000,

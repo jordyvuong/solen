@@ -65,7 +65,7 @@ export function AuthShell({
           <span aria-hidden="true" className="mr-[18px] hidden sm:inline">
             ·
           </span>
-          Ariane {__APP_VERSION__}
+          Solen {__APP_VERSION__}
         </span>
       </footer>
     </div>

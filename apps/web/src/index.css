@@ -1,4 +1,4 @@
-/* Thème Ariane pour shadcn/ui (Tailwind v4). Voir DESIGN.md. */
+/* Thème Solen pour shadcn/ui (Tailwind v4). Voir DESIGN.md. */
 @import 'tailwindcss';
 /* Animations des menus, fenêtres et panneaux shadcn */
 @import 'tw-animate-css';
@@ -45,7 +45,7 @@
   --input: rgba(0, 0, 0, 0.12);
   --ring: #2563eb;
   --radius: 0.625rem; /* 10 px : base de l'échelle des rayons de shadcn */
-  /* Mouvement (DESIGN.md) : pour les animations propres à Ariane, pas pour les composants shadcn */
+  /* Mouvement (DESIGN.md) : pour les animations propres à Solen, pas pour les composants shadcn */
   --duration-fast: 120ms;
   --duration-base: 180ms;
   --duration-slow: 240ms;

@@ -53,7 +53,7 @@ describe('two-factor authentication', () => {
       .post('/api/auth/two-factor/enable')
       .send({ password: ADMIN.password })
       .expect(200)
-    expect(res.body.totpURI).toMatch(/^otpauth:\/\/totp\/Ariane:/)
+    expect(res.body.totpURI).toMatch(/^otpauth:\/\/totp\/Solen:/)
     expect(res.body.backupCodes).toHaveLength(10)
     expect((await admin.get('/api/me')).body.security.twoFactorEnabled).toBe(false)
 

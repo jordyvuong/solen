@@ -10,5 +10,5 @@ test('renders in the dark theme by default', async ({ page }) => {
 test('an unknown address shows a French 404', async ({ page }) => {
   await page.goto('/nulle-part')
   await expect(page.getByRole('heading', { name: 'Page introuvable' })).toBeVisible()
-  await expect(page).toHaveTitle('Page introuvable · Ariane')
+  await expect(page).toHaveTitle('Page introuvable · Solen')
 })

@@ -25,7 +25,7 @@ interface CalendarSearch {
 }
 
 /** Whose calendar was last looked at, on this computer. */
-const SCOPE_KEY = 'ariane.calendar.scope'
+const SCOPE_KEY = 'solen.calendar.scope'
 type Scope = 'moi' | 'tout'
 
 const ALL = 'tous'
@@ -42,7 +42,7 @@ export const Route = createFileRoute('/_app/calendrier')({
     ...(typeof search.projet === 'string' && search.projet ? { projet: search.projet } : {}),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(calendarQuery),
-  head: () => ({ meta: [{ title: 'Calendrier · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Calendrier · Solen' }] }),
   component: CalendarPage,
 })
 

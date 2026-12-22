@@ -49,7 +49,7 @@ export const Route = createFileRoute('/_app/projets/$projectId_/validations/$gat
     }
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: `Validation · ${loaderData?.crumb ?? 'Projet'} · Ariane` }],
+    meta: [{ title: `Validation · ${loaderData?.crumb ?? 'Projet'} · Solen` }],
   }),
   component: ValidationPage,
 })

@@ -1,7 +1,7 @@
 # Caddy : HTTPS (certificat obtenu et renouvelé tout seul) et passage des requêtes à l'API.
-# L'adresse vient de ARIANE_DOMAIN dans deploy/.env. Les en-têtes de sécurité, eux, sont
+# L'adresse vient de SOLEN_DOMAIN dans deploy/.env. Les en-têtes de sécurité, eux, sont
 # posés par l'API : ils protègent aussi une installation derrière Apache ou Nginx.
-{$ARIANE_DOMAIN} {
+{$SOLEN_DOMAIN} {
 	encode zstd gzip
 
 	# L'interface, l'API et la connexion temps réel (/ws) passent par la même adresse.

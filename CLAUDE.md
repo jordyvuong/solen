@@ -1,6 +1,6 @@
-# CLAUDE.md — Ariane
+# CLAUDE.md — Solen
 
-Ariane (nom de code) : plateforme open source (AGPL v3) de gestion de projets de A à Z pour PME et indépendants. Un espace par projet : cahier des charges, comptes rendus, tâches, validation par étapes, fichiers chez le client, budget et achats en option, connecteurs (Slack, GitHub, Pennylane).
+Solen : plateforme open source (AGPL v3) de gestion de projets de A à Z pour PME et indépendants. Un espace par projet : cahier des charges, comptes rendus, tâches, validation par étapes, fichiers chez le client, budget et achats en option, connecteurs (Slack, GitHub, Pennylane).
 
 Le différenciateur est l'UX. Style visuel : `DESIGN.md`. Vue d'ensemble du code : `docs/architecture.md`. Décisions et leurs raisons : `docs/adr/`.
 
@@ -32,7 +32,7 @@ packages/core     règles métier pures, sans I/O (droits, portes de phase, noms
 packages/db       schéma Drizzle, migrations, traitements hors requête
 packages/storage  abstraction du stockage de fichiers, antivirus
 packages/queue    noms des files et schémas des tâches échangées API → worker
-packages/ui       composants shadcn adaptés au thème Ariane
+packages/ui       composants shadcn adaptés au thème Solen
 ```
 
 Les paquets internes s'appellent `@repo/*` (préfixe neutre, indépendant du nom final du produit).
@@ -73,10 +73,10 @@ pnpm install
 pnpm db:migrate               applique les migrations Drizzle
 pnpm dev                      web (5173, proxy /api et /ws vers 3000), api (3000), worker
 pnpm lint | pnpm typecheck | pnpm test | pnpm format   (les tests de l'API exigent docker compose)
-pnpm --filter @repo/web build && pnpm e2e   Playwright : l'API sert le build, le worker envoie à Mailpit (base ariane_e2e)
+pnpm --filter @repo/web build && pnpm e2e   Playwright : l'API sert le build, le worker envoie à Mailpit (base solen_e2e)
 pnpm db:generate              génère une migration après un changement de packages/db/src/schema/
 pnpm --filter @repo/api auth:generate   régénère le schéma Better Auth après un changement de plugins
-docker compose -f deploy/docker-compose.yml up -d   Ariane en production : `deploy/`, guide `docs/installation.md`
+docker compose -f deploy/docker-compose.yml up -d   Solen en production : `deploy/`, guide `docs/installation.md`
 ```
 
 ## Branches et versions

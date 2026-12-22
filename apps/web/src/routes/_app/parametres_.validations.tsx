@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/parametres_/validations')({
     if (context.me.role !== 'admin') throw redirect({ to: '/' })
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(validationsQuery),
-  head: () => ({ meta: [{ title: 'Validations · Paramètres · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Validations · Paramètres · Solen' }] }),
   component: ValidationsSettings,
 })
 

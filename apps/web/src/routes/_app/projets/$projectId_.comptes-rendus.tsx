@@ -55,7 +55,7 @@ export const Route = createFileRoute('/_app/projets/$projectId_/comptes-rendus')
     }
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: `Comptes rendus · ${loaderData?.crumb ?? 'Projet'} · Ariane` }],
+    meta: [{ title: `Comptes rendus · ${loaderData?.crumb ?? 'Projet'} · Solen` }],
   }),
   notFoundComponent: () => (
     <div className="px-7 py-10 text-sm text-muted-foreground">

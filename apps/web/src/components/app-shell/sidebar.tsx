@@ -98,16 +98,16 @@ export function Sidebar({
     >
       {collapsed ? (
         <div className="flex flex-col items-center gap-2 pb-3.5">
-          <Logo size={32} className="rounded-[9px]" />
+          <Logo size={32} />
           <span className="sr-only">{me.organization?.name}</span>
           {toggle}
         </div>
       ) : (
         <div className="flex items-center gap-2 px-0.5 pb-3.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5">
-            <Logo size={32} className="rounded-[9px]" />
+            <Logo size={32} />
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-semibold">{me.organization?.name ?? 'Ariane'}</p>
+              <p className="truncate text-sm font-semibold">{me.organization?.name ?? 'Solen'}</p>
               {me.organization ? (
                 <p className="truncate text-xs text-muted-foreground">
                   {memberCount(me.organization.memberCount)}

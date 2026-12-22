@@ -15,7 +15,7 @@ import { CommandPalette } from './command-palette'
 import { Sidebar } from './sidebar'
 import { TopBarSlotContext } from './top-bar-context'
 
-const SIDEBAR_KEY = 'ariane.sidebar'
+const SIDEBAR_KEY = 'solen.sidebar'
 
 function readSidebarPreference() {
   try {
@@ -158,7 +158,7 @@ export function AppShell({
                   <span
                     className={`hidden text-muted-foreground ${crumb ? '2xl:inline' : 'sm:inline'}`}
                   >
-                    {me.organization?.name ?? 'Ariane'} /{' '}
+                    {me.organization?.name ?? 'Solen'} /{' '}
                   </span>
                   {crumb && section ? (
                     // The project's name gives way first: the section stays whole.
@@ -234,7 +234,7 @@ export function AppShell({
           onToggleSidebar={toggleSidebar}
           onSignOut={onSignOut}
         />
-        {/* Ariane is always dark (index.html): no next-themes provider to read the theme from. */}
+        {/* Solen is always dark (index.html): no next-themes provider to read the theme from. */}
         <Toaster theme="dark" position="bottom-center" />
       </NewProjectProvider>
     </TooltipProvider>

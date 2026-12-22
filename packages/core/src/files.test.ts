@@ -115,7 +115,7 @@ describe('storage keys', () => {
   ])
   const file = { id: 'f1', name: 'accueil.png', deletedAt: null }
 
-  it('mirror the folders, readable without Ariane', () => {
+  it('mirror the folders, readable without Solen', () => {
     expect(dir).toBe('RSW Refonte du site web')
     expect(storageKey(dir, folders, { ...file, folderId: 'maq' })).toBe(
       'projets/RSW Refonte du site web/Livrables/Maquettes/accueil.png',

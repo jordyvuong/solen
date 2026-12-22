@@ -5,11 +5,11 @@ React, TanStack Router (routes fichiers sous `src/routes`), TanStack Query, Tail
 ## Composants (shadcn, style base-nova, sur Base UI)
 
 - Ajouter un composant : `pnpm --filter @repo/ui component <composant>` (le script corrige l'import de `cn` que le CLI écrit mal). Si la CLI veut écraser un composant déjà présent, elle s'arrête sans rien écrire : récupérer le fichier par `shadcn view` et n'adapter que ses imports.
-- **Ne pas retoucher les classes des composants shadcn.** Seuls les textes anglais lus par les lecteurs d'écran sont traduits (« Close » devient « Fermer »). Ariane s'adapte par les variables du thème (`src/index.css`) ; shadcn fait foi sur les dimensions, rayons et animations.
+- **Ne pas retoucher les classes des composants shadcn.** Seuls les textes anglais lus par les lecteurs d'écran sont traduits (« Close » devient « Fermer »). Solen s'adapte par les variables du thème (`src/index.css`) ; shadcn fait foi sur les dimensions, rayons et animations.
 - Base UI : `render={<Link … />}` au lieu de `asChild` (avec `nativeButton={false}` sur un `Button` rendu en lien), `onClick` sur les éléments de menu, `data-open` / `data-closed` pour les états. Les variantes `data-horizontal` et `data-vertical` sont définies dans `index.css` (Base UI pose `data-orientation`).
 - Champs (`packages/ui`) : `TextField` (sur `Field` et `InputGroup`), `CodeField` (code à 6 chiffres, envoie dès le sixième), `DateField`, `TimeField` (jamais le champ natif `type="time"`), `SuggestField` (texte libre avec suggestions).
 - Notifications brèves : Sonner (`toast`), monté dans la coque. Fichier en étiquette : `Attachment`. Un raccourci dans une ligne de `Command` va dans `CommandShortcut`.
-- Composants propres à Ariane (mise en page, logo, QR code, frise des phases) : écrits à la main. Icônes : `lucide-react` (version épinglée).
+- Composants propres à Solen (mise en page, logo, QR code, frise des phases) : écrits à la main. Icônes : `lucide-react` (version épinglée).
 - BlockNote (`components/document-editor.tsx`) apporte ses propres composants shadcn et son CSS arrive après le nôtre : un sélecteur qui le règle (`.bn-container`, `.bn-formatting-toolbar`) doit être plus précis que le sien.
 
 ## Pages et coque

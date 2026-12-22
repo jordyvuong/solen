@@ -847,7 +847,7 @@ export function registerFileRoutes(
       'Content-Disposition': contentDisposition(inline ? 'inline' : 'attachment', file.name),
       'X-Content-Type-Options': 'nosniff',
       // Nothing in a file runs: no scripts, no requests, even if a type was wrong.
-      // Shown only inside Ariane's own pages; an image also opens in a sandbox (the
+      // Shown only inside Solen's own pages; an image also opens in a sandbox (the
       // browser's PDF viewer does not work in one, and runs no page script anyway).
       'Content-Security-Policy': `default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'${pdf ? '' : '; sandbox'}`,
       // Other sites cannot embed it, even with the visitor's session.

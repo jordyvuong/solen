@@ -45,7 +45,7 @@ export default defineConfig({
         DATABASE_URL: E2E_DATABASE_URL,
         REDIS_URL: E2E_REDIS_URL,
         SMTP_URL,
-        MAIL_FROM: 'Ariane <ne-pas-repondre@ariane.local>',
+        MAIL_FROM: 'Solen <ne-pas-repondre@solen.local>',
         // As the API's: the worker moves files and reads the storage secrets.
         BETTER_AUTH_SECRET: 'Zq8vN2kL5xR1tW7yB4mC9pF3hJ6sD0gA',
         STORAGE_DIR: fileURLToPath(new URL('./test-results/storage', import.meta.url)),

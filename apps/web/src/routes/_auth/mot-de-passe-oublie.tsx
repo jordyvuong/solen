@@ -10,7 +10,7 @@ import { readForm, type FieldErrors } from '#lib/form'
 import { errorMessage, fields } from '#lib/messages'
 
 export const Route = createFileRoute('/_auth/mot-de-passe-oublie')({
-  head: () => ({ meta: [{ title: 'Mot de passe oublié · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Mot de passe oublié · Solen' }] }),
   component: ForgotPassword,
 })
 

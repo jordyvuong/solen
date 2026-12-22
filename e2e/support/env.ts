@@ -8,7 +8,7 @@ try {
 export const PORT = 4173
 export const APP_URL = `http://localhost:${PORT}`
 export const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL ?? 'postgres://ariane:ariane@localhost:5433/ariane_e2e'
+  process.env.E2E_DATABASE_URL ?? 'postgres://solen:solen@localhost:5433/solen_e2e'
 /** A Redis database of its own: the dev worker must not pick up the test emails. */
 export const E2E_REDIS_URL = process.env.E2E_REDIS_URL ?? 'redis://localhost:6380/2'
 export const SMTP_URL = process.env.SMTP_URL ?? 'smtp://localhost:1025'

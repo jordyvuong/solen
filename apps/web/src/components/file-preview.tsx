@@ -248,7 +248,7 @@ function Preview({
               <FileIcon file={file} className="size-12" />
               <p className="text-sm font-medium">Pas d’aperçu pour ce type de fichier</p>
               <p className="text-[13px] text-muted-foreground">
-                Ariane affiche les images et les PDF. Téléchargez-le pour l’ouvrir avec votre
+                Solen affiche les images et les PDF. Téléchargez-le pour l’ouvrir avec votre
                 application.
               </p>
               <Button onClick={() => download(downloadUrl)}>

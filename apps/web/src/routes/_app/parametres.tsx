@@ -48,7 +48,7 @@ export const Route = createFileRoute('/_app/parametres')({
       context.queryClient.ensureQueryData(securityQuery),
       context.queryClient.ensureQueryData(setupQuery),
     ]),
-  head: () => ({ meta: [{ title: 'Paramètres · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Paramètres · Solen' }] }),
   component: Settings,
 })
 

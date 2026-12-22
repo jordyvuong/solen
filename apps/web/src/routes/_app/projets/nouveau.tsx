@@ -59,7 +59,7 @@ export const Route = createFileRoute('/_app/projets/nouveau')({
     ])
     return { projects, source }
   },
-  head: () => ({ meta: [{ title: 'Nouveau projet · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Nouveau projet · Solen' }] }),
   component: NewProject,
 })
 

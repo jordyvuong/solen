@@ -15,7 +15,7 @@ import { meQuery, safeRedirect } from '#lib/session'
 // Reached after a correct password on an account with two-factor authentication.
 export const Route = createFileRoute('/_auth/verification')({
   validateSearch: z.object({ redirect: z.string().optional() }),
-  head: () => ({ meta: [{ title: 'Vérification · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Vérification · Solen' }] }),
   component: TwoFactor,
 })
 
