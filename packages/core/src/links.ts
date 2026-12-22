@@ -81,12 +81,44 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 }
 
+/**
+ * Each `<name …>` tag of a page, up to its `>`. Found with indexOf rather than one
+ * regular expression: a hostile page (thousands of "<meta" and no ">") would
+ * otherwise make the match quadratic and hold the server for seconds.
+ */
+function* tags(html: string, name: 'meta' | 'title') {
+  const start = new RegExp(`<${name}\\b`, 'gi')
+  for (let match = start.exec(html); match; match = start.exec(html)) {
+    const end = html.indexOf('>', match.index)
+    if (end === -1) return
+    yield { tag: html.slice(match.index, end + 1), end: end + 1 }
+    start.lastIndex = end + 1
+  }
+}
+
+/** The value of an attribute of one tag, between double or single quotes. */
+function attribute(tag: string, name: string): string | undefined {
+  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag)
+  return match ? (match[1] ?? match[2]) : undefined
+}
+
 /** The title of an HTML page: og:title, else <title>; null if none. */
 export function pageTitle(html: string): string | null {
-  const og =
-    /<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']*)["']/i.exec(html) ??
-    /<meta[^>]+content=["']([^"']*)["'][^>]*property=["']og:title["']/i.exec(html)
-  const raw = og?.[1] ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]
+  let raw: string | undefined
+  for (const { tag } of tags(html, 'meta')) {
+    if (attribute(tag, 'property')?.toLowerCase() !== 'og:title') continue
+    raw = attribute(tag, 'content')
+    if (raw !== undefined) break
+  }
+  if (raw === undefined) {
+    const open = tags(html, 'title').next().value
+    if (open) {
+      const close = /<\/title\s*>/gi
+      close.lastIndex = open.end
+      const match = close.exec(html)
+      if (match) raw = html.slice(open.end, match.index)
+    }
+  }
   if (!raw) return null
   const text = raw
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {

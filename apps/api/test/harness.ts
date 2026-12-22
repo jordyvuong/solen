@@ -24,7 +24,8 @@ const fastPasswordHasher = {
 }
 
 /** Full API (real Postgres and Redis) with emails captured instead of queued. */
-export function createTestApp() {
+/** `webDir`: a compiled interface to serve, for the tests of what the API serves besides /api. */
+export function createTestApp({ webDir }: { webDir?: string } = {}) {
   const { db, client } = createDb(TEST_DATABASE_URL)
   const redis = new Redis(TEST_REDIS_URL)
   const emails: EmailJob[] = []
@@ -72,6 +73,7 @@ export function createTestApp() {
   /** Realtime messages the API published, by organization. */
   const published: { organizationId: string; message: Record<string, unknown> }[] = []
   const app = createApp({
+    webDir,
     checks: {},
     auth: {
       auth,
