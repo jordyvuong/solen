@@ -1,6 +1,6 @@
 /**
- * Projects, phases and project teams (see "Utilisateurs et rôles", "Espace projet"
- * and "Cycle de vie d'un projet" in docs/cahier-des-charges.md). Pure functions.
+ * Projects, phases and project teams (see docs/adr/0003-projets-phases-et-equipes.md).
+ * Pure functions.
  */
 import { canSeeAllProjects, type OrgRole, type ProjectRole } from './roles'
 

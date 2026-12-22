@@ -1,5 +1,5 @@
 /**
- * Phase gate rules (see "Règles des portes de phase" in docs/cahier-des-charges.md).
+ * Phase gate rules: a phase closes on evidence (see docs/adr/0004-portes-et-validations.md).
  * Pure functions: no database, no network.
  */
 
