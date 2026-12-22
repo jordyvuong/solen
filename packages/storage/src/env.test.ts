@@ -17,7 +17,7 @@ describe('storageConfigFromEnv', () => {
         {
           STORAGE_DRIVER: 's3',
           S3_ENDPOINT: 'https://s3.example.com',
-          S3_BUCKET: 'ariane',
+          S3_BUCKET: 'solen',
           S3_ACCESS_KEY_ID: 'id',
           S3_SECRET_ACCESS_KEY: 'secret',
           STORAGE_PRIVATE_NETWORK: 'deny',
@@ -35,7 +35,7 @@ describe('storageConfigFromEnv', () => {
         {
           STORAGE_DRIVER: 'webdav',
           WEBDAV_URL: 'https://cloud.example.com/dav',
-          WEBDAV_USERNAME: 'ariane',
+          WEBDAV_USERNAME: 'solen',
           WEBDAV_PASSWORD: 'pw',
         },
         '/data',

@@ -6,7 +6,7 @@ Date : 2026-11-26 · Statut : accepté
 
 Le cahier des charges laissait ouverte la question « Multi-organisation dès la v0.1, ou une instance par client seulement ? ». Le mode par défaut est une installation par PME, mais le mode « Hébergé par toi » suppose d'accueillir plusieurs clients sur un même serveur.
 
-Une **organisation** est l'entreprise ou l'indépendant qui utilise Ariane : ses membres, ses projets, ses droits. Le client d'un projet (par exemple le commanditaire d'une vidéo) n'est pas une organisation : ses interlocuteurs sont des invités sur le projet. Une équipe interne n'en est pas une non plus.
+Une **organisation** est l'entreprise ou l'indépendant qui utilise Solen : ses membres, ses projets, ses droits. Le client d'un projet (par exemple le commanditaire d'une vidéo) n'est pas une organisation : ses interlocuteurs sont des invités sur le projet. Une équipe interne n'en est pas une non plus.
 
 ## Décisions
 
@@ -21,4 +21,4 @@ Une **organisation** est l'entreprise ou l'indépendant qui utilise Ariane : ses
 - Proposer l'hébergement de plusieurs clients ne demandera ni migration ni réécriture des requêtes.
 - Chaque nouvelle table métier doit porter `organization_id`, et chaque requête doit le filtrer : c'est vérifié en revue (modèle de PR) et par les tests de droits.
 - Créer un compte par un autre chemin que `provisionUser` est refusé par conception.
-- Plus tard : domaine autorisé par organisation (par exemple `@ariane.com`) pour l'entrée par Google ou Microsoft sans invitation.
+- Plus tard : domaine autorisé par organisation (par exemple `@exemple.fr`) pour l'entrée par Google ou Microsoft sans invitation.

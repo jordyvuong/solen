@@ -60,7 +60,7 @@ function get(
         lookup,
         signal,
         headers: {
-          'User-Agent': 'Ariane (vérification de lien)',
+          'User-Agent': 'Solen (vérification de lien)',
           Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
         },
       },

@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_auth/connexion')({
   beforeLoad: ({ context }) => {
     if (context.instance.needsSetup) throw redirect({ to: '/installation' })
   },
-  head: () => ({ meta: [{ title: 'Connexion · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Connexion · Solen' }] }),
   component: SignIn,
 })
 

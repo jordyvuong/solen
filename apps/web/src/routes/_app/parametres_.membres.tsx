@@ -58,7 +58,7 @@ export const Route = createFileRoute('/_app/parametres_/membres')({
     if (context.me.role !== 'admin') throw redirect({ to: '/' })
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(membersQuery),
-  head: () => ({ meta: [{ title: 'Membres · Paramètres · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Membres · Paramètres · Solen' }] }),
   component: MembersSettings,
 })
 

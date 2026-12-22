@@ -5,7 +5,7 @@ import { useKeyShortcut } from './key-shortcut'
 // enough to give it a column (narrower, it is a tab). Kept in the browser (it is a way
 // of reading, not a fact about the document), and shared by the page, the key P and Ctrl K.
 
-const KEY = 'ariane.spec-plan'
+const KEY = 'solen.spec-plan'
 const listeners = new Set<() => void>()
 
 const read = () => {

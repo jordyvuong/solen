@@ -1,15 +1,15 @@
 # Services de développement : Postgres, Redis, Mailpit et l'antivirus ClamAV.
 # Ports hôte décalés (5433, 6380) pour ne pas entrer en conflit avec une installation locale.
-name: ariane-dev
+name: solen-dev
 
 services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-ariane}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ariane}
-      POSTGRES_DB: ${POSTGRES_DB:-ariane}
+      POSTGRES_USER: ${POSTGRES_USER:-solen}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solen}
+      POSTGRES_DB: ${POSTGRES_DB:-solen}
     ports:
       - '127.0.0.1:5433:5432'
     volumes:
@@ -81,7 +81,7 @@ services:
     image: rclone/rclone:1.76
     restart: unless-stopped
     command:
-      ['serve', 'webdav', '/data', '--addr', ':9200', '--user', 'ariane', '--pass', 'ariane-secret']
+      ['serve', 'webdav', '/data', '--addr', ':9200', '--user', 'solen', '--pass', 'solen-secret']
     ports:
       - '127.0.0.1:9200:9200'
     tmpfs:

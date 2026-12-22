@@ -57,7 +57,7 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i
 /**
  * A name that is safe on every disk and NAS, or null if nothing is left: the
  * forbidden characters become "-", leading dots go (they would hide the file and
- * clash with Ariane's own ".versions"), trailing dots and spaces too (Windows),
+ * clash with Solen's own ".versions"), trailing dots and spaces too (Windows),
  * and a long name is cut, keeping its extension.
  */
 export function cleanFileName(input: string): string | null {

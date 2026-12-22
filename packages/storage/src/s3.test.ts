@@ -10,10 +10,10 @@ import { createS3Storage } from './s3'
  */
 const endpoint = process.env.S3_TEST_ENDPOINT
 
-const bucket = process.env.S3_TEST_BUCKET ?? 'ariane-test'
+const bucket = process.env.S3_TEST_BUCKET ?? 'solen-test'
 const credentials = {
-  accessKeyId: process.env.S3_TEST_ACCESS_KEY ?? 'ariane',
-  secretAccessKey: process.env.S3_TEST_SECRET_KEY ?? 'ariane-secret',
+  accessKeyId: process.env.S3_TEST_ACCESS_KEY ?? 'solen',
+  secretAccessKey: process.env.S3_TEST_SECRET_KEY ?? 'solen-secret',
 }
 
 let bucketReady: Promise<unknown> | undefined

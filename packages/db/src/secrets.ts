@@ -13,7 +13,7 @@ const VERSION = 'v1'
 
 function keyOf(serverSecret: string) {
   return Buffer.from(
-    hkdfSync('sha256', serverSecret, Buffer.alloc(0), `ariane:secrets:${VERSION}`, 32),
+    hkdfSync('sha256', serverSecret, Buffer.alloc(0), `solen:secrets:${VERSION}`, 32),
   )
 }
 

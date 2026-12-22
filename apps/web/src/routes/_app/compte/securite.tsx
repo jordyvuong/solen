@@ -24,7 +24,7 @@ import { meQuery } from '#lib/session'
 
 export const Route = createFileRoute('/_app/compte/securite')({
   staticData: { title: 'Mon compte' },
-  head: () => ({ meta: [{ title: 'Connexion et sécurité · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Connexion et sécurité · Solen' }] }),
   component: Security,
 })
 
@@ -52,7 +52,7 @@ function Security() {
       {me.security.twoFactorSetupRequired ? (
         <FormMessage>
           {me.organization?.name ?? 'Votre organisation'} exige la double authentification.
-          Activez-la pour accéder à Ariane.
+          Activez-la pour accéder à Solen.
         </FormMessage>
       ) : null}
       <SettingsSection title="Connexion">

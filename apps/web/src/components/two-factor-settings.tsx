@@ -267,8 +267,8 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
           nativeButton={false}
           render={
             <a
-              href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Codes de secours Ariane\n\n${text}\n`)}`}
-              download="ariane-codes-de-secours.txt"
+              href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Codes de secours Solen\n\n${text}\n`)}`}
+              download="solen-codes-de-secours.txt"
             />
           }
         >

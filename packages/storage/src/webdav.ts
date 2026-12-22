@@ -15,7 +15,7 @@ import { assertKey, FileTooLargeError, StorageNotFoundError } from './keys'
 import { guardedLookup } from './network'
 
 export interface WebdavConfig {
-  /** Root of the share, e.g. `https://cloud.example.com/remote.php/dav/files/ariane`. */
+  /** Root of the share, e.g. `https://cloud.example.com/remote.php/dav/files/solen`. */
   url: string
   username: string
   password: string
@@ -71,7 +71,7 @@ export function createWebdavStorage(config: WebdavConfig): Storage {
       const target = pathOf(key)
       const temp = pathOf(`${TEMP_DIR}/${randomUUID()}`)
       // The size must be known before the PUT: many NAS refuse a chunked upload.
-      const folder = await mkdtemp(join(tmpdir(), 'ariane-webdav-'))
+      const folder = await mkdtemp(join(tmpdir(), 'solen-webdav-'))
       const local = join(folder, 'upload')
       const hash = createHash('sha256')
       let size = 0

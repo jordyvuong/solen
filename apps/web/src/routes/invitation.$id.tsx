@@ -32,7 +32,7 @@ export const Route = createFileRoute('/invitation/$id')({
       throw error
     }
   },
-  head: () => ({ meta: [{ title: 'Invitation · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Invitation · Solen' }] }),
   component: InvitationPage,
 })
 
@@ -95,8 +95,8 @@ function InvitationPage() {
   const description = (
     <>
       {invitation.inviterName} vous invite à rejoindre{' '}
-      <span className="text-foreground">{invitation.organizationName}</span> sur Ariane, avec le
-      rôle {role.toLowerCase()}.
+      <span className="text-foreground">{invitation.organizationName}</span> sur Solen, avec le rôle{' '}
+      {role.toLowerCase()}.
     </>
   )
   const title = `Rejoindre ${invitation.organizationName}`

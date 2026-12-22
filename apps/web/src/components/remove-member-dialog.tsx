@@ -86,7 +86,7 @@ function Removal({
       <DialogHeader>
         <DialogTitle>Retirer {member.name} de l’organisation ?</DialogTitle>
         <DialogDescription>
-          {member.name} n’aura plus accès à Ariane. Son travail reste dans les projets et le journal
+          {member.name} n’aura plus accès à Solen. Son travail reste dans les projets et le journal
           d’audit ; vous pourrez l’inviter de nouveau.
         </DialogDescription>
       </DialogHeader>

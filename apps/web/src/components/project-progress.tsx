@@ -603,14 +603,14 @@ function Reservations({
 /** Who is told of a request: its deciders by name, or the project manager. */
 function requestNote(deciders: string[]) {
   return deciders.length > 0
-    ? 'Les valideurs sont prévenus par e-mail et décident depuis Ariane.'
-    : 'Le chef de projet est prévenu par e-mail et décide depuis Ariane.'
+    ? 'Les valideurs sont prévenus par e-mail et décident depuis Solen.'
+    : 'Le chef de projet est prévenu par e-mail et décide depuis Solen.'
 }
 
 function RequestButton({
   label,
   title,
-  description = 'Les valideurs sont prévenus par e-mail et décident depuis Ariane.',
+  description = 'Les valideurs sont prévenus par e-mail et décident depuis Solen.',
   disabled,
   onRequest,
 }: {

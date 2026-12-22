@@ -100,7 +100,7 @@ describe('project files', () => {
     ])
   })
 
-  it('are stored in a tree readable without Ariane', async () => {
+  it('are stored in a tree readable without Solen', async () => {
     const livrables = await folder('Livrables')
     const { body } = await upload(lea, 'Brief été.txt', 'bonjour', livrables.id).expect(201)
     expect(body).toMatchObject({ name: 'Brief été.txt', version: 1, size: 7, replaced: false })

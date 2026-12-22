@@ -142,7 +142,7 @@ describe('changing a role', () => {
     await admin.patch('/api/members/nobody').send({ role: 'member' }).expect(404)
   })
 
-  it('goes through Ariane only: Better Auth’s own endpoints are closed', async () => {
+  it('goes through Solen only: Better Auth’s own endpoints are closed', async () => {
     for (const path of ['update-member-role', 'remove-member', 'leave']) {
       await admin.post(`/api/auth/organization/${path}`).send({}).expect(404)
     }

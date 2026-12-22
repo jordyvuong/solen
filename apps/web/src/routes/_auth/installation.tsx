@@ -15,7 +15,7 @@ export const Route = createFileRoute('/_auth/installation')({
   beforeLoad: ({ context }) => {
     if (!context.instance.needsSetup) throw redirect({ to: '/connexion' })
   },
-  head: () => ({ meta: [{ title: 'Installation · Ariane' }] }),
+  head: () => ({ meta: [{ title: 'Installation · Solen' }] }),
   component: Setup,
 })
 
@@ -53,7 +53,7 @@ function Setup() {
 
   return (
     <AuthShell
-      title="Installer Ariane"
+      title="Installer Solen"
       description="Créez votre organisation et le compte administrateur. Vous inviterez votre équipe ensuite."
     >
       <form

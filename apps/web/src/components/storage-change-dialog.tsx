@@ -144,7 +144,7 @@ function ChangeForm({ view, onDone }: { view: StorageView; onDone: () => void })
       <DialogHeader>
         <DialogTitle>Changer d’emplacement</DialogTitle>
         <DialogDescription>
-          Les fichiers gardent la même arborescence, lisible sans Ariane, où qu’ils soient rangés.
+          Les fichiers gardent la même arborescence, lisible sans Solen, où qu’ils soient rangés.
         </DialogDescription>
       </DialogHeader>
 
@@ -242,7 +242,7 @@ function ChangeForm({ view, onDone }: { view: StorageView; onDone: () => void })
           <Step n={2} title="Comment y accéder ?">
             <TextField
               label="Adresse du partage"
-              placeholder="https://cloud.exemple.fr/remote.php/dav/files/ariane"
+              placeholder="https://cloud.exemple.fr/remote.php/dav/files/solen"
               value={form.url}
               onChange={(event) => set('url')(event.target.value)}
               autoComplete="off"
@@ -287,7 +287,7 @@ function ChangeForm({ view, onDone }: { view: StorageView; onDone: () => void })
                 {test.isPending ? 'Test en cours…' : 'Tester'}
               </Button>
               <span className="text-[13px] text-muted-foreground">
-                Ariane écrit un petit fichier, le relit, puis le supprime.
+                Solen écrit un petit fichier, le relit, puis le supprime.
               </span>
             </div>
             {tested?.ok ? (

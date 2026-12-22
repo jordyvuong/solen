@@ -28,7 +28,7 @@ import type { CalendarData } from '#lib/calendar'
 import { errorMessage } from '#lib/messages'
 import { PROJECTS_KEY } from '#lib/projects'
 
-const LAST_PROJECT = 'ariane.calendar.project'
+const LAST_PROJECT = 'solen.calendar.project'
 
 /**
  * A task created from the calendar, where no project is chosen yet: a title, the

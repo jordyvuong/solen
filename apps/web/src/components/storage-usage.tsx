@@ -46,7 +46,7 @@ export function StorageUsage({ view }: { view: StorageView }) {
       color: OLD_VERSIONS,
     })
   }
-  // The disk also holds what is not Ariane's: said, not hidden in the free room.
+  // The disk also holds what is not Solen's: said, not hidden in the free room.
   const others = disk ? Math.max(0, disk.totalBytes - disk.freeBytes - usage.bytes) : 0
   if (others > 0) {
     parts.push({

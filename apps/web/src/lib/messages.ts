@@ -26,7 +26,7 @@ const AUTH_MESSAGES: Record<string, string> = {
   INVALID_TOKEN: 'Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.',
   PASSWORD_TOO_SHORT: `Au moins ${PASSWORD_MIN_LENGTH} caractères.`,
   USER_ALREADY_MEMBER_OF_THIS_ORGANIZATION: 'Vous faites déjà partie de cette organisation.',
-  already_set_up: 'Ariane est déjà installé. Connectez-vous.',
+  already_set_up: 'Solen est déjà installé. Connectez-vous.',
   account_exists:
     'Un compte existe déjà pour cette adresse. Connectez-vous pour rejoindre l’équipe.',
   invitation_not_found: 'Cette invitation a expiré ou a déjà été utilisée.',
@@ -97,12 +97,12 @@ const AUTH_MESSAGES: Record<string, string> = {
   antivirus_unavailable:
     'L’antivirus ne répond pas : le dépôt est refusé par précaution. Réessayez dans un instant.',
   blocked_file_type: 'Les programmes et scripts (.exe, .bat, .ps1…) ne peuvent pas être déposés.',
-  unsupported_media_type: 'Ce dépôt n’a pas pu être lu. Réessayez depuis Ariane.',
+  unsupported_media_type: 'Ce dépôt n’a pas pu être lu. Réessayez depuis Solen.',
   too_deep: 'Les dossiers s’imbriquent sur douze niveaux au plus.',
   path_too_long: 'Ce chemin est trop long pour le disque : raccourcissez des noms de dossiers.',
   email_unavailable:
     'Les e-mails ne partent pas pour le moment : le compte rendu n’a pas été envoyé. Réessayez dans un instant.',
-  bad_origin: 'Cette demande ne vient pas d’Ariane : elle a été refusée.',
+  bad_origin: 'Cette demande ne vient pas de Solen : elle a été refusée.',
   cannot_change_own_role: 'Un autre administrateur doit changer votre rôle.',
   last_admin: 'L’organisation garde toujours au moins un administrateur.',
   cannot_remove_self: 'Un autre administrateur doit vous retirer de l’organisation.',

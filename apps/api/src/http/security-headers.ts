@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express'
 
 /**
- * The Content-Security-Policy of Ariane's own pages (the interface, served by the
+ * The Content-Security-Policy of Solen's own pages (the interface, served by the
  * API). Files have a stricter one of their own (`serve()` in routes/files.ts), which
  * replaces this one on their responses.
  *

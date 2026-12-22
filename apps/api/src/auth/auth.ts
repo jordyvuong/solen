@@ -58,7 +58,7 @@ export function createAuth({
   const trustedProviders = trustedEmailProviders(sso)
 
   return betterAuth({
-    appName: 'Ariane',
+    appName: 'Solen',
     baseURL: appUrl,
     basePath: '/api/auth',
     secret,
@@ -109,7 +109,7 @@ export function createAuth({
           metadata: { method: providerId, reason },
           ...requestInfo(ctx),
         })
-        return { error: reason, errorDescription: 'This address cannot join Ariane.' }
+        return { error: reason, errorDescription: 'This address cannot join Solen.' }
       },
     },
     emailAndPassword: {
@@ -294,7 +294,7 @@ export function createAuth({
         },
       }),
       twoFactor({
-        issuer: 'Ariane',
+        issuer: 'Solen',
         backupCodeOptions: { amount: 10, storeBackupCodes: 'encrypted' },
       }),
       magicLink({

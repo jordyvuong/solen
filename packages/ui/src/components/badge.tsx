@@ -15,7 +15,7 @@ const badgeVariants = cva(
         outline: 'border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground',
         ghost: 'hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50',
         link: 'text-primary underline-offset-4 hover:underline',
-        // Ariane addition (not in shadcn): status pill of DESIGN.md (14 % tint, light text).
+        // Solen addition (not in shadcn): status pill of DESIGN.md (14 % tint, light text).
         success: 'bg-success/14 text-success-soft',
       },
     },

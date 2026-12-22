@@ -1,4 +1,4 @@
-# Ariane en production : Caddy (HTTPS), l'API, le worker, les migrations, Postgres,
+# Solen en production : Caddy (HTTPS), l'API, le worker, les migrations, Postgres,
 # Redis et l'antivirus. Guide : docs/installation.md.
 #
 #   cp deploy/.env.example deploy/.env      puis remplir deploy/.env
@@ -6,21 +6,21 @@
 #
 # Seul Caddy est joignable depuis Internet (ports 80 et 443) ; l'API, Postgres, Redis et
 # ClamAV n'ont aucun port publié.
-name: ariane
+name: solen
 
-x-ariane: &ariane
+x-solen: &solen
   # L'image publiée à chaque version (docs/publication.md). Pour la construire vous-même :
   # remplacez `image` par `build: ..` (le contexte est la racine du dépôt).
-  image: ghcr.io/jordyvuong/ariane:${ARIANE_VERSION:-latest}
+  image: ghcr.io/jordyvuong/solen:${SOLEN_VERSION:-latest}
   restart: unless-stopped
   env_file: .env
   environment:
-    DATABASE_URL: postgres://${POSTGRES_USER:-ariane}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manque dans deploy/.env}@postgres:5432/${POSTGRES_DB:-ariane}
+    DATABASE_URL: postgres://${POSTGRES_USER:-solen}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manque dans deploy/.env}@postgres:5432/${POSTGRES_DB:-solen}
     REDIS_URL: redis://redis:6379
     CLAMAV_URL: tcp://clamav:3310
     STORAGE_DIR: /data/storage
     # Obligatoires, et identiques pour l'API et le worker (ADR 0007).
-    APP_URL: https://${ARIANE_DOMAIN:?ARIANE_DOMAIN manque dans deploy/.env}
+    APP_URL: https://${SOLEN_DOMAIN:?SOLEN_DOMAIN manque dans deploy/.env}
     BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manque dans deploy/.env}
     SMTP_URL: ${SMTP_URL:?SMTP_URL manque dans deploy/.env}
   volumes:
@@ -35,7 +35,7 @@ services:
       - '443:443'
       - '443:443/udp'
     environment:
-      ARIANE_DOMAIN: ${ARIANE_DOMAIN:?ARIANE_DOMAIN manque dans deploy/.env}
+      SOLEN_DOMAIN: ${SOLEN_DOMAIN:?SOLEN_DOMAIN manque dans deploy/.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -46,7 +46,7 @@ services:
     networks: [edge]
 
   api:
-    <<: *ariane
+    <<: *solen
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -57,7 +57,7 @@ services:
     networks: [edge, internal]
 
   worker:
-    <<: *ariane
+    <<: *solen
     command: ['worker']
     depends_on:
       migrate:
@@ -69,7 +69,7 @@ services:
 
   # Applique les migrations de la base, puis s'arrête : l'API et le worker attendent sa fin.
   migrate:
-    <<: *ariane
+    <<: *solen
     command: ['migrate']
     restart: 'no'
     depends_on:
@@ -81,9 +81,9 @@ services:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-ariane}
+      POSTGRES_USER: ${POSTGRES_USER:-solen}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manque dans deploy/.env}
-      POSTGRES_DB: ${POSTGRES_DB:-ariane}
+      POSTGRES_DB: ${POSTGRES_DB:-solen}
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:

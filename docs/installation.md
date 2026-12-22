@@ -1,6 +1,6 @@
-# Installer Ariane
+# Installer Solen
 
-Ariane s'installe chez vous avec Docker Compose : une adresse web, HTTPS automatique, vos données sur votre serveur.
+Solen s'installe chez vous avec Docker Compose : une adresse web, HTTPS automatique, vos données sur votre serveur.
 
 ## Ce qu'il faut
 
@@ -11,7 +11,7 @@ Ariane s'installe chez vous avec Docker Compose : une adresse web, HTTPS automat
 ## Installer
 
 ```sh
-git clone https://github.com/jordyvuong/ariane.git && cd ariane
+git clone https://github.com/jordyvuong/solen.git && cd solen
 cp deploy/.env.example deploy/.env
 ```
 
@@ -21,7 +21,7 @@ Remplissez `deploy/.env` : le domaine, `BETTER_AUTH_SECRET` (`openssl rand -base
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-Au premier démarrage, l'antivirus télécharge ses signatures (quelques minutes) ; Ariane n'est joignable qu'ensuite. Ouvrez `https://<votre domaine>` : la première visite crée l'organisation et son administrateur.
+Au premier démarrage, l'antivirus télécharge ses signatures (quelques minutes) ; Solen n'est joignable qu'ensuite. Ouvrez `https://<votre domaine>` : la première visite crée l'organisation et son administrateur.
 
 ## Ce qui tourne
 
@@ -36,7 +36,7 @@ Au premier démarrage, l'antivirus télécharge ses signatures (quelques minutes
 
 ## Mettre à jour
 
-Choisissez la version dans `deploy/.env` (`ARIANE_VERSION=0.2.0`, ou `latest`), puis :
+Choisissez la version dans `deploy/.env` (`SOLEN_VERSION=0.2.0`, ou `latest`), puis :
 
 ```sh
 docker compose -f deploy/docker-compose.yml pull
@@ -49,8 +49,8 @@ Les migrations de la base s'appliquent d'elles-mêmes avant le redémarrage de l
 
 Trois choses, à copier ailleurs que sur ce serveur :
 
-1. La **base Postgres** : `docker compose -f deploy/docker-compose.yml exec -T postgres pg_dump -U ariane ariane > ariane.sql`.
-2. Le volume **`ariane_storage`**, qui contient les fichiers des projets (arborescence lisible : `projets/<code> <nom>/…`). Inutile si vous les rangez sur S3 ou WebDAV (Paramètres → Stockage).
+1. La **base Postgres** : `docker compose -f deploy/docker-compose.yml exec -T postgres pg_dump -U solen solen > solen.sql`.
+2. Le volume **`solen_storage`**, qui contient les fichiers des projets (arborescence lisible : `projets/<code> <nom>/…`). Inutile si vous les rangez sur S3 ou WebDAV (Paramètres → Stockage).
 3. Le fichier **`deploy/.env`**, surtout `BETTER_AUTH_SECRET` : sans lui, les secrets chiffrés en base (clés S3, mots de passe WebDAV) deviennent illisibles et il faut les ressaisir.
 
 Les sauvegardes automatiques et l'alerte en cas d'échec sont prévues plus tard (cahier des charges, « Sauvegardes »).

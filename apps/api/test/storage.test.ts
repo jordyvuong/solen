@@ -16,8 +16,8 @@ const WEBDAV_URL = process.env.WEBDAV_TEST_URL
 const webdav = () => ({
   driver: 'webdav',
   url: WEBDAV_URL,
-  username: process.env.WEBDAV_TEST_USER ?? 'ariane',
-  password: process.env.WEBDAV_TEST_PASSWORD ?? 'ariane-secret',
+  username: process.env.WEBDAV_TEST_USER ?? 'solen',
+  password: process.env.WEBDAV_TEST_PASSWORD ?? 'solen-secret',
   // A prefix per test: runs never see each other's files.
   prefix: `tests/${randomUUID()}`,
 })
@@ -115,7 +115,7 @@ describe('the organization storage', () => {
     const s3 = {
       driver: 's3',
       endpoint: 'http://127.0.0.1:9',
-      bucket: 'ariane',
+      bucket: 'solen',
       accessKeyId: 'id',
       secretAccessKey: 'secret',
     }

@@ -8,7 +8,7 @@ describe('slugify', () => {
   })
 
   it('trims leading and trailing separators', () => {
-    expect(slugify('  --Ariane!  ')).toBe('ariane')
+    expect(slugify('  --Solen!  ')).toBe('solen')
   })
 
   it('returns an empty string when nothing is usable', () => {
