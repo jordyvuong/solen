@@ -242,6 +242,9 @@ describe('meetings', () => {
     const list = (await lea.get(base()).expect(200)).body.meetings[0]
     expect(list).toMatchObject({ agenda: 1, decisions: 1, actions: 1 })
     await lea.post(`${base()}/${id}/decisions`).send({ body: '' }).expect(400)
+    // The text is the one field a new row cannot do without; a change may leave it out.
+    await lea.post(`${base()}/${id}/agenda`).send({ done: true }).expect(400)
+    await lea.post(`${base()}/${id}/actions`).send({ assigneeId: ids.tom }).expect(400)
     await lea.delete(`${base()}/${id}/decisions/${body.decisions[0].id}`).expect(204)
     expect((await detail(lea, id)).decisions).toEqual([])
   })

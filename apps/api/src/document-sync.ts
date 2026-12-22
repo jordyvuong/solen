@@ -33,6 +33,7 @@ import {
   socketClientStillValid,
   type SocketClient,
 } from './ws-auth'
+import { UUID } from './http/ids'
 
 /** How often open connections re-check their session and their rights. */
 const RECHECK_MS = 60_000
@@ -49,7 +50,6 @@ const DEFAULT_LIMITS = {
   socketsPerDocument: 100,
 }
 const FRAGMENT = 'prosemirror'
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** What a document connection carries from the handshake to the hooks. */
 interface Context {

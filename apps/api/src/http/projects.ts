@@ -11,6 +11,7 @@ import { schema, type Database } from '@repo/db'
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import { HttpError } from './errors'
 import { activeRole, type Session } from './session'
+import { UUID } from './ids'
 
 /** Who is asking, in which organization: the base of every business query. */
 export interface Scope {
@@ -23,8 +24,6 @@ export async function scopeOf(db: Database, session: Session): Promise<Scope> {
   const { organizationId, role } = await activeRole(db, session)
   return { organizationId, userId: session.user.id, orgRole: role }
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Loads a project of the scope's organization with the caller's access to it.

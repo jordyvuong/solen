@@ -37,6 +37,7 @@ import type { Audited, Tx } from '../http/audited'
 import { HttpError, parseBody } from '../http/errors'
 import { loadProject, type Scope } from '../http/projects'
 import { sessionOf } from '../http/session'
+import { UUID } from '../http/ids'
 
 /** What the file routes share with the projects router. */
 export interface FileContext {
@@ -58,7 +59,6 @@ type FileRow = typeof schema.projectFile.$inferSelect
 type FolderRow = typeof schema.projectFolder.$inferSelect
 type TaskRow = typeof schema.task.$inferSelect
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const id = z.string().regex(UUID)
 const name = z.string().max(400)
 

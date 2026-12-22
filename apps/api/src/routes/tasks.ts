@@ -29,6 +29,7 @@ import { loadProject, type Scope } from '../http/projects'
 import { namedIn, tellMentioned } from '../http/mentions'
 import { sessionOf } from '../http/session'
 import { insertTasks, syncCriterion } from '../http/tasks'
+import { UUID } from '../http/ids'
 
 /** What the task routes share with the projects router. */
 export interface TaskContext {
@@ -42,8 +43,6 @@ export interface TaskContext {
 
 type Project = typeof schema.project.$inferSelect
 type Task = typeof schema.task.$inferSelect
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const labels = z
   .array(z.string().trim().min(1).max(TASK_LABEL_MAX))

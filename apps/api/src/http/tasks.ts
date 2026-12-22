@@ -1,4 +1,4 @@
-import { criterionFromTasks, type TaskStatus } from '@repo/core'
+import { criterionFromTasks } from '@repo/core'
 import { schema } from '@repo/db'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Tx } from './audited'
@@ -62,7 +62,7 @@ export async function syncCriterion(tx: Tx, criterionId: string | null, actorId:
     .select({ status: schema.task.status })
     .from(schema.task)
     .where(and(eq(schema.task.criterionId, criterionId), isNull(schema.task.deletedAt)))
-  const wanted = criterionFromTasks(tasks.map((t) => t.status as TaskStatus))
+  const wanted = criterionFromTasks(tasks.map((t) => t.status))
 
   if (wanted === 'checked' && criterion.status === 'unchecked') {
     await tx

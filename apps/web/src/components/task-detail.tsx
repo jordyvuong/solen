@@ -545,11 +545,11 @@ function TaskFields({
           }))}
           render={(value) => (
             <>
-              <StatusMark status={value as TaskStatus} />
-              {TASK_STATUS_LABELS[value as TaskStatus]}
+              <StatusMark status={value} />
+              {TASK_STATUS_LABELS[value]}
             </>
           )}
-          onChange={(status) => patch({ status: status as TaskStatus })}
+          onChange={(status) => patch({ status })}
         />
       </Row>
       <Row label="Responsable">
@@ -613,10 +613,10 @@ function TaskFields({
           }))}
           render={(value) => (
             <span className={cn(value === 'none' && 'text-muted-foreground')}>
-              {TASK_PRIORITY_LABELS[value as TaskPriority]}
+              {TASK_PRIORITY_LABELS[value]}
             </span>
           )}
-          onChange={(priority) => patch({ priority: priority as TaskPriority })}
+          onChange={(priority) => patch({ priority })}
         />
       </Row>
       <Row label="Étape">
@@ -785,7 +785,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** A field of the panel: its value as text, a menu to change it. */
-function FieldSelect({
+function FieldSelect<V extends string>({
   label,
   value,
   items,
@@ -794,11 +794,11 @@ function FieldSelect({
   onChange,
 }: {
   label: string
-  value: string
-  items: { value: string; label: string }[]
-  render: (value: string) => ReactNode
+  value: V
+  items: { value: V; label: string }[]
+  render: (value: V) => ReactNode
   disabled?: boolean
-  onChange: (value: string) => void
+  onChange: (value: V) => void
 }) {
   return (
     <Select
@@ -812,7 +812,7 @@ function FieldSelect({
         aria-label={label}
         className="h-[30px] max-w-full min-w-0 gap-2 border-transparent bg-transparent px-2 text-[13px] hover:bg-foreground/5 disabled:opacity-100 dark:bg-transparent [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 disabled:[&>svg:last-child]:hidden"
       >
-        <SelectValue>{(current: string) => render(current)}</SelectValue>
+        <SelectValue>{(current: V) => render(current)}</SelectValue>
       </SelectTrigger>
       {/* As wide as its longest choice (a criterion can be long), not as its field. */}
       <SelectContent

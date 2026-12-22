@@ -10,7 +10,7 @@ export interface ProjectChange {
 }
 
 /**
- * Applies a change on screen at once (optimistic, CLAUDE.md), sends it, and rolls
+ * Applies a change on screen at once (optimistic), sends it, and rolls
  * back with the API's reason if it is refused. Then every project query refetches:
  * the page, and the list (menu, palette) for a new name, code or icon.
  */
