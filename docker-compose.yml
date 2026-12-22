@@ -36,7 +36,7 @@ services:
 
   # Fake SMTP server: catches every email sent in development. Inbox: http://localhost:8025
   mailpit:
-    image: axllent/mailpit:v1.34
+    image: axllent/mailpit:v1.35
     restart: unless-stopped
     ports:
       - '127.0.0.1:1025:1025'
@@ -69,7 +69,7 @@ services:
   # WebDAV. Tout est jetable (en mémoire). rclone ne convient pas à S3 : il traduit les clés
   # en dossiers du disque, ce que les vrais S3 ne font pas.
   s3-test:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.58
     restart: unless-stopped
     command: ['server', '-s3', '-s3.port=9100', '-dir=/data', '-ip.bind=0.0.0.0']
     ports:
