@@ -1,6 +1,6 @@
 /**
  * Members of an organization: invitations, role changes and removal (see
- * "Utilisateurs et rôles" in docs/cahier-des-charges.md and ADR 0001). Pure functions.
+ * docs/adr/0001-organisations-et-comptes.md). Pure functions.
  */
 import type { OrgRole } from './roles'
 

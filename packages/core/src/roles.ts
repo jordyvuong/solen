@@ -1,5 +1,5 @@
 /**
- * Roles (see "Utilisateurs et rôles" in docs/cahier-des-charges.md).
+ * Roles (see docs/adr/0001-organisations-et-comptes.md and 0003-projets-phases-et-equipes.md).
  *
  * Organization roles apply to the whole organization; project roles are granted
  * per project, so one person can manage a project and contribute to another.

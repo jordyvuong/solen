@@ -1,7 +1,6 @@
 /**
- * Gates: the validations that move a project along its life cycle (see "Cycle de
- * vie d'un projet" and "Règles des portes de phase" in docs/cahier-des-charges.md;
- * decisions in docs/adr/0004-portes-et-validations.md). Pure functions.
+ * Gates: the validations that move a project along its life cycle (decisions in
+ * docs/adr/0004-portes-et-validations.md). Pure functions.
  *
  *   draft ──launch gate (if the organization asks for it)──▶ approved ──start──▶
  *   in_progress (phase gates, one by one)
