@@ -57,7 +57,9 @@ export function NextTasks({ tasks, open }: { tasks: AssignedTask[]; open: number
               <EmptyMedia variant="icon">
                 <PersonIcon />
               </EmptyMedia>
-              <EmptyTitle>Rien d’autre à faire</EmptyTitle>
+              <EmptyTitle>
+                {open > 0 ? 'Rien d’autre à faire' : 'Aucune tâche ouverte à votre nom'}
+              </EmptyTitle>
               <EmptyDescription>
                 Les tâches qu’on vous confie, dans tous vos projets, apparaîtront ici, la plus
                 urgente en premier.

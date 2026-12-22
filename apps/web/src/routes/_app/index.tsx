@@ -112,7 +112,9 @@ function Home() {
           note={
             doneToday > 0
               ? `${plural(doneToday, 'tâche')} déjà terminée${doneToday > 1 ? 's' : ''}`
-              : 'À terminer ce soir'
+              : schedule.today.length > 0
+                ? 'À terminer ce soir'
+                : 'Rien pour aujourd’hui'
           }
           visual={
             schedule.today.length + doneToday > 0 ? (

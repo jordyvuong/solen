@@ -5,10 +5,13 @@ import type { HomeProject } from '#lib/home'
 export function PhaseFrieze({
   phases,
   atRisk,
+  names,
   className,
 }: {
   phases: HomeProject['phases']
   atRisk?: boolean
+  /** Writes the name of each phase under it. */
+  names?: boolean
   className?: string
 }) {
   if (phases.length === 0) return null
@@ -22,19 +25,30 @@ export function PhaseFrieze({
       {phases.map((phase) => {
         const open = phase.status !== 'done' && phase.status !== 'upcoming'
         return (
-          <span
-            key={phase.id}
-            className={cn(
-              'h-1.5 min-w-0 flex-1 rounded-full',
-              phase.status === 'done'
-                ? 'bg-success'
-                : open
-                  ? atRisk
-                    ? 'bg-destructive'
-                    : 'bg-info'
-                  : 'bg-foreground/10',
-            )}
-          />
+          <span key={phase.id} className="min-w-0 flex-1">
+            <span
+              className={cn(
+                'block h-1.5 rounded-full',
+                phase.status === 'done'
+                  ? 'bg-success'
+                  : open
+                    ? atRisk
+                      ? 'bg-destructive'
+                      : 'bg-info'
+                    : 'bg-foreground/10',
+              )}
+            />
+            {names ? (
+              <span
+                className={cn(
+                  'mt-1.5 block truncate text-xs',
+                  open ? 'font-semibold' : 'text-muted-foreground',
+                )}
+              >
+                {phase.name}
+              </span>
+            ) : null}
+          </span>
         )
       })}
     </span>
