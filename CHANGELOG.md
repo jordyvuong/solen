@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.0](https://github.com/jordyvuong/solen/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* deploy/.env uses SOLEN_DOMAIN and SOLEN_VERSION instead of ARIANE_DOMAIN and ARIANE_VERSION, the image is ghcr.io/jordyvuong/solen, the Compose projects are named solen and solen-dev (new volumes), and secrets stored by the previous version (S3 key, WebDAV password) have to be typed again.
+
+### Nouveautés
+
+* a calendar page across every project ([42d7f2e](https://github.com/jordyvuong/solen/commit/42d7f2e54b9d4acf8144cc47791c94bfd1a4b387))
+* every decision of the project's meetings on one searchable page ([3c8db0e](https://github.com/jordyvuong/solen/commit/3c8db0ed218bbd202e823fd67f05dee53ee22d50))
+* meeting minutes by e-mail, and meetings started and finished at any time ([9dd6706](https://github.com/jordyvuong/solen/commit/9dd670666796f837ccf81694502f6e261cc8af8b))
+* meetings go to the common trash, which reads as a table ([480faa6](https://github.com/jordyvuong/solen/commit/480faa615c76a2000ea45e3b0de45cc383170086))
+* the next meeting of a point that comes back, with what was left undone ([b5cf817](https://github.com/jordyvuong/solen/commit/b5cf817cdb84bcae37dafe66db0f0968db3b75f6))
+* **web:** calendar view of a project's tasks ([9bdd570](https://github.com/jordyvuong/solen/commit/9bdd5703ed64756ef01e68ac87f12ca95d5afe78))
+* write decisions and actions in the meeting notes, summary once the meeting is over ([8b344c6](https://github.com/jordyvuong/solen/commit/8b344c6b76f02796bfc539264765cdb7dfcc3b7b))
+
+
+### Corrections
+
+* **web:** the empty cahier des charges looks like the empty minutes ([1e0bf6b](https://github.com/jordyvuong/solen/commit/1e0bf6bd8659ac17acb056d450bd5e53b7a1a367))
+
+
+### Divers
+
+* rename the product from Ariane to Solen, with its logo ([c46901e](https://github.com/jordyvuong/solen/commit/c46901e8f974bea1e282ceec12523089e8a4efac))
+
 ## [0.2.0](https://github.com/jordyvuong/solen/compare/v0.1.0...v0.2.0) (2026-12-12)
 
 
