@@ -2,6 +2,7 @@ import { DEFAULT_FILE_MAX_MB } from '@repo/core'
 import type { Scanner } from '@repo/storage'
 import { registerCalendar } from './calendar'
 import { registerFileRoutes } from './files'
+import { registerHome } from './home'
 import {
   canBeApprover,
   guestFolderIds,
@@ -373,6 +374,7 @@ export function projectsRouter({
   })
 
   registerCalendar(router, { db, scope })
+  registerHome(router, { db, scope })
 
   /** The caller's open tasks, across projects ("Mes tâches"). */
   router.get('/assigned-tasks', async (_req, res) => {

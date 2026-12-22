@@ -1,234 +1,155 @@
-import { Card } from '@repo/ui/components/card'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@repo/ui/components/empty'
-import { buttonVariants } from '@repo/ui/components/button'
+import { localDay, taskSchedule, weekLoad } from '@repo/core'
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, Link } from '@tanstack/react-router'
-import type { TaskStatus } from '@repo/core'
-import { ApprovalIcon, DocumentIcon, HomeIcon } from '#components/icons'
-import { PageBody, PageHeader, PageTabs, Section } from '#components/page'
-import { awaitingQuery, awaitingTitle } from '#lib/gates'
-import { formatDay } from '#lib/projects'
-import { assignedTasksQuery, dueLabel, type AssignedTask } from '#lib/tasks'
+import { createFileRoute } from '@tanstack/react-router'
+import { AwaitingList } from '#components/home/awaiting-list'
+import { DayAgenda } from '#components/home/day-agenda'
+import { FocusTask } from '#components/home/focus-task'
+import { MyProjects } from '#components/home/my-projects'
+import { NextTasks } from '#components/home/next-tasks'
+import { Ring, Spark, StatTile } from '#components/home/stat-tile'
+import { WeekChart } from '#components/home/week-chart'
+import { PageBody } from '#components/page'
+import { calendarQuery } from '#lib/calendar'
+import { awaitingQuery } from '#lib/gates'
+import { homeQuery, projectLines } from '#lib/home'
+import { assignedTasksQuery } from '#lib/tasks'
 
 export const Route = createFileRoute('/_app/')({
   staticData: { title: 'Accueil' },
-  // Prefetched: the block never flashes "rien à décider" before the list arrives.
+  // Prefetched: no counter shows zero before its list arrives.
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(awaitingQuery),
       context.queryClient.ensureQueryData(assignedTasksQuery),
+      context.queryClient.ensureQueryData(homeQuery),
+      context.queryClient.ensureQueryData(calendarQuery),
     ]),
   head: () => ({ meta: [{ title: 'Ce qui m’attend · Solen' }] }),
   component: Home,
 })
 
-// "Ce qui m'attend": the decisions awaiting the user and their tasks.
-// Milestones reached come later: that figure stays at zero.
+const longDay = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+const clock = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
 
-/** "il y a 2 h", "le 6 janv.". */
-function ago(iso: string) {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (minutes < 1) return 'à l’instant'
-  if (minutes < 60) return `il y a ${minutes} min`
-  if (minutes < 24 * 60) return `il y a ${Math.round(minutes / 60)} h`
-  return `le ${formatDay(iso.slice(0, 10))}`
-}
-
-const OVERVIEW = [
-  { label: 'Décisions en attente', note: 'Passages d’étape à examiner' },
-  { label: 'Tâches terminées', note: 'Cette semaine' },
-  { label: 'Étapes franchies', note: 'Ce mois-ci' },
-]
-
-/** The four columns of the user's tasks: how many, and what to know about each. */
-function taskColumns(tasks: AssignedTask[], doneThisWeek: number) {
-  const of = (status: TaskStatus) => tasks.filter((task) => task.status === status)
-  const todo = of('todo')
-  const next = todo.find((task) => task.dueDate)
-  const inProgress = of('in_progress')
-  const late = inProgress.filter(
-    (task) => task.dueDate && dueLabel(task.dueDate, task.status).late,
-  ).length
-  return [
-    {
-      label: 'À faire',
-      dot: 'bg-foreground/40',
-      count: todo.length,
-      note: next?.dueDate
-        ? `Prochaine : ${dueLabel(next.dueDate, next.status).text.toLowerCase()}`
-        : todo.length > 0
-          ? 'Sans échéance'
-          : 'Rien à faire',
-    },
-    {
-      label: 'En cours',
-      dot: 'bg-info',
-      count: inProgress.length,
-      note:
-        late > 0 ? `${late} en retard` : inProgress.length > 0 ? 'Dans les temps' : 'Rien en cours',
-      alert: late > 0,
-    },
-    {
-      label: 'En revue',
-      dot: 'bg-warning',
-      count: of('in_review').length,
-      note: of('in_review').length > 0 ? 'À relire' : 'Rien à relire',
-    },
-    { label: 'Terminées', dot: 'bg-success', count: doneThisWeek, note: 'Cette semaine' },
-  ]
-}
-
+/**
+ * "Ce qui m'attend": four counters, the most urgent task, then the lists. Each block
+ * is there for whoever has something to put in it, at the same place.
+ */
 function Home() {
   const { me } = Route.useRouteContext()
-  const firstName = me.user.name.split(' ')[0]
   const { data: awaiting = [] } = useQuery(awaitingQuery)
   const { data: mine } = useQuery(assignedTasksQuery)
-  const open = mine?.tasks.length ?? 0
-  const doneThisWeek = mine?.doneThisWeek ?? 0
+  const { data: home } = useQuery(homeQuery)
+  const { data: calendar } = useQuery(calendarQuery)
+
+  const now = new Date()
+  const today = localDay(now)
+  const tasks = mine?.tasks ?? []
+  const schedule = taskSchedule(tasks, today)
+  const focus = schedule.late[0] ?? schedule.today[0] ?? schedule.week[0] ?? schedule.later[0]
+  const completedDays = (home?.completed ?? []).map((at) => localDay(new Date(at)))
+  const week = weekLoad(
+    today,
+    completedDays,
+    tasks.map((task) => task.dueDate),
+  )
+  const doneThisWeek = week.reduce((sum, d) => sum + d.done, 0)
+  const doneToday = completedDays.filter((day) => day === today).length
+  const lines = projectLines(home?.projects ?? [], tasks, today)
+  const lateProjects = new Set(schedule.late.map((t) => t.projectId)).size
+
+  const meetings = (calendar?.meetings ?? []).filter(
+    (meeting) => meeting.attending && localDay(new Date(meeting.startsAt)) === today,
+  )
+  const next = meetings.find((m) => m.status !== 'done' && new Date(m.endsAt) > now)
+  const projectNames = new Map(calendar?.projects.map((p) => [p.id, p.name]))
+
+  const summary = [
+    awaiting.length > 0 ? plural(awaiting.length, 'décision') : null,
+    schedule.late.length > 0 ? `${plural(schedule.late.length, 'tâche')} en retard` : null,
+    schedule.today.length > 0 ? `${plural(schedule.today.length, 'tâche')} pour aujourd’hui` : null,
+    meetings.length > 0 ? plural(meetings.length, 'réunion') : null,
+  ].filter(Boolean)
 
   return (
-    <>
-      <PageHeader icon={HomeIcon} title="Ce qui m’attend">
-        <p className="text-[13px] text-muted-foreground">Bonjour {firstName}</p>
-      </PageHeader>
-      {/* The lists live in the menu ("Mes tâches", "Validations"): the home page sums them up. */}
-      <PageTabs
-        label="Vues de l’accueil"
-        tabs={[
-          { label: 'Résumé', icon: HomeIcon, to: '/' },
-          { label: 'À valider', icon: ApprovalIcon, soon: true },
-          { label: 'Activité', icon: DocumentIcon, soon: true },
-        ]}
-      />
-      <PageBody>
-        <Section title="Vue d’ensemble">
-          <div className="grid gap-3.5 md:grid-cols-3">
-            {OVERVIEW.map((item, index) => (
-              <Card key={item.label} className="hatch flex flex-col gap-3 px-5 py-[18px]">
-                <span className="text-sm text-muted-foreground">{item.label}</span>
-                <span className="num text-4xl leading-none font-semibold tracking-[-0.03em]">
-                  {/* Milestones reached come later. */}
-                  {index === 0 ? awaiting.length : index === 1 ? doneThisWeek : 0}
-                </span>
-                <span className="text-[13px] text-muted-foreground">{item.note}</span>
-              </Card>
-            ))}
-          </div>
-        </Section>
+    <PageBody>
+      <div>
+        <p className="text-[13px] text-muted-foreground first-letter:uppercase">
+          {longDay.format(now)}
+        </p>
+        <h1 className="mt-1.5 text-[28px] leading-9 font-semibold tracking-[-0.02em]">
+          Bonjour {me.user.name.split(' ')[0]}
+        </h1>
+        <p className="mt-1.5 text-[15px] text-muted-foreground">
+          {summary.length > 0
+            ? `Ce qui vous attend : ${summary.join(', ')}.`
+            : 'Rien ne vous attend aujourd’hui.'}
+        </p>
+      </div>
 
-        <Section title="À décider">
-          {awaiting.length === 0 ? (
-            <Card>
-              <Empty>
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <ApprovalIcon />
-                  </EmptyMedia>
-                  <EmptyTitle>Rien à décider pour l’instant</EmptyTitle>
-                  <EmptyDescription>
-                    Les passages d’étape qui attendent votre décision apparaîtront ici, puis les
-                    achats au-dessus de votre seuil et les documents à relire.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </Card>
-          ) : (
-            <Card className="gap-0 overflow-hidden py-0">
-              <ul aria-label="Décisions en attente">
-                {awaiting.map((gate, index) => (
-                  <li
-                    key={gate.id}
-                    className={`flex items-center gap-3.5 px-[18px] py-3.5 hover:bg-foreground/[0.025] ${index > 0 ? 'border-t' : ''}`}
-                  >
-                    <ApprovalIcon className="size-5 flex-none text-info" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{awaitingTitle(gate)}</div>
-                      <div className="truncate text-[13px] text-muted-foreground">
-                        {gate.projectName}
-                        {gate.requesterName
-                          ? ` · ${gate.requesterName}, ${ago(gate.createdAt)}`
-                          : ''}
-                        {gate.kind === 'phase' && gate.criteria.total > 0 ? (
-                          <>
-                            {' · '}
-                            <span
-                              className={
-                                gate.criteria.done === gate.criteria.total
-                                  ? 'text-success-soft'
-                                  : 'text-warning-soft'
-                              }
-                            >
-                              {gate.criteria.done} critère{gate.criteria.done > 1 ? 's' : ''} sur{' '}
-                              {gate.criteria.total}
-                            </span>
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                    <Link
-                      {...(gate.kind === 'spec'
-                        ? {
-                            to: '/projets/$projectId/cahier-des-charges' as const,
-                            params: { projectId: gate.projectId },
-                            search: { version: gate.id },
-                          }
-                        : {
-                            to: '/projets/$projectId/validations/$gateId' as const,
-                            params: { projectId: gate.projectId, gateId: gate.id },
-                          })}
-                      className={buttonVariants({ size: 'sm' })}
-                    >
-                      Examiner
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-        </Section>
-
-        <Section
-          title="Mes tâches"
-          aside={
-            <Link
-              to="/mes-taches"
-              className="num text-[13px] text-muted-foreground hover:text-foreground"
-            >
-              {open} ouverte{open > 1 ? 's' : ''}
-            </Link>
+      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        {awaiting.length > 0 ? (
+          <StatTile
+            to="/"
+            hash="a-decider"
+            label="À décider"
+            value={awaiting.length}
+            note={awaiting[0]!.projectName}
+          />
+        ) : null}
+        <StatTile
+          to="/mes-taches"
+          label="En retard"
+          value={schedule.late.length}
+          alert={schedule.late.length > 0}
+          note={lateProjects > 0 ? `sur ${plural(lateProjects, 'projet')}` : 'Rien en retard'}
+        />
+        <StatTile
+          to="/mes-taches"
+          label="Pour aujourd’hui"
+          value={schedule.today.length}
+          note={
+            doneToday > 0
+              ? `${plural(doneToday, 'tâche')} déjà terminée${doneToday > 1 ? 's' : ''}`
+              : 'À terminer ce soir'
           }
-        >
-          <Card className="grid grid-cols-2 gap-0 py-0 md:grid-cols-4">
-            {taskColumns(mine?.tasks ?? [], doneThisWeek).map((column, index) => (
-              // Each column leads to the list itself.
-              <Link
-                key={column.label}
-                to="/mes-taches"
-                className={`flex items-center gap-3 px-4 py-3.5 outline-none hover:bg-foreground/[0.025] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset ${index % 2 ? 'border-l' : ''} ${index > 1 ? 'border-t md:border-t-0' : ''} ${index === 2 ? 'md:border-l' : ''} ${index === 0 ? 'rounded-l-xl' : ''} ${index === 3 ? 'rounded-r-xl' : ''}`}
-              >
-                <span aria-hidden="true" className={`size-2 rounded-full ${column.dot}`} />
-                <div className="min-w-0">
-                  <div className="flex items-baseline gap-2 text-sm font-medium">
-                    {column.label}
-                    <span className="num text-muted-foreground">{column.count}</span>
-                  </div>
-                  <div
-                    className={`num truncate text-xs ${column.alert ? 'text-destructive-soft' : 'text-muted-foreground'}`}
-                  >
-                    {column.note}
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </Card>
-        </Section>
-      </PageBody>
-    </>
+          visual={
+            schedule.today.length + doneToday > 0 ? (
+              <Ring done={doneToday} total={schedule.today.length + doneToday} />
+            ) : null
+          }
+        />
+        <StatTile
+          to="/calendrier"
+          label="Prochaine réunion"
+          value={next ? clock.format(new Date(next.startsAt)) : '—'}
+          note={next?.title ?? 'Plus de réunion aujourd’hui'}
+        />
+        {awaiting.length === 0 ? (
+          <StatTile
+            to="/mes-taches"
+            label="Faites cette semaine"
+            value={doneThisWeek}
+            note="Depuis lundi"
+            visual={<Spark values={week.slice(0, 5).map((d) => d.done)} />}
+          />
+        ) : null}
+      </div>
+
+      {awaiting.length > 0 ? <AwaitingList awaiting={awaiting} /> : null}
+
+      {focus ? (
+        <FocusTask key={focus.id} task={focus} lateAfter={schedule.late.length - 1} />
+      ) : null}
+
+      {/* By rows: two blocks side by side start and end together. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3.5 gap-y-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <NextTasks tasks={tasks.filter((t) => t.id !== focus?.id)} open={tasks.length} />
+        <DayAgenda meetings={meetings} projectNames={projectNames} />
+        <WeekChart week={week} today={today} />
+        {lines.length > 0 ? <MyProjects projects={lines} /> : null}
+      </div>
+    </PageBody>
   )
 }
