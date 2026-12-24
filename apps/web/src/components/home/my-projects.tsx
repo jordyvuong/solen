@@ -14,12 +14,12 @@ const CAP = 3
 /** So few that each one shows its phases: listed for one, as a frieze for two. */
 const ROOMY = 2
 
-function status(project: ProjectLine) {
+function status(project: ProjectLine, team: boolean) {
   const phase = currentPhase(project)
   if (project.health === 'at_risk')
     return { text: 'Échéance dépassée', className: 'text-destructive-soft' }
   if (project.health === 'watch') {
-    const text = `${project.late} tâche${project.late > 1 ? 's' : ''} à vous en retard`
+    const text = `${project.late} tâche${project.late > 1 ? 's' : ''}${team ? '' : ' à vous'} en retard`
     return { text, className: 'text-warning-soft' }
   }
   const text = phase
@@ -76,23 +76,36 @@ function PhaseList({ phases, atRisk }: { phases: HomeProject['phases']; atRisk: 
   )
 }
 
-/** Where the user's projects stand, those that need them first. */
-export function MyProjects({ projects }: { projects: ProjectLine[] }) {
+/**
+ * Where the user's projects stand, those that need them first. `team`: the ones
+ * they manage, counted with everyone's tasks.
+ */
+export function MyProjects({
+  projects,
+  team = false,
+}: {
+  projects: ProjectLine[]
+  team?: boolean
+}) {
   const [all, setAll] = useState(false)
   const shown = all ? projects : projects.slice(0, CAP)
   const hidden = projects.length - shown.length
   const roomy = projects.length <= ROOMY
   return (
     <Section
-      title="Mes projets"
+      title={team ? 'Santé de mes projets' : 'Mes projets'}
       aside={
-        roomy ? null : <span className="text-[13px] text-muted-foreground">Tâches à vous</span>
+        roomy ? null : (
+          <span className="text-[13px] text-muted-foreground">
+            {team ? 'Tâches ouvertes' : 'Tâches à vous'}
+          </span>
+        )
       }
     >
       <Card className="flex-1 gap-0 overflow-hidden py-1.5">
         <ul aria-label="Mes projets">
           {shown.map((project) => {
-            const { text, className } = status(project)
+            const { text, className } = status(project, team)
             return (
               <li key={project.id} className={cn(roomy && 'not-first:border-t')}>
                 {roomy ? (
@@ -112,8 +125,10 @@ export function MyProjects({ projects }: { projects: ProjectLine[] }) {
                       </span>
                       <span className="num flex-none text-xs text-muted-foreground">
                         {project.open > 0
-                          ? `${project.open} tâche${project.open > 1 ? 's' : ''} à vous`
-                          : 'Rien pour vous'}
+                          ? `${project.open} tâche${project.open > 1 ? 's' : ''} ${team ? `ouverte${project.open > 1 ? 's' : ''}` : 'à vous'}`
+                          : team
+                            ? 'Aucune tâche ouverte'
+                            : 'Rien pour vous'}
                       </span>
                     </span>
                     {projects.length === 1 ? (
@@ -161,7 +176,7 @@ export function MyProjects({ projects }: { projects: ProjectLine[] }) {
             className="mx-2 self-start"
             onClick={() => setAll(true)}
           >
-            Voir les {hidden} autres
+            {hidden === 1 ? 'Voir l’autre' : `Voir les ${hidden} autres`}
           </Button>
         ) : null}
       </Card>

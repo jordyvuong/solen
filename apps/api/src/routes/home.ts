@@ -1,11 +1,69 @@
 import { isReadOnly } from '@repo/core'
 import { schema, type Database } from '@repo/db'
-import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, ne, or } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import type { Scope } from '../http/projects'
 
 /** How far back the home page compares what the caller finished. */
 const COMPLETED_DAYS = 15
+
+/**
+ * For a project manager: every task still open in the projects they manage, those
+ * finished lately, and who can be given one.
+ */
+async function managedWork(
+  db: Database,
+  s: Scope,
+  projects: { id: string; code: string; name: string }[],
+  since: Date,
+) {
+  const ids = projects.map((project) => project.id)
+  if (ids.length === 0) return { tasks: [], members: [] }
+  const [tasks, members] = await Promise.all([
+    db
+      .select({
+        id: schema.task.id,
+        number: schema.task.number,
+        title: schema.task.title,
+        status: schema.task.status,
+        dueDate: schema.task.dueDate,
+        assigneeId: schema.task.assigneeId,
+        completedAt: schema.task.completedAt,
+        projectId: schema.task.projectId,
+      })
+      .from(schema.task)
+      .where(
+        and(
+          eq(schema.task.organizationId, s.organizationId),
+          inArray(schema.task.projectId, ids),
+          isNull(schema.task.deletedAt),
+          or(ne(schema.task.status, 'done'), gte(schema.task.completedAt, since)),
+        ),
+      )
+      .orderBy(asc(schema.task.dueDate), asc(schema.task.number)),
+    db
+      .select({
+        projectId: schema.projectMember.projectId,
+        userId: schema.user.id,
+        name: schema.user.name,
+        image: schema.user.image,
+        role: schema.projectMember.role,
+      })
+      .from(schema.projectMember)
+      .innerJoin(schema.user, eq(schema.user.id, schema.projectMember.userId))
+      .where(inArray(schema.projectMember.projectId, ids))
+      .orderBy(asc(schema.user.name)),
+  ])
+  const byId = new Map(projects.map((project) => [project.id, project]))
+  return {
+    tasks: tasks.map(({ number, ...task }) => ({
+      ...task,
+      key: `${byId.get(task.projectId)!.code}-${number}`,
+      projectName: byId.get(task.projectId)!.name,
+    })),
+    members,
+  }
+}
 
 /**
  * What the home page needs beyond the caller's tasks and decisions: the phases of
@@ -27,6 +85,7 @@ export function registerHome(
         cover: schema.project.cover,
         status: schema.project.status,
         endDate: schema.project.endDate,
+        role: schema.projectMember.role,
       })
       .from(schema.project)
       .innerJoin(
@@ -44,7 +103,9 @@ export function registerHome(
     const ids = projects.map((project) => project.id)
 
     const since = new Date(Date.now() - COMPLETED_DAYS * 86_400_000)
-    const [phases, completed] = await Promise.all([
+    const managed = projects.filter((project) => project.role === 'project_manager')
+    const [team, phases, completed] = await Promise.all([
+      managedWork(db, s, managed, since),
       ids.length
         ? db
             .select({
@@ -76,13 +137,15 @@ export function registerHome(
     ])
 
     res.json({
-      projects: projects.map(({ status: _, ...project }) => ({
+      projects: projects.map(({ status: _, role, ...project }) => ({
         ...project,
+        managed: role === 'project_manager',
         phases: phases
           .filter((phase) => phase.projectId === project.id)
           .map(({ projectId: __, ...phase }) => phase),
       })),
       completed: completed.map((task) => task.at),
+      team,
     })
   })
 }

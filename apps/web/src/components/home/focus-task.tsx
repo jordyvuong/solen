@@ -3,23 +3,9 @@ import { Card } from '@repo/ui/components/card'
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useEnter } from '#lib/use-enter'
 import { Shortcut } from '#components/shortcut'
 import { dueLabel, taskQuery, type AssignedTask } from '#lib/tasks'
-
-/** Enter opens the task, when no control has the keys. */
-function useEnter(handler: () => void) {
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.defaultPrevented || event.target !== document.body) return
-      event.preventDefault()
-      handler()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  })
-}
 
 /** "En retard depuis hier", "En retard depuis le 2 déc.", else the due date. */
 function dueText({ text, late }: { text: string; late: boolean }) {

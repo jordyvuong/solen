@@ -73,3 +73,50 @@ export function weekLoad(
     }
   }).filter((entry, index) => index < 5 || entry.done + entry.planned > 0)
 }
+
+/**
+ * What holds a team back: open tasks past their date, then the others that
+ * nobody has. A task is listed once.
+ */
+export function teamBlockers<
+  T extends { status: string; dueDate: string | null; assigneeId: string | null },
+>(tasks: readonly T[], today: string) {
+  const open = tasks
+    .filter((task) => task.status !== 'done')
+    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+  const isLate = (task: T) => task.dueDate !== null && task.dueDate < today
+  return {
+    late: open.filter(isLate),
+    unassigned: open.filter((task) => task.assigneeId === null && !isLate(task)),
+  }
+}
+
+/**
+ * Each person's week: their late tasks, those still due by Sunday and those they
+ * finished since Monday. The most behind first, then the busiest.
+ */
+export function teamLoad(
+  people: readonly string[],
+  tasks: readonly {
+    assigneeId: string | null
+    dueDate: string | null
+    /** The day it was finished; null while open. */
+    doneOn: string | null
+  }[],
+  today: string,
+) {
+  const monday = startOfWeek(today)
+  const sunday = addDays(monday, 6)
+  return people
+    .map((id) => {
+      const own = tasks.filter((task) => task.assigneeId === id)
+      const open = own.filter((task) => task.doneOn === null && task.dueDate !== null)
+      return {
+        id,
+        late: open.filter((task) => task.dueDate! < today).length,
+        due: open.filter((task) => task.dueDate! >= today && task.dueDate! <= sunday).length,
+        done: own.filter((task) => task.doneOn !== null && task.doneOn >= monday).length,
+      }
+    })
+    .sort((a, b) => b.late - a.late || b.late + b.due + b.done - (a.late + a.due + a.done))
+}

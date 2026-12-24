@@ -28,7 +28,15 @@ const GROUPS = [
 const FILTERS = 4
 
 /** The user's open tasks after the one in focus, grouped by when they are due. */
-export function NextTasks({ tasks, open }: { tasks: AssignedTask[]; open: number }) {
+export function NextTasks({
+  tasks,
+  open,
+  title = 'À faire',
+}: {
+  tasks: AssignedTask[]
+  open: number
+  title?: string
+}) {
   const complete = useCompleteTask()
   const [projectId, setProjectId] = useState<string>()
   const projects = [...new Map(tasks.map((t) => [t.projectId, t.projectName]))]
@@ -40,7 +48,7 @@ export function NextTasks({ tasks, open }: { tasks: AssignedTask[]; open: number
 
   return (
     <Section
-      title="À faire"
+      title={title}
       aside={
         <Link
           to="/mes-taches"
