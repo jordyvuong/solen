@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { projectHealth, taskSchedule, weekLoad } from './home'
+
+// Wednesday 2 December 2026.
+const today = '2026-12-02'
+
+describe('projectHealth', () => {
+  const base = { today, endDate: '2026-12-20', phaseEndDate: '2026-12-08', lateTasks: 0 }
+
+  it('is on track with dates ahead and nothing late', () => {
+    expect(projectHealth(base)).toBe('on_track')
+    expect(projectHealth({ ...base, endDate: null, phaseEndDate: null })).toBe('on_track')
+  })
+
+  it('is to watch when a task is late', () => {
+    expect(projectHealth({ ...base, lateTasks: 1 })).toBe('watch')
+  })
+
+  it('is at risk once the phase or the project is past its end', () => {
+    expect(projectHealth({ ...base, phaseEndDate: '2026-12-01' })).toBe('at_risk')
+    expect(projectHealth({ ...base, endDate: '2026-12-01', lateTasks: 2 })).toBe('at_risk')
+    expect(projectHealth({ ...base, phaseEndDate: today })).toBe('on_track')
+  })
+})
+
+describe('taskSchedule', () => {
+  const task = (id: string, dueDate: string | null, priority = 'none' as const) => ({
+    id,
+    dueDate,
+    priority,
+  })
+
+  it('splits by due date, the oldest first', () => {
+    const schedule = taskSchedule(
+      [
+        task('later', '2026-12-07'),
+        task('none', null),
+        task('sunday', '2026-12-06'),
+        task('today', today),
+        task('yesterday', '2026-12-01'),
+        task('older', '2026-11-30'),
+      ],
+      today,
+    )
+    const ids = Object.values(schedule).map((list) => list.map((t) => t.id))
+    expect(ids).toEqual([['older', 'yesterday'], ['today'], ['sunday'], ['later', 'none']])
+  })
+
+  it('puts the highest priority first on a same day', () => {
+    const { today: due } = taskSchedule(
+      [task('low', today), { id: 'urgent', dueDate: today, priority: 'urgent' as const }],
+      today,
+    )
+    expect(due.map((t) => t.id)).toEqual(['urgent', 'low'])
+  })
+})
+
+describe('weekLoad', () => {
+  it('counts what was finished and what is still due, Monday to Friday', () => {
+    const week = weekLoad(today, ['2026-11-30', today], ['2026-12-01', today, '2026-12-04', null])
+    expect(week.map((d) => [d.done, d.planned])).toEqual([
+      [1, 0],
+      [0, 0],
+      [1, 1],
+      [0, 0],
+      [0, 1],
+    ])
+  })
+
+  it('adds a weekend day only when it holds a task', () => {
+    expect(weekLoad(today, ['2026-12-05'], [])).toHaveLength(6)
+  })
+})

@@ -48,8 +48,7 @@ test.afterEach(() => {
 
 /** The signed-in home ("Ce qui m'attend") greets the user by first name. */
 async function expectHome(page: Page, firstName: string) {
-  await expect(page.getByRole('heading', { name: 'Ce qui m’attend' })).toBeVisible()
-  await expect(page.getByText(`Bonjour ${firstName}`)).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: `Bonjour ${firstName}` })).toBeVisible()
 }
 
 /** Opens the account menu (avatar at the bottom of the rail) and picks an entry. */
@@ -229,7 +228,7 @@ test('app shell: Ctrl K palette and collapsible menu', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Afficher le menu' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ce qui m’attend' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Ce qui m’attend' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^Bonjour / })).toBeVisible()
   await expect(linkedAccounts).toBeHidden()
   await page.keyboard.press('Control+b')
   await expect(linkedAccounts).toBeVisible()
@@ -706,13 +705,12 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await page.keyboard.press('Control+z')
   await expect(mineList.getByRole('listitem')).toHaveCount(1)
 
-  // The home page counts them.
+  // The home page puts the most urgent one forward.
   await mainMenu.getByRole('link', { name: 'Ce qui m’attend' }).click()
-  const myColumns = page.getByRole('region', { name: 'Mes tâches' })
-  await expect(myColumns).toContainText('1 ouverte')
-  await expect(myColumns).toContainText(/En cours\s*1/)
-  // A column leads to the list.
-  await myColumns.getByRole('link', { name: /En cours/ }).click()
+  const focus = page.getByRole('region', { name: 'À faire maintenant' })
+  await expect(focus).toContainText('Rédiger le bilan')
+  // A counter leads to the list.
+  await page.getByRole('link', { name: /En retard/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Mes tâches' })).toBeVisible()
 
   // Ctrl K finds one of my tasks from anywhere, and every task of the project on screen.
