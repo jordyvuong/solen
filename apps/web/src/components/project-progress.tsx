@@ -415,60 +415,66 @@ function CriterionRow({
   const linked = tasks?.filter((task) => task.criterionId === criterion.id) ?? []
   const linkedDone = linked.filter((task) => task.status === 'done').length
   return (
-    <li className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t px-[18px] py-3">
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={resolved}
-        aria-label={criterion.label}
-        disabled={!editable || criterion.status === 'waived'}
-        onClick={() => (resolved ? onUncheck() : onCheck())}
-        className={cn(
-          'flex size-[18px] flex-none items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default',
-          resolved
-            ? 'bg-success text-background'
-            : 'border-[1.5px] border-input hover:border-foreground/40',
-        )}
-      >
-        {resolved ? <Check aria-hidden className="size-3" strokeWidth={3} /> : null}
-      </button>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{criterion.label}</div>
-        {resolved && criterion.resolvedAt ? (
-          <div className="text-xs text-muted-foreground">
-            {criterion.status === 'waived' ? 'Levé par ' : ''}
-            {personName(project, criterion.resolvedBy, viewer.userId)} · {day(criterion.resolvedAt)}
-            {criterion.waivedReason ? ` · ${criterion.waivedReason}` : ''}
-          </div>
-        ) : null}
-      </div>
-      {linked.length > 0 ? (
-        <Link
-          to="/projets/$projectId/taches"
-          params={{ projectId: project.id }}
-          aria-label={`${linked.length} tâche${linked.length > 1 ? 's' : ''} liée${linked.length > 1 ? 's' : ''}, ${linkedDone} terminée${linkedDone > 1 ? 's' : ''}`}
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-2 border-t px-[18px] py-3">
+      {/* The label keeps a readable width: the actions move under it, together. */}
+      <div className="flex min-w-0 flex-1 basis-56 items-center gap-3.5">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={resolved}
+          aria-label={criterion.label}
+          disabled={!editable || criterion.status === 'waived'}
+          onClick={() => (resolved ? onUncheck() : onCheck())}
           className={cn(
-            'num flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs hover:border-input',
-            linkedDone === linked.length ? 'text-success-soft' : 'text-foreground-2',
+            'flex size-[18px] flex-none items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default',
+            resolved
+              ? 'bg-success text-background'
+              : 'border-[1.5px] border-input hover:border-foreground/40',
           )}
         >
-          <ListChecks aria-hidden className="size-3.5 flex-none" />
-          {linkedDone}/{linked.length} tâche{linked.length > 1 ? 's' : ''}
-        </Link>
-      ) : null}
-      {criterion.evidenceUrl || criterion.evidenceFile ? (
-        <EvidenceChip projectId={project.id} criterion={criterion} />
-      ) : editable && criterion.status !== 'waived' ? (
-        <EvidencePopover
-          projectId={project.id}
-          phaseId={phaseId}
-          criterionId={criterion.id}
-          onSave={onCheck}
-        />
-      ) : null}
-      {onWaive && criterion.status === 'unchecked' ? (
-        <WaivePopover label={criterion.label} onWaive={onWaive} />
-      ) : null}
+          {resolved ? <Check aria-hidden className="size-3" strokeWidth={3} /> : null}
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium">{criterion.label}</div>
+          {resolved && criterion.resolvedAt ? (
+            <div className="text-xs text-muted-foreground">
+              {criterion.status === 'waived' ? 'Levé par ' : ''}
+              {personName(project, criterion.resolvedBy, viewer.userId)} ·{' '}
+              {day(criterion.resolvedAt)}
+              {criterion.waivedReason ? ` · ${criterion.waivedReason}` : ''}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex max-w-full flex-wrap items-center gap-2 pl-8 empty:hidden">
+        {linked.length > 0 ? (
+          <Link
+            to="/projets/$projectId/taches"
+            params={{ projectId: project.id }}
+            aria-label={`${linked.length} tâche${linked.length > 1 ? 's' : ''} liée${linked.length > 1 ? 's' : ''}, ${linkedDone} terminée${linkedDone > 1 ? 's' : ''}`}
+            className={cn(
+              'num flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs hover:border-input',
+              linkedDone === linked.length ? 'text-success-soft' : 'text-foreground-2',
+            )}
+          >
+            <ListChecks aria-hidden className="size-3.5 flex-none" />
+            {linkedDone}/{linked.length} tâche{linked.length > 1 ? 's' : ''}
+          </Link>
+        ) : null}
+        {criterion.evidenceUrl || criterion.evidenceFile ? (
+          <EvidenceChip projectId={project.id} criterion={criterion} />
+        ) : editable && criterion.status !== 'waived' ? (
+          <EvidencePopover
+            projectId={project.id}
+            phaseId={phaseId}
+            criterionId={criterion.id}
+            onSave={onCheck}
+          />
+        ) : null}
+        {onWaive && criterion.status === 'unchecked' ? (
+          <WaivePopover label={criterion.label} onWaive={onWaive} />
+        ) : null}
+      </div>
     </li>
   )
 }
