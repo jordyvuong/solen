@@ -537,7 +537,7 @@ export function NewTaskCard({
         maxLength={200}
         aria-label="Titre de la nouvelle tâche"
         placeholder="Titre de la tâche"
-        className="w-full resize-none bg-transparent text-sm leading-[1.35] font-medium outline-none placeholder:text-subtle"
+        className="w-full resize-none bg-transparent text-sm leading-[1.35] font-medium pointer-coarse:text-base outline-none placeholder:text-subtle"
       />
       <p className="text-xs text-muted-foreground">Entrée pour créer · Échap pour fermer</p>
     </div>

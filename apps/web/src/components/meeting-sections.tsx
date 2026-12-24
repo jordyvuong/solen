@@ -34,7 +34,7 @@ import { formatDay } from '#lib/projects'
 /** One row for the three lists: a mark of 16px, the text, what removes it. */
 const ROW = 'group flex items-start gap-2.5 py-1.5 text-sm'
 const REMOVE =
-  '-my-0.5 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+  '-my-0.5 text-muted-foreground pointer-fine:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
 
 const pending = (id: string) => id.startsWith('pending-')
 

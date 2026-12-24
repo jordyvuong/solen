@@ -122,7 +122,7 @@ export function CommentBox({
           aria-activedescendant={open ? `${listId}-${index}` : undefined}
           aria-autocomplete="list"
           maxLength={limit}
-          className="max-h-60 min-h-[52px] resize-none rounded-b-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] focus-visible:border-0 focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
+          className="max-h-60 min-h-[52px] resize-none rounded-b-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] focus-visible:border-0 focus-visible:ring-0 md:text-[13px] pointer-coarse:text-base md:pointer-coarse:text-base dark:bg-transparent"
           onChange={(event) => {
             setValue(event.target.value)
             read(event.target.value, event.target.selectionStart)

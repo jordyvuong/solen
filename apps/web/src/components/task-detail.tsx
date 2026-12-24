@@ -930,7 +930,7 @@ function DescriptionField({
       }}
       className={cn(
         text,
-        'field-sizing-content -mx-1.5 min-h-[44px] w-[calc(100%+12px)] resize-none rounded-md bg-transparent px-1.5 py-1 text-foreground-2 outline-none placeholder:text-subtle hover:bg-foreground/4 focus-visible:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'field-sizing-content -mx-1.5 min-h-[44px] w-[calc(100%+12px)] resize-none rounded-md bg-transparent px-1.5 py-1 text-foreground-2 outline-none pointer-coarse:text-base placeholder:text-subtle hover:bg-foreground/4 focus-visible:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50',
       )}
     />
   )
@@ -1027,7 +1027,7 @@ function LabelsField({
                 if (!value.includes(label)) onChange([...value, label])
                 setQuery('')
               }}
-              className="h-8 rounded-md bg-transparent px-2 text-sm outline-none placeholder:text-subtle"
+              className="h-8 rounded-md bg-transparent px-2 text-sm outline-none placeholder:text-subtle pointer-coarse:text-base"
             />
             <ul className="flex max-h-56 flex-col overflow-y-auto">
               {matching.map((label) => (
@@ -1162,7 +1162,7 @@ function Checklist({
                 variant="ghost"
                 size="icon-xs"
                 aria-label={`Supprimer la sous-tâche ${item.label}`}
-                className="opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100"
+                className="pointer-fine:opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100"
                 onClick={() =>
                   update(
                     items.filter((i) => i.id !== item.id),
@@ -1195,7 +1195,7 @@ function Checklist({
                 event.currentTarget.blur()
               }
             }}
-            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-subtle"
+            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-subtle pointer-coarse:text-base"
           />
         </div>
       ) : null}
@@ -1296,7 +1296,7 @@ function Dependencies({
               aria-label="Chercher une tâche"
               placeholder="Numéro ou titre…"
               onChange={(event) => setQuery(event.target.value)}
-              className="h-8 rounded-md bg-transparent px-2 text-sm outline-none placeholder:text-subtle"
+              className="h-8 rounded-md bg-transparent px-2 text-sm outline-none placeholder:text-subtle pointer-coarse:text-base"
             />
             <ul className="flex max-h-64 flex-col overflow-y-auto">
               {matching.map((t) => (
@@ -1369,7 +1369,7 @@ function LinkedRow({
           variant="ghost"
           size="icon-xs"
           aria-label={`Ne plus attendre ${task.key}`}
-          className="opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100"
+          className="pointer-fine:opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100"
           onClick={onRemove}
         >
           <X aria-hidden />
@@ -1581,7 +1581,7 @@ function Comment({
                     variant="ghost"
                     size="icon-xs"
                     aria-label="Actions du commentaire"
-                    className="ml-auto opacity-0 group-hover/comment:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
+                    className="ml-auto group-hover/comment:opacity-100 pointer-fine:opacity-0 focus-visible:opacity-100 data-popup-open:opacity-100"
                   />
                 }
               >
