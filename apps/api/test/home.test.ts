@@ -27,7 +27,14 @@ beforeEach(async () => {
 
 const home = async (agent: Agent) =>
   (await agent.get('/api/projects/home').expect(200)).body as {
-    projects: { id: string; managed: boolean; phases: { name: string }[] }[]
+    projects: {
+      id: string
+      managed: boolean
+      client: string | null
+      managers: string[]
+      phases: { name: string; missing: number }[]
+    }[]
+    passed: unknown[] | null
     completed: string[]
     team: { tasks: { key: string; assigneeId: string | null }[]; members: { userId: string }[] }
   }
@@ -70,7 +77,13 @@ describe('the home page data', () => {
     expect((await home(lea)).team.members).toHaveLength(2)
     expect(mine.projects[0]!.managed).toBe(false)
     expect(mine.team).toEqual({ tasks: [], members: [] })
-    // Seeing every project is not being on it.
-    expect((await home(eve)).projects).toEqual([])
+    // Only the direction reads projects it is not on, and every task of them.
+    const direction = await home(eve)
+    expect(direction.projects).toMatchObject([
+      { id: project.id, managed: false, client: null, managers: ['Léa Martin'] },
+    ])
+    expect(direction.team.tasks).toHaveLength(1)
+    expect(direction.passed).toEqual([])
+    expect(mine.passed).toBeNull()
   })
 })

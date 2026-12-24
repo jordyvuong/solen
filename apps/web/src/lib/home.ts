@@ -5,6 +5,7 @@ import {
   type ProjectHealth,
   type ProjectIcon,
   type ProjectRole,
+  type ProjectStatus,
   type TaskStatus,
 } from '@repo/core'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -24,8 +25,19 @@ export interface HomeProject {
   cover: number
   /** The caller is its project manager. */
   managed: boolean
+  status: ProjectStatus
+  client: string | null
+  /** Its project managers' names; only sent to the direction, as `missing` below. */
+  managers: string[]
   endDate: string | null
-  phases: { id: string; name: string; status: PhaseStatus; endDate: string | null }[]
+  phases: {
+    id: string
+    name: string
+    status: PhaseStatus
+    endDate: string | null
+    /** Criteria of the phase still to check. */
+    missing: number
+  }[]
 }
 
 export interface TeamTask {
@@ -48,7 +60,16 @@ export interface TeamMember {
   role: ProjectRole
 }
 
+export interface PassedPhase {
+  id: string
+  projectId: string
+  phaseName: string
+  at: string
+}
+
 export interface HomeData {
+  /** The phases passed lately; null for who is not the direction. */
+  passed: PassedPhase[] | null
   /** Of the projects the caller manages; empty for who manages none. */
   team: { tasks: TeamTask[]; members: TeamMember[] }
   projects: HomeProject[]
@@ -93,7 +114,10 @@ export function projectLines(
       })
       return { ...project, health, open: mine.length, late }
     })
-    .sort((a, b) => HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] || b.open - a.open)
+    .sort(
+      (a, b) =>
+        HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] || b.late - a.late || b.open - a.open,
+    )
 }
 
 /** Gives a task to someone from the home page: at once on screen, undone if refused. */
@@ -129,3 +153,9 @@ export function useAssign() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
   })
 }
+
+/** Why a project needs attention: "Échéance dépassée", "2 tâches en retard". */
+export const exposure = (project: ProjectLine) =>
+  project.health === 'at_risk'
+    ? 'Échéance dépassée'
+    : `${project.late} tâche${project.late > 1 ? 's' : ''} en retard`

@@ -120,3 +120,26 @@ export function teamLoad(
     })
     .sort((a, b) => b.late - a.late || b.late + b.due + b.done - (a.late + a.due + a.done))
 }
+
+/** How many of these days fall in each of the last `count` months, the oldest first. */
+export function monthlyCounts(today: string, days: readonly string[], count = 6) {
+  const [year, month] = today.split('-').map(Number) as [number, number]
+  return Array.from({ length: count }, (_, index) => {
+    const key = new Date(Date.UTC(year, month - count + index, 1)).toISOString().slice(0, 7)
+    return { month: key, count: days.filter((day) => day.startsWith(key)).length }
+  })
+}
+
+/** The dates that fall between today and `horizon` days from now, the soonest first. */
+export function upcoming<T extends { date: string | null }>(
+  items: readonly T[],
+  today: string,
+  horizon = 30,
+) {
+  const last = addDays(today, horizon)
+  return items
+    .filter((item): item is T & { date: string } => {
+      return item.date !== null && item.date >= today && item.date <= last
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
