@@ -440,13 +440,13 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await marcContext.close()
   await expect(exit.getByRole('link', { name: 'Examiner' })).toBeVisible()
 
-  // "Ce qui m'attend" lists what awaits a decision.
+  // "Ce qui m'attend" puts what awaits a decision first.
   await page.goto('/')
-  const awaiting = page.getByRole('list', { name: 'Décisions en attente' })
-  await expect(awaiting.getByRole('listitem')).toHaveText([
-    /Passer de Préparation à Retour d’expérience.*Refonte du site web.*1 critère sur 2/,
-  ])
-  await awaiting.getByRole('link', { name: 'Examiner' }).click()
+  const decide = page.getByRole('region', { name: 'À décider maintenant' })
+  await expect(decide).toContainText('Passer de Préparation à Retour d’expérience')
+  await expect(decide).toContainText('Refonte du site web')
+  await expect(decide).toContainText('1 critère manquant')
+  await decide.getByRole('link', { name: 'Examiner la demande' }).click()
   const discussion = page.getByRole('region', { name: 'Discussion' })
   await expect(discussion.getByRole('listitem')).toHaveText([
     /Le lieu est réservé, les prestataires suivent\./,
@@ -709,8 +709,9 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await mainMenu.getByRole('link', { name: 'Ce qui m’attend' }).click()
   const focus = page.getByRole('region', { name: 'À faire maintenant' })
   await expect(focus).toContainText('Rédiger le bilan')
-  // A counter leads to the list.
-  await page.getByRole('link', { name: /En retard/ }).click()
+  // Claire manages the project: the team's state comes with her own tasks.
+  await expect(page.getByRole('list', { name: 'Charge de l’équipe' })).toBeVisible()
+  await page.getByRole('link', { name: '1 ouverte', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Mes tâches' })).toBeVisible()
 
   // Ctrl K finds one of my tasks from anywhere, and every task of the project on screen.

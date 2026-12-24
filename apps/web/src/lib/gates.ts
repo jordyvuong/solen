@@ -11,7 +11,7 @@ import {
 } from '@repo/core'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from './api'
-import { PROJECTS_KEY, type Gate, type Phase, type Project } from './projects'
+import { formatDay, PROJECTS_KEY, type Gate, type Phase, type Project } from './projects'
 
 // Gates on the client (ADR 0004): which one is open, who decides, how to name it.
 
@@ -171,3 +171,25 @@ export function awaitingTitle(gate: AwaitingGate) {
   if (gate.kind === 'acceptance') return 'Valider la recette'
   return `Passer de ${gate.phaseName ?? 'la phase'} à ${gate.nextPhaseName ?? 'la recette'}`
 }
+
+/** "il y a 2 h", "le 6 janv.". */
+export function ago(iso: string) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return 'à l’instant'
+  if (minutes < 60) return `il y a ${minutes} min`
+  if (minutes < 24 * 60) return `il y a ${Math.round(minutes / 60)} h`
+  return `le ${formatDay(iso.slice(0, 10))}`
+}
+
+/** Where a decision is taken. */
+export const examine = (gate: AwaitingGate) =>
+  gate.kind === 'spec'
+    ? {
+        to: '/projets/$projectId/cahier-des-charges' as const,
+        params: { projectId: gate.projectId },
+        search: { version: gate.id },
+      }
+    : {
+        to: '/projets/$projectId/validations/$gateId' as const,
+        params: { projectId: gate.projectId, gateId: gate.id },
+      }

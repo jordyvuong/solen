@@ -1,17 +1,22 @@
-import { localDay, taskSchedule, weekLoad } from '@repo/core'
+import { localDay, taskSchedule, teamBlockers, weekLoad } from '@repo/core'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { AwaitingList } from '#components/home/awaiting-list'
+import { Blockers } from '#components/home/blockers'
+import { Columns } from '#components/home/columns'
+import { CountTile } from '#components/home/count-tile'
 import { DayAgenda } from '#components/home/day-agenda'
+import { DecisionBand } from '#components/home/decision-band'
 import { FocusTask } from '#components/home/focus-task'
 import { MyProjects } from '#components/home/my-projects'
 import { NextTasks } from '#components/home/next-tasks'
 import { Ring, Spark, StatTile } from '#components/home/stat-tile'
+import { TeamLoad } from '#components/home/team-load'
 import { WeekChart } from '#components/home/week-chart'
 import { PageBody } from '#components/page'
 import { calendarQuery } from '#lib/calendar'
-import { awaitingQuery } from '#lib/gates'
-import { homeQuery, projectLines } from '#lib/home'
+import { awaitingQuery, awaitingTitle, examine } from '#lib/gates'
+import { homeQuery, projectLines, type TeamTask } from '#lib/home'
 import { assignedTasksQuery } from '#lib/tasks'
 
 export const Route = createFileRoute('/_app/')({
@@ -32,9 +37,20 @@ const longDay = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeri
 const clock = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
 
+const taskItem = (task: TeamTask) => ({
+  id: task.id,
+  title: task.title,
+  detail: task.projectName,
+  target: {
+    to: '/projets/$projectId/taches' as const,
+    params: { projectId: task.projectId },
+    search: { tache: task.key },
+  },
+})
+
 /**
- * "Ce qui m'attend": four counters, the most urgent task, then the lists. Each block
- * is there for whoever has something to put in it, at the same place.
+ * "Ce qui m'attend": four counters, one band for what comes first, then the lists by
+ * columns. Who manages a project reads their team's state; others, their own week.
  */
 function Home() {
   const { me } = Route.useRouteContext()
@@ -56,7 +72,20 @@ function Home() {
   )
   const doneThisWeek = week.reduce((sum, d) => sum + d.done, 0)
   const doneToday = completedDays.filter((day) => day === today).length
-  const lines = projectLines(home?.projects ?? [], tasks, today)
+  const managed = (home?.projects ?? []).filter((project) => project.managed)
+  const manages = managed.length > 0
+  const team = home?.team ?? { tasks: [], members: [] }
+  const blockers = teamBlockers(team.tasks, today)
+  // A manager reads their projects with everyone's tasks, others with their own.
+  const lines = manages
+    ? projectLines(
+        managed,
+        team.tasks.filter((task) => task.status !== 'done'),
+        today,
+      )
+    : projectLines(home?.projects ?? [], tasks, today)
+  const atRisk = lines.filter((line) => line.health === 'at_risk').length
+  const teamLateProjects = new Set(blockers.late.map((t) => t.projectId)).size
   const lateProjects = new Set(schedule.late.map((t) => t.projectId)).size
 
   const meetings = (calendar?.meetings ?? []).filter(
@@ -67,7 +96,13 @@ function Home() {
 
   const summary = [
     awaiting.length > 0 ? plural(awaiting.length, 'décision') : null,
-    schedule.late.length > 0 ? `${plural(schedule.late.length, 'tâche')} en retard` : null,
+    manages && atRisk > 0 ? `${plural(atRisk, 'projet')} à risque` : null,
+    manages && blockers.late.length > 0
+      ? `${plural(blockers.late.length, 'tâche')} en retard dans vos projets`
+      : null,
+    !manages && schedule.late.length > 0
+      ? `${plural(schedule.late.length, 'tâche')} en retard`
+      : null,
     schedule.today.length > 0 ? `${plural(schedule.today.length, 'tâche')} pour aujourd’hui` : null,
     meetings.length > 0 ? plural(meetings.length, 'réunion') : null,
   ].filter(Boolean)
@@ -88,70 +123,150 @@ function Home() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
-        {awaiting.length > 0 ? (
-          <StatTile
-            to="/"
-            hash="a-decider"
-            label="À décider"
-            value={awaiting.length}
-            note={awaiting[0]!.projectName}
+      {manages ? (
+        <>
+          <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+            <CountTile
+              label="À décider"
+              note={awaiting[0]?.projectName ?? 'Aucune demande'}
+              items={awaiting.map((gate) => ({
+                id: gate.id,
+                title: awaitingTitle(gate),
+                detail: gate.projectName,
+                target: examine(gate),
+              }))}
+            />
+            <CountTile
+              label="En retard dans l’équipe"
+              alert={blockers.late.length > 0}
+              note={
+                teamLateProjects > 0
+                  ? `sur ${plural(teamLateProjects, 'projet')}`
+                  : 'Rien en retard'
+              }
+              items={blockers.late.map(taskItem)}
+            />
+            <CountTile
+              label="Sans responsable"
+              note={blockers.unassigned.length > 0 ? 'À attribuer' : 'Tout est attribué'}
+              items={blockers.unassigned.map(taskItem)}
+            />
+            <CountTile
+              label="Projets à risque"
+              alert={atRisk > 0}
+              note={`sur ${plural(managed.length, 'projet')}`}
+              items={lines
+                .filter((line) => line.health === 'at_risk')
+                .map((line) => ({
+                  id: line.id,
+                  title: line.name,
+                  detail: 'Échéance dépassée',
+                  target: { to: '/projets/$projectId', params: { projectId: line.id } },
+                }))}
+            />
+          </div>
+
+          {awaiting.length > 0 ? (
+            <DecisionBand gate={awaiting[0]!} />
+          ) : focus ? (
+            <FocusTask key={focus.id} task={focus} lateAfter={schedule.late.length - 1} />
+          ) : null}
+          {awaiting.length > 1 ? (
+            <AwaitingList awaiting={awaiting.slice(1)} title="À décider ensuite" />
+          ) : null}
+
+          <Columns
+            main={[
+              <Blockers blockers={blockers} members={team.members} />,
+              <TeamLoad tasks={team.tasks} members={team.members} today={today} />,
+              <NextTasks
+                title="Mes tâches"
+                tasks={awaiting.length > 0 ? tasks : tasks.filter((t) => t.id !== focus?.id)}
+                open={tasks.length}
+              />,
+            ]}
+            side={[
+              <DayAgenda meetings={meetings} projectNames={projectNames} />,
+              <div id="sante" className="grid">
+                <MyProjects projects={lines} team />
+              </div>,
+            ]}
           />
-        ) : null}
-        <StatTile
-          to="/mes-taches"
-          label="En retard"
-          value={schedule.late.length}
-          alert={schedule.late.length > 0}
-          note={lateProjects > 0 ? `sur ${plural(lateProjects, 'projet')}` : 'Rien en retard'}
-        />
-        <StatTile
-          to="/mes-taches"
-          label="Pour aujourd’hui"
-          value={schedule.today.length}
-          note={
-            doneToday > 0
-              ? `${plural(doneToday, 'tâche')} déjà terminée${doneToday > 1 ? 's' : ''}`
-              : schedule.today.length > 0
-                ? 'À terminer ce soir'
-                : 'Rien pour aujourd’hui'
-          }
-          visual={
-            schedule.today.length + doneToday > 0 ? (
-              <Ring done={doneToday} total={schedule.today.length + doneToday} />
-            ) : null
-          }
-        />
-        <StatTile
-          to="/calendrier"
-          label="Prochaine réunion"
-          value={next ? clock.format(new Date(next.startsAt)) : '—'}
-          note={next?.title ?? 'Plus de réunion aujourd’hui'}
-        />
-        {awaiting.length === 0 ? (
-          <StatTile
-            to="/mes-taches"
-            label="Faites cette semaine"
-            value={doneThisWeek}
-            note="Depuis lundi"
-            visual={<Spark values={week.slice(0, 5).map((d) => d.done)} />}
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+            {awaiting.length > 0 ? (
+              <CountTile
+                label="À décider"
+                note={awaiting[0]!.projectName}
+                items={awaiting.map((gate) => ({
+                  id: gate.id,
+                  title: awaitingTitle(gate),
+                  detail: gate.projectName,
+                  target: examine(gate),
+                }))}
+              />
+            ) : null}
+            <StatTile
+              to="/mes-taches"
+              label="En retard"
+              value={schedule.late.length}
+              alert={schedule.late.length > 0}
+              note={lateProjects > 0 ? `sur ${plural(lateProjects, 'projet')}` : 'Rien en retard'}
+            />
+            <StatTile
+              to="/mes-taches"
+              label="Pour aujourd’hui"
+              value={schedule.today.length}
+              note={
+                doneToday > 0
+                  ? `${plural(doneToday, 'tâche')} déjà terminée${doneToday > 1 ? 's' : ''}`
+                  : schedule.today.length > 0
+                    ? 'À terminer ce soir'
+                    : 'Rien pour aujourd’hui'
+              }
+              visual={
+                schedule.today.length + doneToday > 0 ? (
+                  <Ring done={doneToday} total={schedule.today.length + doneToday} />
+                ) : null
+              }
+            />
+            <StatTile
+              to="/calendrier"
+              label="Prochaine réunion"
+              value={next ? clock.format(new Date(next.startsAt)) : '—'}
+              note={next?.title ?? 'Plus de réunion aujourd’hui'}
+            />
+            {awaiting.length === 0 ? (
+              <StatTile
+                to="/mes-taches"
+                label="Faites cette semaine"
+                value={doneThisWeek}
+                note="Depuis lundi"
+                visual={<Spark values={week.slice(0, 5).map((d) => d.done)} />}
+              />
+            ) : null}
+          </div>
+
+          {awaiting.length > 0 ? <AwaitingList awaiting={awaiting} /> : null}
+
+          {focus ? (
+            <FocusTask key={focus.id} task={focus} lateAfter={schedule.late.length - 1} />
+          ) : null}
+
+          <Columns
+            main={[
+              <NextTasks tasks={tasks.filter((t) => t.id !== focus?.id)} open={tasks.length} />,
+              <WeekChart week={week} today={today} />,
+            ]}
+            side={[
+              <DayAgenda meetings={meetings} projectNames={projectNames} />,
+              lines.length > 0 ? <MyProjects projects={lines} /> : null,
+            ]}
           />
-        ) : null}
-      </div>
-
-      {awaiting.length > 0 ? <AwaitingList awaiting={awaiting} /> : null}
-
-      {focus ? (
-        <FocusTask key={focus.id} task={focus} lateAfter={schedule.late.length - 1} />
-      ) : null}
-
-      {/* By rows: two blocks side by side start and end together. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3.5 gap-y-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <NextTasks tasks={tasks.filter((t) => t.id !== focus?.id)} open={tasks.length} />
-        <DayAgenda meetings={meetings} projectNames={projectNames} />
-        <WeekChart week={week} today={today} />
-        {lines.length > 0 ? <MyProjects projects={lines} /> : null}
-      </div>
+        </>
+      )}
     </PageBody>
   )
 }

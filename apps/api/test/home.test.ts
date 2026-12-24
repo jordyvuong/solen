@@ -27,8 +27,9 @@ beforeEach(async () => {
 
 const home = async (agent: Agent) =>
   (await agent.get('/api/projects/home').expect(200)).body as {
-    projects: { id: string; phases: { name: string }[] }[]
+    projects: { id: string; managed: boolean; phases: { name: string }[] }[]
     completed: string[]
+    team: { tasks: { key: string; assigneeId: string | null }[]; members: { userId: string }[] }
   }
 
 describe('the home page data', () => {
@@ -63,6 +64,12 @@ describe('the home page data', () => {
     expect(mine.completed).toHaveLength(1)
     // Someone else's finished task is not counted.
     expect((await home(lea)).completed).toEqual([])
+    // The team's tasks go to who manages the project, and nobody else.
+    expect((await home(lea)).projects[0]!.managed).toBe(true)
+    expect((await home(lea)).team.tasks).toMatchObject([{ key: 'RSW-1', assigneeId: tomId }])
+    expect((await home(lea)).team.members).toHaveLength(2)
+    expect(mine.projects[0]!.managed).toBe(false)
+    expect(mine.team).toEqual({ tasks: [], members: [] })
     // Seeing every project is not being on it.
     expect((await home(eve)).projects).toEqual([])
   })

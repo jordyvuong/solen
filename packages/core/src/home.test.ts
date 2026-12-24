@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { projectHealth, taskSchedule, weekLoad } from './home'
+import { projectHealth, taskSchedule, weekLoad, teamBlockers, teamLoad } from './home'
 
 // Wednesday 2 December 2026.
 const today = '2026-12-02'
@@ -69,5 +69,45 @@ describe('weekLoad', () => {
 
   it('adds a weekend day only when it holds a task', () => {
     expect(weekLoad(today, ['2026-12-05'], [])).toHaveLength(6)
+  })
+})
+
+describe('a team’s week', () => {
+  // A Wednesday.
+  const today = '2026-12-23'
+  const task = (
+    assigneeId: string | null,
+    dueDate: string | null,
+    doneOn: string | null = null,
+  ) => ({
+    assigneeId,
+    dueDate,
+    doneOn,
+    status: doneOn ? 'done' : 'todo',
+  })
+
+  it('lists late tasks, then the others nobody has, each once', () => {
+    const late = task(null, '2026-12-22')
+    const orphan = task(null, null)
+    const blockers = teamBlockers(
+      [orphan, late, task('tom', '2026-12-24'), task(null, '2026-12-01', '2026-12-22')],
+      today,
+    )
+    expect(blockers).toEqual({ late: [late], unassigned: [orphan] })
+  })
+
+  it('counts each person’s late, due and finished tasks, the most behind first', () => {
+    const tasks = [
+      task('tom', '2026-12-27'),
+      task('tom', '2026-12-28'),
+      task('tom', null, '2026-12-21'),
+      task('tom', null, '2026-12-20'),
+      task('eve', '2026-12-22'),
+    ]
+    expect(teamLoad(['tom', 'nadia', 'eve'], tasks, today)).toEqual([
+      { id: 'eve', late: 1, due: 0, done: 0 },
+      { id: 'tom', late: 0, due: 1, done: 1 },
+      { id: 'nadia', late: 0, due: 0, done: 0 },
+    ])
   })
 })

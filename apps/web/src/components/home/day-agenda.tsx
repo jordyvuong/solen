@@ -52,7 +52,7 @@ export function DayAgenda({
         {events.length === 0 ? (
           <p className="m-auto text-[13px] text-muted-foreground">Aucune réunion aujourd’hui.</p>
         ) : (
-          <div className="relative my-2 min-h-60 flex-1">
+          <div className="relative my-2 min-h-80 flex-1">
             {Array.from({ length: last - first + 1 }, (_, index) => (
               <div
                 key={index}

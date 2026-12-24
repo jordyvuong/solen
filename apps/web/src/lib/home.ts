@@ -4,9 +4,13 @@ import {
   type PhaseStatus,
   type ProjectHealth,
   type ProjectIcon,
+  type ProjectRole,
+  type TaskStatus,
 } from '@repo/core'
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { api } from './api'
+import { errorMessage } from './messages'
 import { PROJECTS_KEY } from './projects'
 import { dueLabel, type AssignedTask } from './tasks'
 
@@ -18,11 +22,35 @@ export interface HomeProject {
   code: string
   icon: ProjectIcon
   cover: number
+  /** The caller is its project manager. */
+  managed: boolean
   endDate: string | null
   phases: { id: string; name: string; status: PhaseStatus; endDate: string | null }[]
 }
 
+export interface TeamTask {
+  id: string
+  key: string
+  title: string
+  status: TaskStatus
+  dueDate: string | null
+  assigneeId: string | null
+  completedAt: string | null
+  projectId: string
+  projectName: string
+}
+
+export interface TeamMember {
+  projectId: string
+  userId: string
+  name: string
+  image: string | null
+  role: ProjectRole
+}
+
 export interface HomeData {
+  /** Of the projects the caller manages; empty for who manages none. */
+  team: { tasks: TeamTask[]; members: TeamMember[] }
   projects: HomeProject[]
   /** When the caller finished their tasks of the last two weeks. */
   completed: string[]
@@ -48,7 +76,7 @@ const HEALTH_ORDER: Record<ProjectHealth, number> = { at_risk: 0, watch: 1, on_t
 /** The user's projects, those that need them first. */
 export function projectLines(
   projects: HomeProject[],
-  tasks: AssignedTask[],
+  tasks: Pick<AssignedTask, 'projectId' | 'dueDate' | 'status'>[],
   today = localDay(new Date()),
 ): ProjectLine[] {
   return projects
@@ -66,4 +94,38 @@ export function projectLines(
       return { ...project, health, open: mine.length, late }
     })
     .sort((a, b) => HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] || b.open - a.open)
+}
+
+/** Gives a task to someone from the home page: at once on screen, undone if refused. */
+export function useAssign() {
+  const queryClient = useQueryClient()
+  const key = homeQuery.queryKey
+  return useMutation({
+    mutationFn: ({ task, assigneeId }: { task: TeamTask; assigneeId: string }) =>
+      api(`/projects/${task.projectId}/tasks/${task.id}`, {
+        method: 'PATCH',
+        body: { assigneeId },
+      }),
+    onMutate: async ({ task, assigneeId }) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData(key)
+      queryClient.setQueryData(key, (data) =>
+        data
+          ? {
+              ...data,
+              team: {
+                ...data.team,
+                tasks: data.team.tasks.map((t) => (t.id === task.id ? { ...t, assigneeId } : t)),
+              },
+            }
+          : data,
+      )
+      return { previous }
+    },
+    onError: (error, _change, context) => {
+      queryClient.setQueryData(key, context?.previous)
+      toast.error(errorMessage(error))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+  })
 }
