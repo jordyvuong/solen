@@ -7,6 +7,7 @@ import { Columns } from '#components/home/columns'
 import { CountTile } from '#components/home/count-tile'
 import { DayAgenda } from '#components/home/day-agenda'
 import { DecisionBand } from '#components/home/decision-band'
+import { ExecutiveHome } from '#components/home/executive'
 import { FocusTask } from '#components/home/focus-task'
 import { MyProjects } from '#components/home/my-projects'
 import { NextTasks } from '#components/home/next-tasks'
@@ -50,7 +51,8 @@ const taskItem = (task: TeamTask) => ({
 
 /**
  * "Ce qui m'attend": four counters, one band for what comes first, then the lists by
- * columns. Who manages a project reads their team's state; others, their own week.
+ * columns. The direction reads the portfolio; who manages a project, their team's
+ * state; others, their own week.
  */
 function Home() {
   const { me } = Route.useRouteContext()
@@ -72,18 +74,19 @@ function Home() {
   )
   const doneThisWeek = week.reduce((sum, d) => sum + d.done, 0)
   const doneToday = completedDays.filter((day) => day === today).length
+  const passed = home?.passed ?? null
   const managed = (home?.projects ?? []).filter((project) => project.managed)
-  const manages = managed.length > 0
+  // The direction has its own page, even when it also manages a project.
+  const manages = passed === null && managed.length > 0
   const team = home?.team ?? { tasks: [], members: [] }
   const blockers = teamBlockers(team.tasks, today)
-  // A manager reads their projects with everyone's tasks, others with their own.
-  const lines = manages
-    ? projectLines(
-        managed,
-        team.tasks.filter((task) => task.status !== 'done'),
-        today,
-      )
-    : projectLines(home?.projects ?? [], tasks, today)
+  // The direction and a manager read projects with everyone's tasks, others with their own.
+  const openTeamTasks = team.tasks.filter((task) => task.status !== 'done')
+  const lines = passed
+    ? projectLines(home?.projects ?? [], openTeamTasks, today)
+    : manages
+      ? projectLines(managed, openTeamTasks, today)
+      : projectLines(home?.projects ?? [], tasks, today)
   const atRisk = lines.filter((line) => line.health === 'at_risk').length
   const teamLateProjects = new Set(blockers.late.map((t) => t.projectId)).size
   const lateProjects = new Set(schedule.late.map((t) => t.projectId)).size
@@ -96,7 +99,7 @@ function Home() {
 
   const summary = [
     awaiting.length > 0 ? plural(awaiting.length, 'décision') : null,
-    manages && atRisk > 0 ? `${plural(atRisk, 'projet')} à risque` : null,
+    (manages || passed) && atRisk > 0 ? `${plural(atRisk, 'projet')} à risque` : null,
     manages && blockers.late.length > 0
       ? `${plural(blockers.late.length, 'tâche')} en retard dans vos projets`
       : null,
@@ -123,7 +126,20 @@ function Home() {
         </p>
       </div>
 
-      {manages ? (
+      {passed ? (
+        <ExecutiveHome
+          awaiting={awaiting}
+          lines={lines}
+          passed={passed}
+          today={today}
+          agenda={<DayAgenda meetings={meetings} projectNames={projectNames} />}
+          tasks={
+            tasks.length > 0 ? (
+              <NextTasks title="Mes tâches" tasks={tasks} open={tasks.length} />
+            ) : null
+          }
+        />
+      ) : manages ? (
         <>
           <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
             <CountTile

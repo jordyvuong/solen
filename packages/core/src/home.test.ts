@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { projectHealth, taskSchedule, weekLoad, teamBlockers, teamLoad } from './home'
+import {
+  projectHealth,
+  taskSchedule,
+  weekLoad,
+  teamBlockers,
+  teamLoad,
+  monthlyCounts,
+  upcoming,
+} from './home'
 
 // Wednesday 2 December 2026.
 const today = '2026-12-02'
@@ -109,5 +117,23 @@ describe('a team’s week', () => {
       { id: 'tom', late: 0, due: 1, done: 1 },
       { id: 'nadia', late: 0, due: 0, done: 0 },
     ])
+  })
+})
+
+describe('the direction’s dates', () => {
+  it('counts by month, across the new year', () => {
+    const days = ['2025-12-31', '2026-01-02', '2026-01-20', '2025-07-01']
+    expect(monthlyCounts('2026-01-15', days, 3)).toEqual([
+      { month: '2025-11', count: 0 },
+      { month: '2025-12', count: 1 },
+      { month: '2026-01', count: 2 },
+    ])
+  })
+
+  it('keeps the coming thirty days, the soonest first', () => {
+    const items = [null, '2026-12-23', '2027-01-22', '2027-01-23', '2026-12-22'].map((date) => ({
+      date,
+    }))
+    expect(upcoming(items, '2026-12-23')).toEqual([{ date: '2026-12-23' }, { date: '2027-01-22' }])
   })
 })

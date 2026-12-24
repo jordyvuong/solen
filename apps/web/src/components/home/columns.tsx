@@ -10,7 +10,11 @@ export function Columns({ main, side }: { main: ReactNode[]; side: ReactNode[] }
     <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-7">
       {blocks.map((block, index) =>
         block ? (
-          <div key={from + index * 2} className="grid min-w-0" style={{ order: from + index * 2 }}>
+          <div
+            key={from + index * 2}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)]"
+            style={{ order: from + index * 2 }}
+          >
             {block}
           </div>
         ) : null,
