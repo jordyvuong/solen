@@ -323,6 +323,35 @@ describe('my tasks', () => {
     // The one finished just now counts for this week.
     expect(mine.doneThisWeek).toBe(1)
   })
+
+  it('says what each one waits on, and who waits on it', async () => {
+    const project = await startedProject()
+    const base = `/api/projects/${project.id}/tasks`
+    const create = async (title: string, assigneeId: string) =>
+      (await lea.post(base).send({ title, assigneeId }).expect(201)).body
+    const before = await create('Avant', ids.lea)
+    const mineTask = await create('À moi', ids.tom)
+    const after = await create('Après', ids.lea)
+    await lea
+      .put(`${base}/${mineTask.id}/blockers`)
+      .send({ taskIds: [before.id] })
+      .expect(200)
+    await lea
+      .put(`${base}/${after.id}/blockers`)
+      .send({ taskIds: [mineTask.id] })
+      .expect(200)
+    const list = async () => (await tom.get('/api/projects/assigned-tasks').expect(200)).body.tasks
+    const [waiting] = await list()
+    expect(waiting).toMatchObject({
+      canEdit: true,
+      waitsOn: [{ key: 'RSW-1', title: 'Avant' }],
+    })
+    expect(waiting.waitsOn[0].assignee).toBeTruthy()
+    expect(waiting.awaitedBy).toHaveLength(1)
+    // Finished, a blocker no longer holds anything.
+    await lea.patch(`${base}/${before.id}`).send({ status: 'done' }).expect(200)
+    expect((await list())[0].waitsOn).toEqual([])
+  })
 })
 
 describe('a closed project', () => {

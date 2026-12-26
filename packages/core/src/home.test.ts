@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  postponeDates,
   projectHealth,
   taskSchedule,
   weekLoad,
@@ -135,5 +136,17 @@ describe('the direction’s dates', () => {
       date,
     }))
     expect(upcoming(items, '2026-12-23')).toEqual([{ date: '2026-12-23' }, { date: '2027-01-22' }])
+  })
+})
+
+describe('putting a task off', () => {
+  it('offers today, tomorrow and the Monday after', () => {
+    // A Sunday: next Monday is the day after.
+    expect(postponeDates('2026-12-27')).toEqual({
+      today: '2026-12-27',
+      tomorrow: '2026-12-28',
+      nextMonday: '2026-12-28',
+    })
+    expect(postponeDates('2026-12-28').nextMonday).toBe('2027-01-04')
   })
 })

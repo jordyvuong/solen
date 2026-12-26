@@ -2,6 +2,7 @@ import type { TaskStatus } from '@repo/core'
 import { cn } from '@repo/ui/lib/utils'
 import { Link, linkOptions } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { UserAvatar } from '#components/user-avatar'
 import { dueLabel, TASK_STATUS_LABELS } from '#lib/tasks'
 
@@ -27,6 +28,8 @@ export function TaskRow({
   className,
   inPlace,
   selected,
+  note,
+  dueControl,
 }: {
   task: { id: string; key: string; title: string; status: TaskStatus; dueDate: string | null }
   projectId: string
@@ -40,6 +43,10 @@ export function TaskRow({
   /** Opens over "Mes tâches" rather than on the project's board. */
   inPlace?: boolean
   selected?: boolean
+  /** After the project: what the task waits on, or who waits on it. */
+  note?: ReactNode
+  /** Replaces the due date with a way to change it. */
+  dueControl?: ReactNode
 }) {
   const due = task.dueDate ? dueLabel(task.dueDate, task.status) : null
   const done = task.status === 'done'
@@ -68,7 +75,14 @@ export function TaskRow({
       <span className="min-w-0 flex-1">
         <Link
           {...(inPlace
-            ? linkOptions({ to: '/mes-taches', search: { tache: task.key, projet: projectId } })
+            ? linkOptions({
+                to: '/mes-taches',
+                search: (previous: { filtre?: string }) => ({
+                  filtre: previous.filtre,
+                  tache: task.key,
+                  projet: projectId,
+                }),
+              })
             : linkOptions({
                 to: '/projets/$projectId/taches',
                 params: { projectId },
@@ -85,6 +99,7 @@ export function TaskRow({
         {projectName ? (
           <span className="num block truncate text-xs text-muted-foreground">
             {projectName} · {task.key}
+            {note}
           </span>
         ) : null}
       </span>
@@ -96,19 +111,21 @@ export function TaskRow({
       >
         {TASK_STATUS_LABELS[task.status]}
       </span>
-      <span
-        className={cn(
-          'num w-[78px] flex-none text-right text-[13px]',
-          due?.late ? 'text-destructive-soft' : 'text-muted-foreground',
-        )}
-      >
-        {due ? (
-          <>
-            {due.late ? <span className="sr-only">En retard : </span> : null}
-            {due.text}
-          </>
-        ) : null}
-      </span>
+      {dueControl ?? (
+        <span
+          className={cn(
+            'num w-[78px] flex-none text-right text-[13px]',
+            due?.late ? 'text-destructive-soft' : 'text-muted-foreground',
+          )}
+        >
+          {due ? (
+            <>
+              {due.late ? <span className="sr-only">En retard : </span> : null}
+              {due.text}
+            </>
+          ) : null}
+        </span>
+      )}
       {assignee !== undefined ? (
         <span className="flex w-6 flex-none justify-end">
           {assignee ? <UserAvatar name={assignee.name} image={assignee.image} size="sm" /> : null}

@@ -700,6 +700,13 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expect(mineList.getByRole('listitem')).toHaveText([
     /Rédiger le bilan.*Refonte du site web · RSW-1/,
   ])
+  // It waits on another task, and is put off from the list.
+  await expect(mineList.getByRole('listitem')).toContainText('Attend RSW-2')
+  await mineList.getByRole('button', { name: /^Échéance de Rédiger le bilan/ }).click()
+  await page.getByRole('button', { name: 'Aujourd’hui' }).click()
+  await expect(page.getByRole('list', { name: 'Aujourd’hui' })).toContainText('Rédiger le bilan')
+  await page.keyboard.press('Control+z')
+  await expect(mineList.getByRole('listitem')).toHaveCount(1)
   // Opened in place: the panel beside the list, the large window with Space.
   await mineList.getByRole('link', { name: 'Rédiger le bilan' }).click()
   await expect(page).toHaveURL(/mes-taches\?.*tache=RSW-1/)

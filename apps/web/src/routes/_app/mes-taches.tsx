@@ -13,6 +13,8 @@ interface MyTasksSearch {
   projet?: string
   /** In the large window rather than the panel. */
   agrandie?: true
+  /** The project the list is narrowed to. */
+  filtre?: string
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
@@ -22,6 +24,7 @@ export const Route = createFileRoute('/_app/mes-taches')({
   validateSearch: (search: Record<string, unknown>): MyTasksSearch => ({
     tache: text(search.tache),
     projet: text(search.projet),
+    filtre: text(search.filtre),
     ...(search.agrandie === true || search.agrandie === 'true' ? { agrandie: true as const } : {}),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(assignedTasksQuery),
@@ -31,11 +34,11 @@ export const Route = createFileRoute('/_app/mes-taches')({
 
 /** The user's open tasks across every project, late first, each opened in place. */
 function MyTasksPage() {
-  const { tache, projet, agrandie } = Route.useSearch()
+  const { tache, projet, agrandie, filtre } = Route.useSearch()
   const { me } = Route.useRouteContext()
   const navigate = useNavigate({ from: Route.fullPath })
   const { data } = useQuery(assignedTasksQuery)
-  const close = () => void navigate({ search: {} })
+  const close = () => void navigate({ search: { filtre } })
   const mine = myTaskGroups(data?.tasks ?? []).flatMap((group) => group.tasks)
 
   return (
@@ -43,7 +46,16 @@ function MyTasksPage() {
       <div className="min-w-0 flex-1 overflow-y-auto">
         <PageHeader icon={PersonIcon} title="Mes tâches" width="narrow" />
         <PageBody width="narrow">
-          <MyTasks selected={tache} />
+          <MyTasks
+            selected={tache}
+            projectId={filtre}
+            onProjectChange={(next) =>
+              void navigate({
+                search: (previous) => ({ ...previous, filtre: next }),
+                replace: true,
+              })
+            }
+          />
         </PageBody>
       </div>
       {tache && projet ? (
@@ -55,12 +67,12 @@ function MyTasksPage() {
           expanded={Boolean(agrandie)}
           onExpand={(expanded) =>
             void navigate({
-              search: { tache, projet, ...(expanded ? { agrandie: true as const } : {}) },
+              search: { filtre, tache, projet, ...(expanded ? { agrandie: true as const } : {}) },
               replace: true,
             })
           }
           onOpen={(key) =>
-            void navigate({ search: { tache: key, projet, agrandie: true }, replace: true })
+            void navigate({ search: { filtre, tache: key, projet, agrandie: true }, replace: true })
           }
           onClose={close}
         />

@@ -315,6 +315,11 @@ export interface AssignedTask {
   projectName: string
   projectCode: string
   projectIcon: ProjectIcon
+  canEdit: boolean
+  /** The unfinished tasks it waits on; no assignee: nobody, or me. */
+  waitsOn: { key: string; title: string; assignee: string | null }[]
+  /** The others whose tasks wait on it. */
+  awaitedBy: string[]
 }
 
 /** The caller's open tasks, the soonest due first, and how many they finished this week. */
@@ -416,4 +421,36 @@ export function useRemoveTask(projectId: string) {
           }),
       },
     )
+}
+
+/** Puts a task of my list off to another day: at once on screen, with a toast to undo. */
+export function useReschedule() {
+  const queryClient = useQueryClient()
+  return (task: AssignedTask, dueDate: string | null) => {
+    const send = async (value: string | null) => {
+      const set = <T extends { id: string; dueDate: string | null }>(t: T) =>
+        t.id === task.id ? { ...t, dueDate: value } : t
+      queryClient.setQueryData(assignedTasksQuery.queryKey, (data) =>
+        data ? { ...data, tasks: data.tasks.map(set) } : data,
+      )
+      queryClient.setQueryData(tasksQuery(task.projectId).queryKey, (list) => list?.map(set))
+      try {
+        await api(`/projects/${task.projectId}/tasks/${task.id}`, {
+          method: 'PATCH',
+          body: { dueDate: value },
+        })
+      } catch (error) {
+        toast.error(errorMessage(error))
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY] })
+      }
+    }
+    const previous = task.dueDate
+    void send(dueDate)
+    showUndoToast({
+      title: dueDate ? 'Tâche reportée' : 'Échéance retirée',
+      description: `${task.key} · ${task.title}`,
+      onUndo: () => send(previous),
+    })
+  }
 }
