@@ -277,7 +277,7 @@ export function ItemRow({
                         variant="ghost"
                         size="icon-sm"
                         aria-label={`Actions sur ${name}`}
-                        className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 max-md:opacity-100 [li:hover_&]:opacity-100"
+                        className="text-muted-foreground pointer-fine:opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [li:hover_&]:opacity-100"
                       />
                     }
                   >

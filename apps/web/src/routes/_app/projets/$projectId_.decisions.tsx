@@ -368,7 +368,7 @@ function DecisionsPage() {
                                   </p>
                                 </>
                               ) : null}
-                              <div className="absolute top-2.5 right-3 hidden gap-0.5 rounded-lg border bg-secondary p-0.5 group-focus-within:flex group-hover:flex">
+                              <div className="absolute top-2.5 right-3 flex gap-0.5 rounded-lg border bg-secondary p-0.5 group-focus-within:flex group-hover:flex pointer-fine:hidden">
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"

@@ -505,7 +505,7 @@ function Day({
             type="button"
             aria-label={`Nouvelle tâche le ${fullDay(iso)}`}
             onClick={() => onAdd(iso)}
-            className="flex size-5 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/day:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex size-5 items-center justify-center rounded-md text-muted-foreground outline-none pointer-fine:opacity-0 group-hover/day:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <Plus aria-hidden className="size-3.5" />
           </button>
@@ -623,7 +623,7 @@ export function CalendarDraft({
           if (title.trim()) onSubmit(title.trim())
           onClose()
         }}
-        className="h-7 w-full min-w-0 rounded-md border bg-card px-1.5 text-xs outline-none focus:border-input"
+        className="h-7 w-full min-w-0 rounded-md border bg-card px-1.5 text-xs outline-none focus:border-input pointer-coarse:text-base"
       />
     </form>
   )

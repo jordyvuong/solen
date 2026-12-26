@@ -119,7 +119,10 @@ export function EvidencePopover({
         <Plus aria-hidden />
         Ajouter une preuve
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[400px] gap-0 overflow-hidden p-0">
+      <PopoverContent
+        align="end"
+        className="w-[400px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
+      >
         <div role="tablist" aria-label="Type de preuve" className="flex gap-0.5 border-b p-1.5">
           {(
             [

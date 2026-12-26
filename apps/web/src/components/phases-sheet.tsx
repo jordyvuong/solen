@@ -337,7 +337,7 @@ function PhaseRow({
               event.currentTarget.blur()
             }
           }}
-          className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none hover:bg-foreground/5 focus-visible:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none pointer-coarse:text-base hover:bg-foreground/5 focus-visible:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
         <Select
           items={owners}

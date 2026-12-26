@@ -207,7 +207,7 @@ function PhaseRow({
         maxLength={PHASE_NAME_MAX}
         aria-label={`Nom de la phase ${index + 1}`}
         onChange={(event) => onChange({ name: event.target.value })}
-        className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none hover:bg-foreground/5 focus-visible:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none pointer-coarse:text-base hover:bg-foreground/5 focus-visible:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50"
       />
       <span className="num w-[130px] text-xs text-muted-foreground max-sm:order-last max-sm:pl-[52px]">
         {range ? formatRange(range.startDate, range.endDate) : null}
