@@ -28,7 +28,6 @@ import {
   OverviewIcon,
   PennylaneIcon,
   PersonIcon,
-  PhasesIcon,
   SidebarIcon,
   SlackIcon,
   SpecIcon,
@@ -412,7 +411,6 @@ function ProjectSubmenu({ projectId, onNavigate }: { projectId: string; onNaviga
     'text-foreground-2 hover:bg-foreground/5 aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground',
   )
   const soon: { icon: IconComponent; label: string; shown?: boolean }[] = [
-    { icon: PhasesIcon, label: 'Étapes' },
     { icon: BudgetIcon, label: 'Budget', shown: project?.modules.includes('budget') ?? false },
   ]
   return (
