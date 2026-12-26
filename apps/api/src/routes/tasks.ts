@@ -20,7 +20,8 @@ import {
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
 import type { EmailJob } from '@repo/queue'
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
 import type { Audited, Tx } from '../http/audited'
@@ -824,6 +825,43 @@ export async function doneThisWeek(db: Database, s: Scope) {
   return row?.total ?? 0
 }
 
+/** The dependencies between unfinished tasks that touch these ones, with who holds each side. */
+async function openDependencies(db: Database, s: Scope, ids: string[]) {
+  if (ids.length === 0) return []
+  const blocked = alias(schema.task, 'blocked')
+  const blocker = alias(schema.task, 'blocker')
+  const blockedUser = alias(schema.user, 'blocked_user')
+  const blockerUser = alias(schema.user, 'blocker_user')
+  const { taskDependency } = schema
+  return db
+    .select({
+      taskId: taskDependency.taskId,
+      blockedById: taskDependency.blockedById,
+      blockedUser: blocked.assigneeId,
+      blockedName: blockedUser.name,
+      blockerId: blocker.assigneeId,
+      blockerName: blockerUser.name,
+      blockerNumber: blocker.number,
+      blockerTitle: blocker.title,
+    })
+    .from(taskDependency)
+    .innerJoin(blocked, eq(blocked.id, taskDependency.taskId))
+    .innerJoin(blocker, eq(blocker.id, taskDependency.blockedById))
+    .leftJoin(blockedUser, eq(blockedUser.id, blocked.assigneeId))
+    .leftJoin(blockerUser, eq(blockerUser.id, blocker.assigneeId))
+    .where(
+      and(
+        eq(taskDependency.organizationId, s.organizationId),
+        or(inArray(taskDependency.taskId, ids), inArray(taskDependency.blockedById, ids)),
+        isNull(blocked.deletedAt),
+        isNull(blocker.deletedAt),
+        ne(blocked.status, 'done'),
+        ne(blocker.status, 'done'),
+      ),
+    )
+    .orderBy(asc(blocker.number), asc(blocked.number))
+}
+
 /**
  * The caller's open tasks across the projects they see ("Mes tâches", "Ce qui
  * m'attend"), the soonest due first.
@@ -843,6 +881,7 @@ export async function assignedTasks(db: Database, s: Scope) {
       projectCode: schema.project.code,
       projectIcon: schema.project.icon,
       projectRole: schema.projectMember.role,
+      projectStatus: schema.project.status,
     })
     .from(schema.task)
     .innerJoin(schema.project, eq(schema.project.id, schema.task.projectId))
@@ -863,12 +902,39 @@ export async function assignedTasks(db: Database, s: Scope) {
       ),
     )
     .orderBy(sql`${schema.task.dueDate} asc nulls last`, asc(schema.task.number))
-  return rows
-    .filter((row) =>
-      canViewProject({
-        orgRole: s.orgRole,
-        projectRole: isProjectRole(row.projectRole) ? row.projectRole : null,
-      }),
-    )
-    .map(({ projectRole: _, ...row }) => ({ ...row, key: taskKey(row.projectCode, row.number) }))
+  const mine = rows.flatMap(({ projectRole, projectStatus, ...row }) => {
+    const access = {
+      orgRole: s.orgRole,
+      projectRole: isProjectRole(projectRole) ? projectRole : null,
+    }
+    if (!canViewProject(access)) return []
+    const canEdit = canEditTasks(access) && !isReadOnly(projectStatus)
+    return [{ ...row, key: taskKey(row.projectCode, row.number), canEdit }]
+  })
+  const links = await openDependencies(
+    db,
+    s,
+    mine.map((task) => task.id),
+  )
+  return mine.map((task) => ({
+    ...task,
+    /** The unfinished tasks this one waits on. */
+    waitsOn: links
+      .filter((link) => link.taskId === task.id)
+      .map((link) => ({
+        key: taskKey(task.projectCode, link.blockerNumber),
+        title: link.blockerTitle,
+        assignee: link.blockerId === s.userId ? null : link.blockerName,
+      })),
+    /** The others whose unfinished tasks wait on this one. */
+    awaitedBy: [
+      ...new Set(
+        links.flatMap((link) =>
+          link.blockedById === task.id && link.blockedName && link.blockedUser !== s.userId
+            ? [link.blockedName]
+            : [],
+        ),
+      ),
+    ],
+  }))
 }

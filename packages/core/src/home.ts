@@ -143,3 +143,12 @@ export function upcoming<T extends { date: string | null }>(
     })
     .sort((a, b) => a.date.localeCompare(b.date))
 }
+
+/** The dates a task is put off to in one click. */
+export function postponeDates(today: string) {
+  return {
+    today,
+    tomorrow: addDays(today, 1),
+    nextMonday: addDays(startOfWeek(today), 7),
+  }
+}

@@ -253,11 +253,14 @@ export function TaskWindow({
   onCollapse,
   siblings,
   onNavigate,
+  siblingsLabel,
 }: TaskViewProps & {
   onCollapse: () => void
   /** The visible tasks of its column, in order: K and J go through them. */
   siblings: TaskSummary[]
   onNavigate: (task: TaskSummary) => void
+  /** What K and J go through, when not the task's column. */
+  siblingsLabel?: string
 }) {
   const { task, base, patch } = useTaskEditor(project.id, taskId)
   const [history, setHistory] = useState(false)
@@ -321,7 +324,8 @@ export function TaskWindow({
           <span className="flex-1" />
           {task && index >= 0 ? (
             <span className="num mr-1 hidden text-xs text-muted-foreground md:inline">
-              {index + 1} sur {siblings.length} dans {TASK_STATUS_LABELS[task.status]}
+              {index + 1} sur {siblings.length} dans{' '}
+              {siblingsLabel ?? TASK_STATUS_LABELS[task.status]}
             </span>
           ) : null}
           <Button

@@ -26,6 +26,28 @@ export function formatLongDay(iso: string) {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** The month grid alone, for a popover that offers more than a date. */
+export function DayCalendar({
+  value,
+  onChange,
+}: {
+  /** "YYYY-MM-DD", or empty. */
+  value: string
+  onChange: (value: string) => void
+}) {
+  const selected = value ? toDate(value) : undefined
+  return (
+    <Calendar
+      mode="single"
+      locale={fr}
+      weekStartsOn={1}
+      selected={selected}
+      defaultMonth={selected}
+      onSelect={(date) => onChange(date ? toIso(date) : '')}
+    />
+  )
+}
+
 interface DateFieldProps {
   label: string
   /** "YYYY-MM-DD", or empty. */
