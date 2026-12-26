@@ -702,7 +702,16 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   ])
   // It waits on another task, and is put off from the list.
   await expect(mineList.getByRole('listitem')).toContainText('Attend RSW-2')
-  await mineList.getByRole('button', { name: /^Échéance de Rédiger le bilan/ }).click()
+  // Closed with a click, the date keeps no focus ring behind it.
+  const dueButton = mineList.getByRole('button', { name: /^Échéance de Rédiger le bilan/ })
+  const ring = page.locator('[aria-label^="Échéance de"]:focus-visible')
+  await dueButton.click()
+  await dueButton.click()
+  await expect(ring).toHaveCount(0)
+  await dueButton.click()
+  await page.mouse.click(5, 400)
+  await expect(ring).toHaveCount(0)
+  await dueButton.click()
   await page.getByRole('button', { name: 'Aujourd’hui' }).click()
   await expect(page.getByRole('list', { name: 'Aujourd’hui' })).toContainText('Rédiger le bilan')
   await page.keyboard.press('Control+z')
