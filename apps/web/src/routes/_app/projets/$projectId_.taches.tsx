@@ -3,7 +3,7 @@ import { Button } from '@repo/ui/components/button'
 import { Kbd } from '@repo/ui/components/kbd'
 import { Shortcut } from '#components/shortcut'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@repo/ui/components/sheet'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -17,22 +17,20 @@ import { chipClass } from '#lib/chip'
 import { TaskList } from '#components/task-list'
 import type { TaskMenuActions } from '#components/task-menu'
 import { TaskDetail, TaskWindow } from '#components/task-detail'
-import { showUndoToast } from '#components/undo-toast'
 import { api, ApiError } from '#lib/api'
 import { anchorParam } from '#lib/calendar'
 import { currentPhase } from '#lib/gates'
-import { errorMessage } from '#lib/messages'
 import { useMediaQuery } from '#lib/media-query'
-import { phaseColor, PROJECTS_KEY, projectQuery } from '#lib/projects'
+import { phaseColor, projectQuery } from '#lib/projects'
 import {
   isPendingTask,
   copyTaskLink,
   tasksQuery,
+  useRemoveTask,
   useTaskChange,
   type TaskDetail as Detail,
   type TaskSummary,
 } from '#lib/tasks'
-import { toast } from 'sonner'
 
 /** The board's state in the URL, so a filtered board or an open task can be shared. */
 interface TasksSearch {
@@ -123,10 +121,10 @@ function TasksPage() {
   const search = Route.useSearch()
   const { me } = Route.useRouteContext()
   const navigate = useNavigate({ from: Route.fullPath })
-  const queryClient = useQueryClient()
   const { data: project } = useQuery(projectQuery(projectId))
   const { data: tasks = [] } = useQuery(tasksQuery(projectId))
   const change = useTaskChange(projectId)
+  const removeTask = useRemoveTask(projectId)
   const wide = useMediaQuery('(min-width: 1024px)')
   const [newIn, setNewIn] = useState<TaskStatus | null>(null)
   const [stageMenuOpen, setStageMenuOpen] = useState(false)
@@ -302,30 +300,9 @@ function TasksPage() {
     })
   }
 
-  /** Deleted at once, with a toast to undo (DESIGN.md: an action that can be undone asks nothing). */
   function remove(task: Pick<Detail, 'id' | 'key' | 'title'>) {
     close()
-    change.mutate(
-      {
-        board: (list) => list.filter((t) => t.id !== task.id),
-        request: () => api(`/projects/${projectId}/tasks/${task.id}`, { method: 'DELETE' }),
-      },
-      {
-        onSuccess: () =>
-          showUndoToast({
-            title: 'Tâche supprimée',
-            description: `${task.key} · ${task.title}`,
-            onUndo: async () => {
-              try {
-                await api(`/projects/${projectId}/tasks/${task.id}/restore`, { method: 'POST' })
-                await queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, projectId] })
-              } catch (error) {
-                toast.error(errorMessage(error))
-              }
-            },
-          }),
-      },
-    )
+    removeTask(task)
   }
 
   /** Each card's and row's right-click menu. */

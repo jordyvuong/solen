@@ -1,4 +1,11 @@
-import { RESERVATION_LABEL, type ProjectIcon, type TaskPriority, type TaskStatus } from '@repo/core'
+import {
+  RESERVATION_LABEL,
+  type ProjectIcon,
+  type TaskPriority,
+  type TaskStatus,
+  localDay,
+  taskSchedule,
+} from '@repo/core'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from './api'
@@ -223,6 +230,23 @@ export interface TaskChange {
   request: () => Promise<unknown>
 }
 
+/** My list after a change to a project's board: finished and deleted tasks leave it. */
+function followBoard(
+  mine: AssignedTask[],
+  projectId: string,
+  before: TaskSummary[],
+  after: TaskSummary[],
+) {
+  return mine.flatMap((task) => {
+    if (task.projectId !== projectId) return [task]
+    const next = after.find((t) => t.id === task.id)
+    if (!next) return before.some((t) => t.id === task.id) ? [] : [task]
+    if (next.status === 'done') return []
+    const { title, status, priority, dueDate, phaseId } = next
+    return [{ ...task, title, status, priority, dueDate, phaseId }]
+  })
+}
+
 /**
  * Applies a task change at once (optimistic), sends it, and rolls
  * back with the API's reason if it is refused. Then the project refetches: its
@@ -241,24 +265,39 @@ export function useTaskChange(projectId: string) {
       await queryClient.cancelQueries({ queryKey: boardKey })
       const board = queryClient.getQueryData(boardKey)
       const detail = detailKey ? queryClient.getQueryData(detailKey) : undefined
+      const mineKey = assignedTasksQuery.queryKey
+      await queryClient.cancelQueries({ queryKey: mineKey })
+      const mine = queryClient.getQueryData(mineKey)
       if (change.board) {
         const apply = change.board
         queryClient.setQueryData(boardKey, (current) => (current ? apply(current) : current))
+        // The same change in my own list, which spans projects.
+        const after = board && apply(board)
+        if (board && after) {
+          queryClient.setQueryData(mineKey, (data) =>
+            data ? { ...data, tasks: followBoard(data.tasks, projectId, board, after) } : data,
+          )
+        }
       }
       if (detailKey && change.detail) {
         const apply = change.detail.apply
         queryClient.setQueryData(detailKey, (current) => (current ? apply(current) : current))
       }
-      return { board, detail, detailKey }
+      return { board, detail, detailKey, mine }
     },
     onError: (error, _change, context) => {
       if (context?.board) queryClient.setQueryData(boardKey, context.board)
+      if (context?.mine) queryClient.setQueryData(assignedTasksQuery.queryKey, context.mine)
       if (context?.detailKey && context.detail) {
         queryClient.setQueryData(context.detailKey, context.detail)
       }
       toast.error(errorMessage(error))
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, projectId] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, projectId] }),
+        queryClient.invalidateQueries({ queryKey: assignedTasksQuery.queryKey }),
+      ]),
   })
 }
 
@@ -283,6 +322,18 @@ export const assignedTasksQuery = queryOptions({
   queryKey: [...PROJECTS_KEY, 'assigned-tasks'],
   queryFn: () => api<{ tasks: AssignedTask[]; doneThisWeek: number }>('/projects/assigned-tasks'),
 })
+
+/** The home page's groups, with the tasks that have no date set apart. */
+export function myTaskGroups(tasks: AssignedTask[]) {
+  const { late, today, week, later } = taskSchedule(tasks, localDay(new Date()))
+  return [
+    { title: 'En retard', tasks: late },
+    { title: 'Aujourd’hui', tasks: today },
+    { title: 'Cette semaine', tasks: week },
+    { title: 'Plus tard', tasks: later.filter((task) => task.dueDate) },
+    { title: 'Sans échéance', tasks: later.filter((task) => !task.dueDate) },
+  ].filter((group) => group.tasks.length > 0)
+}
 
 /**
  * Finishes a task from a list (project page, "Mes tâches"): at once on screen,
@@ -337,4 +388,32 @@ export function useCompleteTask() {
       },
     })
   }
+}
+
+/** Deletes a task at once, with a toast to undo (DESIGN.md: an action that can be undone asks nothing). */
+export function useRemoveTask(projectId: string) {
+  const queryClient = useQueryClient()
+  const change = useTaskChange(projectId)
+  return (task: { id: string; key: string; title: string }) =>
+    change.mutate(
+      {
+        board: (list) => list.filter((t) => t.id !== task.id),
+        request: () => api(`/projects/${projectId}/tasks/${task.id}`, { method: 'DELETE' }),
+      },
+      {
+        onSuccess: () =>
+          showUndoToast({
+            title: 'Tâche supprimée',
+            description: `${task.key} · ${task.title}`,
+            onUndo: async () => {
+              try {
+                await api(`/projects/${projectId}/tasks/${task.id}/restore`, { method: 'POST' })
+                await queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY] })
+              } catch (error) {
+                toast.error(errorMessage(error))
+              }
+            },
+          }),
+      },
+    )
 }

@@ -700,6 +700,15 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expect(mineList.getByRole('listitem')).toHaveText([
     /Rédiger le bilan.*Refonte du site web · RSW-1/,
   ])
+  // Opened in place: the panel beside the list, the large window with Space.
+  await mineList.getByRole('link', { name: 'Rédiger le bilan' }).click()
+  await expect(page).toHaveURL(/mes-taches\?.*tache=RSW-1/)
+  const beside = page.getByRole('complementary').filter({ hasText: 'RSW-1' })
+  await expect(beside).toBeVisible()
+  await beside.getByRole('button', { name: 'Agrandir (Espace)' }).click()
+  await expect(page.getByRole('dialog', { name: 'Rédiger le bilan' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/mes-taches$/)
   await mineList.getByRole('button', { name: 'Terminer Rédiger le bilan' }).click()
   await expect(page.getByText('Aucune tâche ouverte à votre nom')).toBeVisible()
   await page.keyboard.press('Control+z')

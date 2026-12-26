@@ -6,31 +6,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@repo/ui/components/empty'
+import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { PersonIcon } from '#components/icons'
-import { Section } from '#components/page'
 import { TaskRow } from '#components/task-row'
-import { assignedTasksQuery, dueLabel, useCompleteTask, type AssignedTask } from '#lib/tasks'
-
-/** Late first, then what has a due date (soonest first), then the rest. */
-function groups(tasks: AssignedTask[]) {
-  const late: AssignedTask[] = []
-  const dated: AssignedTask[] = []
-  const undated: AssignedTask[] = []
-  for (const task of tasks) {
-    if (!task.dueDate) undated.push(task)
-    else if (dueLabel(task.dueDate, task.status).late) late.push(task)
-    else dated.push(task)
-  }
-  return [
-    { title: 'En retard', tasks: late },
-    { title: 'À venir', tasks: dated },
-    { title: 'Sans échéance', tasks: undated },
-  ].filter((group) => group.tasks.length > 0)
-}
+import { assignedTasksQuery, myTaskGroups, useCompleteTask } from '#lib/tasks'
 
 /** The tasks assigned to the user, across projects ("Mes tâches"). */
-export function MyTasks() {
+export function MyTasks({ selected }: { selected?: string }) {
   const { data } = useQuery(assignedTasksQuery)
   const complete = useCompleteTask()
   if (!data) return null
@@ -52,27 +35,34 @@ export function MyTasks() {
       </Card>
     )
   }
-  return groups(data.tasks).map((group) => (
-    <Section
-      key={group.title}
-      title={group.title}
-      aside={<span className="num text-[13px] text-muted-foreground">{group.tasks.length}</span>}
-    >
-      <Card className="gap-0 overflow-hidden py-0">
-        <ul aria-label={group.title}>
-          {group.tasks.map((task, index) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              projectId={task.projectId}
-              projectName={task.projectName}
-              canComplete
-              onComplete={() => complete(task)}
-              className={index > 0 ? 'border-t' : undefined}
-            />
-          ))}
-        </ul>
-      </Card>
-    </Section>
-  ))
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      {myTaskGroups(data.tasks).map((group, position) => (
+        <div key={group.title} className={position > 0 ? 'border-t' : undefined}>
+          <h2
+            className={cn(
+              'px-[18px] pt-3 pb-1 text-[11px] font-semibold tracking-[0.06em] uppercase',
+              group.title === 'En retard' ? 'text-destructive-soft' : 'text-subtle',
+            )}
+          >
+            {group.title} <span className="num">· {group.tasks.length}</span>
+          </h2>
+          <ul aria-label={group.title}>
+            {group.tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                projectId={task.projectId}
+                projectName={task.projectName}
+                canComplete
+                onComplete={() => complete(task)}
+                inPlace
+                selected={task.key === selected}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </Card>
+  )
 }
