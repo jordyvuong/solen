@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/jordyvuong/solen/compare/v0.3.0...v0.4.0) (2026-12-26)
+
+
+### Nouveautés
+
+* make My tasks a place to work through them ([#12](https://github.com/jordyvuong/solen/issues/12)) ([e34ef00](https://github.com/jordyvuong/solen/commit/e34ef007ab06e8c5df63bb7a8b055e72422e2128))
+* **web:** home page for project managers ([#8](https://github.com/jordyvuong/solen/issues/8)) ([5d253c7](https://github.com/jordyvuong/solen/commit/5d253c7a167e5e6cbaf12f151419c06998202c55))
+* **web:** home page for the direction ([#9](https://github.com/jordyvuong/solen/issues/9)) ([dbb5fab](https://github.com/jordyvuong/solen/commit/dbb5fabe39321783c628c0cdee2cd58b5b0cfd26))
+* **web:** home page with counters, the most urgent task and the week ahead ([#7](https://github.com/jordyvuong/solen/issues/7)) ([5113dce](https://github.com/jordyvuong/solen/commit/5113dce65c820bbea53aae3d54b28f0cfa34fd85))
+
+
+### Corrections
+
+* read a page title in linear time, serve index.html from memory ([#5](https://github.com/jordyvuong/solen/issues/5)) ([a9b5c6b](https://github.com/jordyvuong/solen/commit/a9b5c6b9ea6d5ea459c09becb2c874b8dc0304c4))
+* **web:** make touch screens and narrow cards usable ([#10](https://github.com/jordyvuong/solen/issues/10)) ([b8aaf63](https://github.com/jordyvuong/solen/commit/b8aaf634d8544b4c5aa9b2dec4599e977af1d66a))
+
 ## [0.3.0](https://github.com/jordyvuong/solen/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
