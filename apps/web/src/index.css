@@ -87,7 +87,6 @@
   /* Couleurs des modules d'un projet */
   --module-overview: #f97316;
   --module-tasks: #22c55e;
-  --module-phases: #ef4444;
   --module-spec: #f43f5e;
   --module-minutes: #8b5cf6;
   --module-budget: #eab308;
@@ -123,7 +122,6 @@
   --color-info-soft: var(--info-soft);
   --color-module-overview: var(--module-overview);
   --color-module-tasks: var(--module-tasks);
-  --color-module-phases: var(--module-phases);
   --color-module-spec: var(--module-spec);
   --color-module-minutes: var(--module-minutes);
   --color-module-budget: var(--module-budget);

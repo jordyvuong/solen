@@ -230,20 +230,6 @@ export const OverviewIcon = (props: IconProps) => (
   </Icon>
 )
 
-export const PhasesIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <circle
-      cx="12"
-      cy="12"
-      r="8.5"
-      fill="none"
-      stroke="var(--module-phases)"
-      strokeWidth="3"
-      strokeDasharray="4 3"
-    />
-  </Icon>
-)
-
 export const SpecIcon = (props: IconProps) => (
   <Icon {...props}>
     <path
