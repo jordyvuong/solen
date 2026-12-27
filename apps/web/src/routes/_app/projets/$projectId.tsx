@@ -30,6 +30,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router'
 import { Check, Flag, ImageIcon, MoreHorizontal, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { SlackChannel } from '#components/slack-channel'
 import { SoonTag } from '#components/app-shell/soon'
 import { FilesFolderIcon, FolderIcon } from '#components/icons'
 import { PhasesSheet } from '#components/phases-sheet'
@@ -136,6 +137,7 @@ function ProjectPage() {
             ) : null}
           </div>
           <div className="col-span-2 flex gap-2 pt-4 sm:col-span-1">
+            <SlackChannel projectId={project.id} />
             {/* Sharing with external guests comes with phase gates. */}
             <Button variant="outline" disabled className="max-sm:hidden">
               Partager

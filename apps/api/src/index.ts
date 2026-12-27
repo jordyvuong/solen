@@ -11,6 +11,9 @@ import { createStorageMigrationQueue } from './jobs'
 import { createEmailQueue } from './mail'
 import { createDocumentSync } from './document-sync'
 import { createRealtime } from './realtime'
+import { createSlackCapture } from './slack/capture'
+import { createSlackConnections } from './slack/connections'
+import { createSlackGateway } from './slack/gateway'
 
 const env = loadEnv()
 const { db, client: sql } = createDb(env.DATABASE_URL)
@@ -33,6 +36,20 @@ const auth = createAuth({
   audit,
   sso,
   rateLimit: env.AUTH_RATE_LIMIT,
+})
+
+const slackGateway = createSlackGateway()
+const slack = createSlackConnections({
+  db,
+  gateway: slackGateway,
+  serverSecret: env.BETTER_AUTH_SECRET,
+  handle: createSlackCapture({
+    db,
+    gateway: slackGateway,
+    serverSecret: env.BETTER_AUTH_SECRET,
+    publish: (organizationId, message) => realtime.publish(organizationId, message),
+    appUrl: env.APP_URL,
+  }),
 })
 
 const app = createApp({
@@ -60,6 +77,11 @@ const app = createApp({
     liveDocument: (documentId) => documents.read(documentId),
     storages: createStorageResolver(db, env.STORAGE_HOST),
     enqueueStorageMigration: storageJobs.enqueueStorageMigration,
+    slack: {
+      gateway: slackGateway,
+      serverSecret: env.BETTER_AUTH_SECRET,
+      refresh: slack.refresh,
+    },
     scanner,
     fileMaxBytes: env.FILE_MAX_MB * 1024 * 1024,
   },
@@ -76,12 +98,14 @@ const documents = createDocumentSync({
   publish: realtime.publish,
 })
 documents.attach(server)
+void slack.start()
 
 server.listen(env.API_PORT, () => {
   console.log(`API listening on http://localhost:${env.API_PORT}`)
 })
 
 async function shutdown() {
+  await slack.close()
   await documents.close()
   await realtime.close()
   server.close()

@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@repo/ui/components/dropdown-menu'
 import { Input } from '@repo/ui/components/input'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import {
   ArrowRight,
@@ -26,16 +26,21 @@ import {
   Flag,
   Link2,
   Search,
+  Trash2,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { SlackIcon } from '#components/icons'
 import { Shortcut } from '#components/shortcut'
 import { UserAvatar } from '#components/user-avatar'
-import { ApiError } from '#lib/api'
+import { api, ApiError } from '#lib/api'
 import { useKeyShortcut } from '#lib/key-shortcut'
+import { errorMessage } from '#lib/messages'
 import {
   copyMeetingLink,
   dayOf,
   decisionsQuery,
+  meetingsKey,
   monthOf,
   plain,
   type ProjectDecision,
@@ -73,31 +78,49 @@ export const Route = createFileRoute('/_app/projets/$projectId_/decisions')({
 const monthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
 const weekdayLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' })
 
-type Meeting = ProjectDecision['meeting']
+type Meeting = NonNullable<ProjectDecision['meeting']>
 
-/** The decisions as the page lays them out: by month, then by meeting, in the order they come. */
+/** What stands together: the decisions of a meeting, or those kept the same day in a channel. */
+interface Group {
+  key: string
+  date: string
+  meeting: Meeting | null
+  channelName: string | null
+  items: ProjectDecision[]
+}
+
+/** The decisions as the page lays them out: by month, then by group, in the order they come. */
 function layout(decisions: ProjectDecision[]) {
-  const months: {
-    key: string
-    label: string
-    meetings: { meeting: Meeting; items: ProjectDecision[] }[]
-  }[] = []
+  const months: { key: string; label: string; groups: Group[] }[] = []
   for (const decision of decisions) {
-    const date = new Date(decision.meeting.startsAt)
+    const at = decision.meeting?.startsAt ?? decision.createdAt
+    const date = new Date(at)
     const key = `${date.getFullYear()}-${date.getMonth()}`
     let month = months.find((m) => m.key === key)
     if (!month) {
-      month = { key, label: monthLabel.format(date), meetings: [] }
+      month = { key, label: monthLabel.format(date), groups: [] }
       months.push(month)
     }
-    let group = month.meetings.find((m) => m.meeting.id === decision.meeting.id)
+    const groupKey =
+      decision.meeting?.id ?? `${decision.source?.channelName ?? ''}:${date.toDateString()}`
+    let group = month.groups.find((g) => g.key === groupKey)
     if (!group) {
-      group = { meeting: decision.meeting, items: [] }
-      month.meetings.push(group)
+      group = {
+        key: groupKey,
+        date: at,
+        meeting: decision.meeting,
+        channelName: decision.source?.channelName ?? null,
+        items: [],
+      }
+      month.groups.push(group)
     }
     group.items.push(decision)
   }
   return months
+}
+
+function sourceOf(decision: ProjectDecision) {
+  return decision.meeting?.id ?? `# ${decision.source?.channelName ?? ''}`
 }
 
 /** "Mer. · 4 participants". */
@@ -169,7 +192,8 @@ function DecisionsPage() {
   const { data } = useQuery(decisionsQuery(projectId))
   const [query, setQuery] = useState('')
   const [author, setAuthor] = useState('')
-  const [meetingId, setMeetingId] = useState('')
+  // Where it was said: a meeting's id, or "#channel" for Slack.
+  const [source, setSource] = useState('')
   const field = useRef<HTMLInputElement>(null)
   useKeyShortcut('/', () => field.current?.focus())
 
@@ -178,12 +202,24 @@ function DecisionsPage() {
   const shown = all.filter(
     (d) =>
       (!author || d.authorName === author) &&
-      (!meetingId || d.meeting.id === meetingId) &&
-      (!needle || plain(`${d.body} ${d.meeting.title} ${d.authorName ?? ''}`).includes(needle)),
+      (!source || sourceOf(d) === source) &&
+      (!needle ||
+        plain(
+          `${d.body} ${d.meeting?.title ?? d.source?.channelName} ${d.authorName ?? ''} ${d.source?.text ?? ''}`,
+        ).includes(needle)),
   )
-  const filtering = Boolean(needle || author || meetingId)
+  const filtering = Boolean(needle || author || source)
   const authors = [...new Set(all.flatMap((d) => (d.authorName ? [d.authorName] : [])))].sort()
-  const meetings = [...new Map(all.map((d) => [d.meeting.id, d.meeting])).values()]
+  const sources = [
+    ...new Map(
+      all.map((d) => [
+        sourceOf(d),
+        d.meeting
+          ? `${d.meeting.title}, ${dayOf(d.meeting.startsAt)} ${monthOf(d.meeting.startsAt)}`
+          : sourceOf(d),
+      ]),
+    ),
+  ].map(([value, label]) => ({ value, label }))
 
   return (
     <div className="h-full overflow-y-auto">
@@ -198,7 +234,7 @@ function DecisionsPage() {
         </Link>
         <h1 className="mt-3 text-[26px] font-bold tracking-tight">Décisions du projet</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Tout ce qui a été décidé en réunion, de la plus récente à la plus ancienne.
+          Tout ce qui a été décidé, de la plus récente à la plus ancienne.
         </p>
 
         {all.length === 0 ? (
@@ -209,8 +245,8 @@ function DecisionsPage() {
               </EmptyMedia>
               <EmptyTitle>Aucune décision</EmptyTitle>
               <EmptyDescription>
-                Une décision se note dans un compte rendu, avec D. Elle se retrouve ici, avec toutes
-                les autres.
+                Une décision se note dans un compte rendu, avec D, ou se garde depuis un message
+                Slack. Elle se retrouve ici.
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
@@ -260,15 +296,7 @@ function DecisionsPage() {
                 options={authors.map((name) => ({ value: name, label: name }))}
                 onChange={setAuthor}
               />
-              <Filter
-                label="Réunion"
-                value={meetingId}
-                options={meetings.map((m) => ({
-                  value: m.id,
-                  label: `${m.title}, ${dayOf(m.startsAt)} ${monthOf(m.startsAt)}`,
-                }))}
-                onChange={setMeetingId}
-              />
+              <Filter label="Source" value={source} options={sources} onChange={setSource} />
               <p
                 role="status"
                 className="num ml-auto text-sm whitespace-nowrap text-muted-foreground"
@@ -292,113 +320,17 @@ function DecisionsPage() {
                     </h2>
                     <span aria-hidden className="h-px flex-1 bg-border" />
                     <span className="num text-xs text-muted-foreground">
-                      {month.meetings.reduce((n, m) => n + m.items.length, 0)}
+                      {month.groups.reduce((n, g) => n + g.items.length, 0)}
                     </span>
                   </div>
                   <div className="flex flex-col gap-3">
-                    {month.meetings.map(({ meeting, items }) => (
-                      <section
-                        key={meeting.id}
-                        aria-label={`${meeting.title}, ${dayOf(meeting.startsAt)} ${monthOf(meeting.startsAt)}`}
-                        className="overflow-hidden rounded-xl border bg-card"
-                      >
-                        <header className="flex items-center gap-3 border-b px-4 py-3">
-                          <span className="w-11 flex-none rounded-lg border py-0.5 text-center">
-                            <span className="num block text-base leading-tight font-semibold">
-                              {dayOf(meeting.startsAt)}
-                            </span>
-                            <span className="block text-[10px] tracking-wide text-muted-foreground uppercase">
-                              {monthOf(meeting.startsAt)}
-                            </span>
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <Link
-                              to="/projets/$projectId/comptes-rendus"
-                              params={{ projectId }}
-                              search={{ reunion: meeting.id }}
-                              className="block truncate rounded-sm text-sm font-semibold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            >
-                              {meeting.title}
-                            </Link>
-                            <span className="text-xs text-muted-foreground">
-                              {meetingNote(meeting)}
-                            </span>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-muted-foreground"
-                            render={
-                              <Link
-                                to="/projets/$projectId/comptes-rendus"
-                                params={{ projectId }}
-                                search={{ reunion: meeting.id }}
-                              />
-                            }
-                            nativeButton={false}
-                          >
-                            Ouvrir
-                            <ArrowRight aria-hidden />
-                          </Button>
-                        </header>
-                        <ul className="divide-y">
-                          {items.map((decision, position) => (
-                            <li
-                              key={decision.id}
-                              className="group relative grid grid-cols-[24px_1fr] gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-foreground/[0.03]"
-                            >
-                              <span
-                                aria-hidden
-                                className="num flex size-6 items-center justify-center rounded-full bg-violet-500/15 text-xs font-medium text-violet-300"
-                              >
-                                {position + 1}
-                              </span>
-                              <p className="min-w-0 pr-16 text-[15px] leading-6 break-words">
-                                {decision.body}
-                              </p>
-                              {decision.authorName ? (
-                                <>
-                                  <UserAvatar
-                                    name={decision.authorName}
-                                    image={decision.authorImage}
-                                    size="sm"
-                                  />
-                                  <p className="flex items-center text-xs text-muted-foreground">
-                                    Proposée par {decision.authorName}
-                                  </p>
-                                </>
-                              ) : null}
-                              <div className="absolute top-2.5 right-3 flex gap-0.5 rounded-lg border bg-secondary p-0.5 group-focus-within:flex group-hover:flex pointer-fine:hidden">
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label="Copier le lien de la réunion"
-                                  title="Copier le lien"
-                                  onClick={() => void copyMeetingLink(projectId, meeting.id)}
-                                >
-                                  <Link2 aria-hidden />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label="Voir dans le compte rendu"
-                                  title="Voir dans le compte rendu"
-                                  render={
-                                    <Link
-                                      to="/projets/$projectId/comptes-rendus"
-                                      params={{ projectId }}
-                                      search={{ reunion: meeting.id }}
-                                    />
-                                  }
-                                  nativeButton={false}
-                                >
-                                  <ExternalLink aria-hidden />
-                                </Button>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
+                    {month.groups.map((group) => (
+                      <DecisionGroup
+                        key={group.key}
+                        projectId={projectId}
+                        group={group}
+                        canEdit={data?.canEdit ?? false}
+                      />
                     ))}
                   </div>
                 </section>
@@ -408,5 +340,167 @@ function DecisionsPage() {
         )}
       </div>
     </div>
+  )
+}
+
+function DecisionGroup({
+  projectId,
+  group,
+  canEdit,
+}: {
+  projectId: string
+  group: Group
+  canEdit: boolean
+}) {
+  const { meeting, items, date } = group
+  const title = meeting?.title ?? `# ${group.channelName}`
+  const queryClient = useQueryClient()
+  // Only for a decision kept from Slack: a meeting's ones are removed in its notes.
+  const remove = useMutation({
+    mutationFn: (id: string) => api(`/projects/${projectId}/decisions/${id}`, { method: 'DELETE' }),
+    onError: (error) => toast.error(errorMessage(error)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: meetingsKey(projectId) }),
+  })
+
+  return (
+    <section
+      aria-label={`${title}, ${dayOf(date)} ${monthOf(date)}`}
+      className="overflow-hidden rounded-xl border bg-card"
+    >
+      <header className="flex items-center gap-3 border-b px-4 py-3">
+        <span className="w-11 flex-none rounded-lg border py-0.5 text-center">
+          <span className="num block text-base leading-tight font-semibold">{dayOf(date)}</span>
+          <span className="block text-[10px] tracking-wide text-muted-foreground uppercase">
+            {monthOf(date)}
+          </span>
+        </span>
+        <div className="min-w-0 flex-1">
+          {meeting ? (
+            <Link
+              to="/projets/$projectId/comptes-rendus"
+              params={{ projectId }}
+              search={{ reunion: meeting.id }}
+              className="block truncate rounded-sm text-sm font-semibold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              {title}
+            </Link>
+          ) : (
+            <span className="flex items-center gap-1.5 text-sm font-semibold">
+              <SlackIcon className="size-3.5" />
+              <span className="truncate">{title}</span>
+            </span>
+          )}
+          <span className="text-xs text-muted-foreground">
+            {meeting ? meetingNote(meeting) : 'Dans Slack'}
+          </span>
+        </div>
+        {meeting ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            render={
+              <Link
+                to="/projets/$projectId/comptes-rendus"
+                params={{ projectId }}
+                search={{ reunion: meeting.id }}
+              />
+            }
+            nativeButton={false}
+          >
+            Ouvrir
+            <ArrowRight aria-hidden />
+          </Button>
+        ) : null}
+      </header>
+      <ul className="divide-y">
+        {items.map((decision, position) => (
+          <li
+            key={decision.id}
+            className="group relative grid grid-cols-[24px_1fr] gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-foreground/[0.03]"
+          >
+            <span
+              aria-hidden
+              className="num flex size-6 items-center justify-center rounded-full bg-violet-500/15 text-xs font-medium text-violet-300"
+            >
+              {position + 1}
+            </span>
+            <div className="min-w-0 pr-16">
+              <p className="text-[15px] leading-6 break-words">{decision.body}</p>
+              {decision.source ? (
+                <blockquote className="mt-1.5 border-l-2 pl-2.5 text-[13px] break-words text-muted-foreground">
+                  « {decision.source.text} »
+                  {decision.source.authorName ? ` — ${decision.source.authorName}` : null}
+                </blockquote>
+              ) : null}
+            </div>
+            {decision.authorName ? (
+              <>
+                <UserAvatar name={decision.authorName} image={decision.authorImage} size="sm" />
+                <p className="flex items-center text-xs text-muted-foreground">
+                  {decision.source ? 'Gardée' : 'Proposée'} par {decision.authorName}
+                </p>
+              </>
+            ) : null}
+            <div className="absolute top-2.5 right-3 flex gap-0.5 rounded-lg border bg-secondary p-0.5 group-focus-within:flex group-hover:flex pointer-fine:hidden">
+              {meeting ? (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Copier le lien de la réunion"
+                    title="Copier le lien"
+                    onClick={() => void copyMeetingLink(projectId, meeting.id)}
+                  >
+                    <Link2 aria-hidden />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Voir dans le compte rendu"
+                    title="Voir dans le compte rendu"
+                    render={
+                      <Link
+                        to="/projets/$projectId/comptes-rendus"
+                        params={{ projectId }}
+                        search={{ reunion: meeting.id }}
+                      />
+                    }
+                    nativeButton={false}
+                  >
+                    <ExternalLink aria-hidden />
+                  </Button>
+                </>
+              ) : decision.source ? (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Voir le message dans Slack"
+                    title="Voir dans Slack"
+                    render={<a href={decision.source.permalink} target="_blank" rel="noreferrer" />}
+                    nativeButton={false}
+                  >
+                    <ExternalLink aria-hidden />
+                  </Button>
+                  {canEdit ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Retirer cette décision"
+                      title="Retirer"
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(decision.id)}
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

@@ -381,10 +381,15 @@ describe('meetings', () => {
       })
       expect(body.series).toEqual({ cadence: 'weekly' })
       // Everyone is asked again, whatever they answered; only what was left is carried.
-      expect(body.attendees).toMatchObject([
-        { userId: ids.lea, status: 'invited' },
-        { userId: ids.tom, status: 'invited' },
-      ])
+      // In no particular order.
+      expect(body.attendees).toHaveLength(2)
+      expect(body.attendees).toEqual(
+        expect.arrayContaining(
+          [ids.lea, ids.tom].map((userId) =>
+            expect.objectContaining({ userId, status: 'invited' }),
+          ),
+        ),
+      )
       expect(body.agenda).toMatchObject([{ title: 'Recette', done: false }])
       expect(body.decisions).toEqual([])
       // The first one knows its follower.

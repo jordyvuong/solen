@@ -15,6 +15,7 @@ import { invitationsRouter } from './routes/invitations'
 import { meRouter } from './routes/me'
 import { membersRouter } from './routes/members'
 import { organizationRouter } from './routes/organization'
+import { projectSlackRouter, slackRouter, type SlackDeps } from './routes/slack'
 import { storageRouter } from './routes/storage'
 import { projectsRouter, type Publish } from './routes/projects'
 import type { LiveReader } from './http/spec-versions'
@@ -47,6 +48,8 @@ export interface AppDeps {
     enqueueStorageMigration?: (job: { organizationId: string; startedBy: string }) => Promise<void>
     scanner?: Scanner
     fileMaxBytes?: number
+    /** The Slack connector (ADR 0010); without it, its routes are not mounted. */
+    slack?: SlackDeps
     /** Tests only: lets the link check reach a local server. */
     linkAddressAllowed?: (address: string) => boolean
   }
@@ -112,6 +115,11 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     api.use(requireSession(auth, { pendingTwoFactorPaths: ['/me'] }))
     api.use('/me', meRouter(auth))
     api.use('/organization/storage', storageRouter(auth))
+    if (auth.slack) {
+      const deps = { db: auth.db, audit: auth.audit, slack: auth.slack }
+      api.use('/organization/slack', slackRouter(deps))
+      api.use('/projects', projectSlackRouter(deps))
+    }
     api.use('/organization', organizationRouter(auth))
     api.use('/members', membersRouter(auth))
     api.use('/trash', trashRouter(auth))

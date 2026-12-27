@@ -24,6 +24,7 @@ import { Route as AuthVerificationRouteImport } from './routes/_auth/verificatio
 import { Route as InvitationIdRouteImport } from './routes/invitation.$id'
 import { Route as AppCompteIndexRouteImport } from './routes/_app/compte/index'
 import { Route as AppCompteSecuriteRouteImport } from './routes/_app/compte/securite'
+import { Route as AppParametresConnecteursRouteImport } from './routes/_app/parametres_.connecteurs'
 import { Route as AppParametresMembresRouteImport } from './routes/_app/parametres_.membres'
 import { Route as AppParametresStockageRouteImport } from './routes/_app/parametres_.stockage'
 import { Route as AppParametresValidationsRouteImport } from './routes/_app/parametres_.validations'
@@ -110,6 +111,12 @@ const AppCompteSecuriteRoute = AppCompteSecuriteRouteImport.update({
   path: '/securite',
   getParentRoute: () => AppCompteRoute,
 } as any)
+const AppParametresConnecteursRoute =
+  AppParametresConnecteursRouteImport.update({
+    id: '/parametres_/connecteurs',
+    path: '/parametres/connecteurs',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppParametresMembresRoute = AppParametresMembresRouteImport.update({
   id: '/parametres_/membres',
   path: '/parametres/membres',
@@ -191,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
   '/compte/securite': typeof AppCompteSecuriteRoute
+  '/parametres/connecteurs': typeof AppParametresConnecteursRoute
   '/parametres/membres': typeof AppParametresMembresRoute
   '/parametres/stockage': typeof AppParametresStockageRoute
   '/parametres/validations': typeof AppParametresValidationsRoute
@@ -217,6 +225,7 @@ export interface FileRoutesByTo {
   '/verification': typeof AuthVerificationRoute
   '/invitation/$id': typeof InvitationIdRoute
   '/compte/securite': typeof AppCompteSecuriteRoute
+  '/parametres/connecteurs': typeof AppParametresConnecteursRoute
   '/parametres/membres': typeof AppParametresMembresRoute
   '/parametres/stockage': typeof AppParametresStockageRoute
   '/parametres/validations': typeof AppParametresValidationsRoute
@@ -247,6 +256,7 @@ export interface FileRoutesById {
   '/invitation/$id': typeof InvitationIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/compte/securite': typeof AppCompteSecuriteRoute
+  '/_app/parametres_/connecteurs': typeof AppParametresConnecteursRoute
   '/_app/parametres_/membres': typeof AppParametresMembresRoute
   '/_app/parametres_/stockage': typeof AppParametresStockageRoute
   '/_app/parametres_/validations': typeof AppParametresValidationsRoute
@@ -276,6 +286,7 @@ export interface FileRouteTypes {
     | '/verification'
     | '/invitation/$id'
     | '/compte/securite'
+    | '/parametres/connecteurs'
     | '/parametres/membres'
     | '/parametres/stockage'
     | '/parametres/validations'
@@ -302,6 +313,7 @@ export interface FileRouteTypes {
     | '/verification'
     | '/invitation/$id'
     | '/compte/securite'
+    | '/parametres/connecteurs'
     | '/parametres/membres'
     | '/parametres/stockage'
     | '/parametres/validations'
@@ -331,6 +343,7 @@ export interface FileRouteTypes {
     | '/invitation/$id'
     | '/_app/'
     | '/_app/compte/securite'
+    | '/_app/parametres_/connecteurs'
     | '/_app/parametres_/membres'
     | '/_app/parametres_/stockage'
     | '/_app/parametres_/validations'
@@ -459,6 +472,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCompteSecuriteRouteImport
       parentRoute: typeof AppCompteRoute
     }
+    '/_app/parametres_/connecteurs': {
+      id: '/_app/parametres_/connecteurs'
+      path: '/parametres/connecteurs'
+      fullPath: '/parametres/connecteurs'
+      preLoaderRoute: typeof AppParametresConnecteursRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/parametres_/membres': {
       id: '/_app/parametres_/membres'
       path: '/parametres/membres'
@@ -566,6 +586,7 @@ interface AppRouteChildren {
   AppMesTachesRoute: typeof AppMesTachesRoute
   AppParametresRoute: typeof AppParametresRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppParametresConnecteursRoute: typeof AppParametresConnecteursRoute
   AppParametresMembresRoute: typeof AppParametresMembresRoute
   AppParametresStockageRoute: typeof AppParametresStockageRoute
   AppParametresValidationsRoute: typeof AppParametresValidationsRoute
@@ -586,6 +607,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMesTachesRoute: AppMesTachesRoute,
   AppParametresRoute: AppParametresRoute,
   AppIndexRoute: AppIndexRoute,
+  AppParametresConnecteursRoute: AppParametresConnecteursRoute,
   AppParametresMembresRoute: AppParametresMembresRoute,
   AppParametresStockageRoute: AppParametresStockageRoute,
   AppParametresValidationsRoute: AppParametresValidationsRoute,
