@@ -2,7 +2,7 @@ import type { Scanner } from '@repo/storage'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database, StorageResolver } from '@repo/db'
-import type { EmailJob } from '@repo/queue'
+import type { EmailJob, SlackJob } from '@repo/queue'
 import { toNodeHandler } from 'better-auth/node'
 import express, { Router } from 'express'
 import type { AuditLogger } from './audit'
@@ -38,6 +38,8 @@ export interface AppDeps {
     publish?: Publish
     /** Business emails (gates), through the worker's queue. */
     enqueueEmail?: (job: EmailJob) => Promise<void>
+    /** The steps of a project, announced in Slack by the worker. */
+    enqueueSlack?: (job: SlackJob) => Promise<void>
     /** Public URL of the app, for the links in those emails. */
     appUrl?: string
     /** The documents open in the live editor (document-sync.ts): their text ahead of the save. */

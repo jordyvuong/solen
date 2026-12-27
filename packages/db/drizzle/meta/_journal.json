@@ -218,6 +218,13 @@
       "when": 1798388918315,
       "tag": "0030_slack_connector",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798395799937,
+      "tag": "0031_slack_announcements",
+      "breakpoints": true
     }
   ]
 }

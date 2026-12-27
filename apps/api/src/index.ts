@@ -14,12 +14,14 @@ import { createRealtime } from './realtime'
 import { createSlackCapture } from './slack/capture'
 import { createSlackConnections } from './slack/connections'
 import { createSlackGateway } from './slack/gateway'
+import { createSlackQueue } from './slack/queue'
 
 const env = loadEnv()
 const { db, client: sql } = createDb(env.DATABASE_URL)
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 1 })
 const emails = createEmailQueue(env.REDIS_URL)
 const storageJobs = createStorageMigrationQueue(env.REDIS_URL)
+const slackJobs = createSlackQueue(env.REDIS_URL)
 const audit = createAuditLogger(db)
 const sso = ssoFromEnv(env)
 if (env.FILE_SCAN === 'off') {
@@ -77,6 +79,7 @@ const app = createApp({
     liveDocument: (documentId) => documents.read(documentId),
     storages: createStorageResolver(db, env.STORAGE_HOST),
     enqueueStorageMigration: storageJobs.enqueueStorageMigration,
+    enqueueSlack: slackJobs.enqueueSlack,
     slack: {
       gateway: slackGateway,
       serverSecret: env.BETTER_AUTH_SECRET,
@@ -114,6 +117,7 @@ async function shutdown() {
     redis.quit(),
     emails.queue.close(),
     storageJobs.queue.close(),
+    slackJobs.queue.close(),
   ])
   process.exit(0)
 }

@@ -436,6 +436,9 @@ importers:
       '@repo/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@slack/web-api':
+        specifier: 8.8.0
+        version: 8.8.0
       bullmq:
         specifier: ^6.7.13
         version: 6.7.13(ioredis@6.1.1)

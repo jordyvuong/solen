@@ -50,6 +50,21 @@ function ConnectorsSettings() {
   )
 }
 
+const dateTime = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
+
+/** Slack's codes an admin can act on; the others are shown as they are. */
+function sendErrorMessage(code: string) {
+  if (code === 'not_in_channel' || code === 'channel_not_found') {
+    return 'Solen n’est pas dans le canal : invitez-le, ou choisissez un autre canal.'
+  }
+  if (code === 'is_archived') return 'Le canal est archivé : choisissez-en un autre.'
+  if (['invalid_auth', 'token_revoked', 'account_inactive'].includes(code)) {
+    return 'Slack refuse le jeton : déconnectez puis reconnectez.'
+  }
+  if (code === 'missing_scope') return 'Il manque un droit à l’application : réinstallez-la.'
+  return `Réponse de Slack : ${code}.`
+}
+
 function Connected({
   slack,
   connection,
@@ -66,6 +81,17 @@ function Connected({
 
   return (
     <>
+      {connection.lastError ? (
+        <Alert variant="warning" role="note">
+          <AlertDescription>
+            La dernière annonce n’a pas pu être publiée
+            {connection.lastErrorAt
+              ? ` (${dateTime.format(new Date(connection.lastErrorAt))})`
+              : null}
+            . {sendErrorMessage(connection.lastError)}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <SettingsSection title="Slack">
         <SettingsRow
           icon={<SlackIcon />}
@@ -78,8 +104,8 @@ function Connected({
           description={
             <>
               {connection.connectedBy ? `Par ${connection.connectedBy}. ` : null}
-              Sur un message, « Garder dans Solen » en fait une décision, une preuve d’étape ou une
-              tâche.
+              Les étapes des projets sont annoncées dans leur canal. Sur un message, « Garder dans
+              Solen » en fait une décision, une preuve d’étape ou une tâche.
             </>
           }
           control={

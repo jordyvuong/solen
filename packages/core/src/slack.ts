@@ -3,6 +3,8 @@
  * admin pastes into Slack, the text of a message as Solen keeps it, and its address.
  */
 
+import type { GateStatus } from './gates'
+
 export const SLACK_SHORTCUT = 'solen_keep'
 
 /** What the app asks of the workspace. */
@@ -99,4 +101,92 @@ export function slackPermalink(input: {
   return input.threadTs && input.threadTs !== input.ts
     ? `${base}?thread_ts=${input.threadTs}&cid=${input.channelId}`
     : base
+}
+
+/** `<`, `>` and `&` are Slack markup. */
+export function escapeSlack(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+/** A message Solen posts: `text` is what notifications show. */
+export interface SlackMessage {
+  text: string
+  blocks: Record<string, unknown>[]
+}
+
+/**
+ * A validation request as the project channel reads it (ADR 0010, point 5). Neither the
+ * request's message, a refusal's comment nor reservations: the detail is read in Solen.
+ */
+export interface SlackGateNotice {
+  status: GateStatus
+  /** "le lancement", "la phase Production", "la recette". */
+  subject: string
+  projectName: string
+  requesterName: string | null
+  /** Who is expected to decide, when designated; none: `fallback` says who. */
+  approvers: { name: string; answered: boolean }[]
+  fallback: string
+  /** Who decided, once decided. */
+  deciderNames: string[]
+  /** For a phase. */
+  criteria: { total: number; checked: number; waived: number } | null
+  url: string
+}
+
+const GATE_TITLES: Record<GateStatus, string> = {
+  pending: 'Validation demandée',
+  approved: 'Approuvée',
+  approved_with_reservations: 'Approuvée avec réserves',
+  rejected: 'Refusée',
+  cancelled: 'Demande retirée',
+}
+
+const section = (text: string) => ({ type: 'section', text: { type: 'mrkdwn', text } })
+
+function openButton(url: string) {
+  return {
+    type: 'actions',
+    elements: [
+      {
+        type: 'button',
+        action_id: 'solen_open',
+        text: { type: 'plain_text', text: 'Ouvrir dans Solen' },
+        url,
+      },
+    ],
+  }
+}
+
+function criteriaLine({ total, checked, waived }: NonNullable<SlackGateNotice['criteria']>) {
+  const resolved = `Critères : ${checked} sur ${total} coché${checked > 1 ? 's' : ''}`
+  return waived > 0 ? `${resolved}, ${waived} levé${waived > 1 ? 's' : ''}` : resolved
+}
+
+export function slackGateMessage(notice: SlackGateNotice): SlackMessage {
+  const title = `${GATE_TITLES[notice.status]} : ${notice.subject}`
+  const lines = [`*${escapeSlack(title)}*`, escapeSlack(notice.projectName)]
+  if (notice.requesterName) lines.push(`Demandée par ${escapeSlack(notice.requesterName)}`)
+  if (notice.status === 'pending') {
+    const names = notice.approvers.map(
+      (a) => `${escapeSlack(a.name)}${a.answered ? ' (a répondu)' : ''}`,
+    )
+    lines.push(`Attendue de ${names.length > 0 ? names.join(', ') : notice.fallback}`)
+  } else if (notice.status !== 'cancelled' && notice.deciderNames.length > 0) {
+    lines.push(`Par ${notice.deciderNames.map(escapeSlack).join(', ')}`)
+  }
+  if (notice.criteria && notice.status !== 'cancelled') lines.push(criteriaLine(notice.criteria))
+  return {
+    text: `${title} (${notice.projectName})`,
+    blocks: [section(lines.join('\n')), openButton(notice.url)],
+  }
+}
+
+/** A step of the project told in one line: a phase started, the project closed. */
+export function slackStepMessage(title: string, projectName: string, url: string): SlackMessage {
+  const line = `*${escapeSlack(title)}* · ${escapeSlack(projectName)}`
+  return {
+    text: `${title} (${projectName})`,
+    blocks: [section(`${line}  <${url}|Ouvrir>`)],
+  }
 }

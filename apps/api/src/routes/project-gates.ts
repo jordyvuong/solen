@@ -14,6 +14,7 @@ import {
   decisionError,
   evaluatePhaseGate,
   gateOutcome,
+  gateSubject,
   isPhaseLocked,
   isProjectRole,
   isSelfValidation,
@@ -23,12 +24,11 @@ import {
   RESERVATION_LABEL,
   RESERVATION_MAX,
   type Decision,
-  type GateKind,
   type GateStatus,
   type ProjectRole,
 } from '@repo/core'
 import { schema, type Database } from '@repo/db'
-import type { EmailJob } from '@repo/queue'
+import type { EmailJob, SlackJob } from '@repo/queue'
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
@@ -47,6 +47,7 @@ export interface GateContext {
   audited: Audited
   notify: (s: Scope, projectId: string) => void
   enqueueEmail: (job: EmailJob) => Promise<void>
+  enqueueSlack: (job: SlackJob) => Promise<void>
   appUrl: string
   liveDocument?: LiveReader
 }
@@ -70,13 +71,6 @@ const optionalText = (max: number) =>
 
 const isApproved = (status: GateStatus) =>
   status === 'approved' || status === 'approved_with_reservations'
-
-/** "le lancement", "la phase Production", "la recette": what a gate validates, in a sentence. */
-function gateSubject(kind: GateKind, phase: Pick<Phase, 'name'> | null) {
-  if (kind === 'launch') return 'le lancement'
-  if (kind === 'acceptance') return 'la recette'
-  return `la phase ${phase?.name ?? ''}`.trim()
-}
 
 /** Everything about gates a project page shows: by phase, and the project's requests. */
 export async function gateDetails(db: Database, projectId: string) {
@@ -188,7 +182,7 @@ export async function gateDetails(db: Database, projectId: string) {
 /** Criteria, approvers, gate requests and decisions, start and close of a project. */
 export function registerGateRoutes(
   router: Router,
-  { db, scope, audited, notify, enqueueEmail, appUrl, liveDocument }: GateContext,
+  { db, scope, audited, notify, enqueueEmail, enqueueSlack, appUrl, liveDocument }: GateContext,
 ) {
   const projectUrl = (project: Project) => `${appUrl}/projets/${project.id}`
 
@@ -287,6 +281,26 @@ export function registerGateRoutes(
       } catch (error) {
         console.error('gate email not queued', job.template, error)
       }
+    }
+  }
+
+  /** Announcements too: a queue outage never undoes what is written. */
+  async function announce(...jobs: SlackJob[]) {
+    for (const job of jobs) {
+      try {
+        await enqueueSlack(job)
+      } catch (error) {
+        console.error('slack announcement not queued', job.type, error)
+      }
+    }
+  }
+
+  /** The request as it now stands, then the phase its decision opened, if any. */
+  async function announceGate(s: Scope, gateId: string, startedPhaseId: string | null = null) {
+    const { organizationId } = s
+    await announce({ type: 'gate', organizationId, gateId })
+    if (startedPhaseId) {
+      await announce({ type: 'phase-started', organizationId, phaseId: startedPhaseId })
     }
   }
 
@@ -653,6 +667,7 @@ export function registerGateRoutes(
       }
     }
 
+    let startedPhaseId: string | null = null
     const created = await audited(req, res, s, async (tx) => {
       const [row] = await tx
         .insert(schema.gate)
@@ -704,7 +719,7 @@ export function registerGateRoutes(
       if (!decision) throw new Error('validation insert returned nothing')
       const status: Exclude<GateStatus, 'pending' | 'cancelled'> =
         body.decision === 'approve_with_reservations' ? 'approved_with_reservations' : 'approved'
-      await decide(tx, project, row, phase, status, [decision], s)
+      startedPhaseId = await decide(tx, project, row, phase, status, [decision], s)
       return {
         result: { ...row, status },
         entry: [
@@ -737,6 +752,7 @@ export function registerGateRoutes(
       throw error
     })
     notify(s, project.id)
+    await announceGate(s, created.id, startedPhaseId)
     if (body.decision) {
       res.status(201).json(created)
       return
@@ -796,6 +812,7 @@ export function registerGateRoutes(
       }
     })
     notify(s, project.id)
+    await announceGate(s, found.id)
     res.status(204).end()
   })
 
@@ -856,6 +873,7 @@ export function registerGateRoutes(
         ? await photographSpec(db, project.id, liveDocument)
         : null
 
+    let startedPhaseId: string | null = null
     const outcome = await audited(req, res, s, async (tx) => {
       const [inserted] = await tx
         .insert(schema.validation)
@@ -906,7 +924,7 @@ export function registerGateRoutes(
         },
       ]
       if (status !== 'pending') {
-        await decide(tx, project, found, phase, status, decisions, s)
+        startedPhaseId = await decide(tx, project, found, phase, status, decisions, s)
         entries.push({
           action: 'gate.decided',
           targetType: 'project',
@@ -932,6 +950,7 @@ export function registerGateRoutes(
       return { result: status, entry: entries }
     })
     notify(s, project.id)
+    await announceGate(s, found.id, startedPhaseId)
 
     if (outcome !== 'pending' && found.requestedBy && found.requestedBy !== s.userId) {
       const [requester] = await db
@@ -969,7 +988,7 @@ export function registerGateRoutes(
     status: Exclude<GateStatus, 'pending' | 'cancelled'>,
     decisions: { reservations: string[] }[],
     s: Scope,
-  ) {
+  ): Promise<string | null> {
     const now = new Date()
     await tx.update(schema.gate).set({ status, decidedAt: now }).where(eq(schema.gate.id, found.id))
 
@@ -981,7 +1000,7 @@ export function registerGateRoutes(
           .set({ status: 'in_progress' })
           .where(eq(schema.projectPhase.id, phase.id))
       }
-      return
+      return null
     }
 
     let reservationPhaseId: string | null = null
@@ -1035,6 +1054,8 @@ export function registerGateRoutes(
         createdBy: s.userId,
       })),
     )
+    // For a phase, the next one, just opened.
+    return reservationPhaseId
   }
 
   /**
@@ -1083,6 +1104,7 @@ export function registerGateRoutes(
       }
     })
     notify(s, project.id)
+    await announce({ type: 'phase-started', organizationId: s.organizationId, phaseId: first.id })
     res.status(204).end()
   })
 
@@ -1109,6 +1131,11 @@ export function registerGateRoutes(
       }
     })
     notify(s, project.id)
+    await announce({
+      type: 'project-closed',
+      organizationId: s.organizationId,
+      projectId: project.id,
+    })
     res.status(204).end()
   })
 

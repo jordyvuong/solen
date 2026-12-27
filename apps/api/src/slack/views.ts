@@ -1,4 +1,10 @@
-import { SLACK_KEEP_KINDS, TASK_TITLE_MAX, truncate, type SlackKeepKind } from '@repo/core'
+import {
+  escapeSlack,
+  SLACK_KEEP_KINDS,
+  TASK_TITLE_MAX,
+  truncate,
+  type SlackKeepKind,
+} from '@repo/core'
 import type { SlackView } from './gateway'
 
 export const KEEP_VIEW = 'solen_keep_view'
@@ -40,10 +46,6 @@ const KIND_LABELS: Record<SlackKeepKind, string> = {
 const plain = (text: string) => ({ type: 'plain_text', text })
 /** Slack caps an option's label at 75 characters. */
 const option = ({ value, label }: Choice) => ({ text: plain(truncate(label, 75)), value })
-/** `<`, `>` and `&` are Slack markup. */
-export const escapeSlack = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
 function input(blockId: string, label: string, element: object, extra: object = {}) {
   return { type: 'input', block_id: blockId, label: plain(label), element, ...extra }
 }

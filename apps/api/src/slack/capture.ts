@@ -1,6 +1,7 @@
 import {
   canEditTasks,
   DECISION_MAX,
+  escapeSlack,
   EVIDENCE_TITLE_MAX,
   isIsoDate,
   isOrgRole,
@@ -24,14 +25,7 @@ import { insertTasks } from '../http/tasks'
 import type { Publish } from '../routes/projects'
 import type { SlackApi, SlackGateway, SlackInteraction } from './gateway'
 import { createSlackApi } from './stored'
-import {
-  escapeSlack,
-  KEEP_VIEW,
-  keepView,
-  noticeView,
-  type KeepContext,
-  type KeepForm,
-} from './views'
+import { KEEP_VIEW, keepView, noticeView, type KeepContext, type KeepForm } from './views'
 
 /** The parts of Slack's payloads read here. */
 interface Payload {

@@ -4,7 +4,14 @@ import { api } from './api'
 
 /** What GET /api/organization/slack says: never a token. */
 export interface SlackSettings {
-  connection: { teamName: string; connectedAt: string; connectedBy: string | null } | null
+  connection: {
+    teamName: string
+    connectedAt: string
+    connectedBy: string | null
+    /** Slack's code for the last announcement it refused. */
+    lastError: string | null
+    lastErrorAt: string | null
+  } | null
   /** To paste into "From a manifest" when creating the Slack app. */
   manifest: string
   projects: { id: string; name: string; icon: ProjectIcon; channelName: string | null }[]

@@ -1,4 +1,5 @@
 import {
+  announceSlack,
   createDb,
   createStorageResolver,
   migrateOrganizationStorage,
@@ -7,15 +8,21 @@ import {
   purgeTrashedProjects,
   purgeTrashedTasks,
 } from '@repo/db'
-import { QUEUES, redisConnection, storageMigrationJobSchema } from '@repo/queue'
+import { QUEUES, redisConnection, slackJobSchema, storageMigrationJobSchema } from '@repo/queue'
 import { Queue, Worker } from 'bullmq'
 import { createEmailProcessor } from './email/transport'
 import { loadEnv } from './env'
+import { createSlackPoster } from './slack'
 
 const env = loadEnv()
 const connection = redisConnection(env.REDIS_URL)
 const { db, client: sql } = createDb(env.DATABASE_URL)
 const storages = createStorageResolver(db, env.STORAGE_HOST)
+const announcer = {
+  serverSecret: env.BETTER_AUTH_SECRET,
+  appUrl: env.APP_URL,
+  poster: createSlackPoster(),
+}
 
 const workers = [
   // Maintenance jobs.
@@ -42,6 +49,12 @@ const workers = [
       const { organizationId, startedBy } = storageMigrationJobSchema.parse(job.data)
       return migrateOrganizationStorage(db, storages, organizationId, { startedBy })
     },
+    { connection, concurrency: 1 },
+  ),
+  // One at a time: two updates of a request must not post it twice.
+  new Worker(
+    QUEUES.slack,
+    async (job) => announceSlack(db, slackJobSchema.parse(job.data), announcer),
     { connection, concurrency: 1 },
   ),
   new Worker(QUEUES.email, createEmailProcessor({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM }), {

@@ -56,6 +56,8 @@ export function slackRouter({ db, audit, slack }: Deps) {
           teamName: schema.slackConnection.teamName,
           connectedAt: schema.slackConnection.connectedAt,
           connectedBy: schema.user.name,
+          lastError: schema.slackConnection.lastError,
+          lastErrorAt: schema.slackConnection.lastErrorAt,
         })
         .from(schema.slackConnection)
         .leftJoin(schema.user, eq(schema.user.id, schema.slackConnection.connectedBy))
@@ -117,6 +119,8 @@ export function slackRouter({ db, audit, slack }: Deps) {
       ),
       connectedBy: s.userId,
       connectedAt: new Date(),
+      lastError: null,
+      lastErrorAt: null,
     }
     await audited(req, res, s, async (tx) => {
       await tx
@@ -143,7 +147,10 @@ export function slackRouter({ db, audit, slack }: Deps) {
       await tx
         .delete(schema.slackConnection)
         .where(eq(schema.slackConnection.organizationId, s.organizationId))
-      // The channels belong to that workspace.
+      // The channels and the messages belong to that workspace.
+      await tx
+        .delete(schema.slackGateMessage)
+        .where(eq(schema.slackGateMessage.organizationId, s.organizationId))
       await tx
         .delete(schema.slackChannel)
         .where(eq(schema.slackChannel.organizationId, s.organizationId))
