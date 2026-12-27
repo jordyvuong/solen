@@ -482,14 +482,20 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expect(page.getByRole('button', { name: /Étape : Retour d’expérience/ })).toBeVisible()
   await expect(page.getByText('Aucune tâche pour l’instant')).toBeVisible()
 
-  // C types a task in "À faire"; Enter makes room for the next one.
+  // C types a task in "À faire"; Enter makes room for the next one, a click away creates it too.
   await page.keyboard.press('c')
   const newTask = page.getByLabel('Titre de la nouvelle tâche')
   await newTask.fill('Rédiger le bilan')
   await newTask.press('Enter')
   await newTask.fill('Envoyer le questionnaire')
-  await newTask.press('Enter')
+  await page.getByRole('heading', { level: 1, name: 'Tâches' }).click()
+  await expect(newTask).toHaveCount(0)
+  // Escape drops what was typed.
+  await page.keyboard.press('c')
+  await newTask.fill('Brouillon')
   await newTask.press('Escape')
+  await expect(newTask).toHaveCount(0)
+  await expect(page.getByText('Brouillon')).toHaveCount(0)
   const todo = page.getByRole('region', { name: 'À faire' })
   await expect(todo.getByRole('button', { name: /^RSW-\d, / })).toHaveText([
     /Envoyer le questionnaire/,

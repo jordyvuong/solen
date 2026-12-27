@@ -498,7 +498,7 @@ function CardBody({
 
 /**
  * The card a new task is typed in: Enter creates it and makes room for the next
- * one, Esc (or leaving it empty) closes it.
+ * one, clicking away creates it and closes the card, Esc drops it.
  */
 export function NewTaskCard({
   onSubmit,
@@ -511,6 +511,20 @@ export function NewTaskCard({
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => ref.current?.focus(), [])
 
+  function create() {
+    const text = title.trim()
+    if (!text) return
+    onSubmit(text)
+    setTitle('')
+  }
+
+  function onBlur() {
+    // Switching window or tab blurs too: the card waits for the user to come back.
+    if (document.activeElement === ref.current) return
+    create()
+    onClose()
+  }
+
   function onKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -518,28 +532,29 @@ export function NewTaskCard({
       onClose()
     } else if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      const text = title.trim()
-      if (!text) return
-      onSubmit(text)
-      setTitle('')
+      create()
     }
   }
 
   return (
-    <div className="flex flex-none flex-col gap-2 rounded-xl border border-input bg-card p-3.5">
+    <div
+      // A click on the card's own padding is not a click away.
+      onMouseDown={(event) => event.target !== ref.current && event.preventDefault()}
+      className="flex flex-none flex-col gap-2 rounded-xl border border-input bg-card p-3.5"
+    >
       <textarea
         ref={ref}
         value={title}
         onChange={(event) => setTitle(event.target.value.replace(/\n/g, ''))}
         onKeyDown={onKeyDown}
-        onBlur={() => !title.trim() && onClose()}
+        onBlur={onBlur}
         rows={2}
         maxLength={200}
         aria-label="Titre de la nouvelle tâche"
         placeholder="Titre de la tâche"
         className="w-full resize-none bg-transparent text-sm leading-[1.35] font-medium pointer-coarse:text-base outline-none placeholder:text-subtle"
       />
-      <p className="text-xs text-muted-foreground">Entrée pour créer · Échap pour fermer</p>
+      <p className="text-xs text-muted-foreground">Entrée pour créer · Échap pour annuler</p>
     </div>
   )
 }
