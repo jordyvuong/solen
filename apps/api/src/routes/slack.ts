@@ -2,6 +2,7 @@ import { canEditProject, canManageOrganization, slackManifest } from '@repo/core
 import { encryptSecret, schema, type Database } from '@repo/db'
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import { Router, type Response } from 'express'
+import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import type { AuditLogger } from '../audit'
 import { createAudited } from '../http/audited'
@@ -31,6 +32,16 @@ const token = (prefix: string) => z.string().trim().startsWith(prefix).max(300)
 export function slackRouter({ db, audit, slack }: Deps) {
   const router = Router()
   const audited = createAudited(db, audit)
+
+  // Connecting calls Slack twice with what was pasted: a person does not try ten times a minute.
+  const connectLimit = rateLimit({
+    windowMs: 60_000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (_req, res) => sessionOf(res).user.id,
+    message: { error: 'too_many_attempts' },
+  })
 
   async function admin(res: Response) {
     const s = await scopeOf(db, sessionOf(res))
@@ -75,7 +86,7 @@ export function slackRouter({ db, audit, slack }: Deps) {
     res.json(await view(s.organizationId))
   })
 
-  router.post('/', async (req, res) => {
+  router.post('/', connectLimit, async (req, res) => {
     const body = parseBody(
       z.object({ botToken: token('xoxb-'), appToken: token('xapp-') }),
       req.body,

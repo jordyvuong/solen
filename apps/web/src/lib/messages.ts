@@ -47,6 +47,7 @@ const AUTH_MESSAGES: Record<string, string> = {
   public_domain:
     'Les messageries publiques (Gmail, Outlook, Orange…) ne peuvent pas être autorisées : tous leurs utilisateurs pourraient entrer.',
   forbidden: 'Vous n’avez pas les droits pour cette action.',
+  too_many_attempts: 'Trop d’essais. Patientez une minute.',
   slack_bot_token: 'Slack refuse le jeton du bot. Copiez celui qui commence par xoxb-.',
   slack_app_token:
     'Slack refuse le jeton d’application. Il commence par xapp- et porte connections:write.',

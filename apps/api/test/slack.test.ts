@@ -117,6 +117,13 @@ describe('connecting Slack', () => {
     expect(await t.db.select().from(schema.slackConnection)).toHaveLength(0)
   })
 
+  it('stops whoever tries tokens over and over', async () => {
+    const attempt = () =>
+      claire.post('/api/organization/slack').send({ botToken: 'xoxb-wrong', appToken: 'xapp-a' })
+    for (let i = 0; i < 10; i += 1) await attempt().expect(400)
+    expect((await attempt().expect(429)).body.error).toBe('too_many_attempts')
+  })
+
   it('links a channel to a project, by its manager only', async () => {
     await connect().expect(201)
     await gil.get(`/api/projects/${project.id}/slack/channels`).expect(403)
