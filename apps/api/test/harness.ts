@@ -12,6 +12,8 @@ import { Redis } from 'ioredis'
 import request from 'supertest'
 import { createApp } from '../src/app'
 import { createAuditLogger } from '../src/audit'
+import { createSlackCapture } from '../src/slack/capture'
+import type { SlackGateway, SlackInteraction, SlackView } from '../src/slack/gateway'
 import { createAuth } from '../src/auth/auth'
 import { APP_URL, TEST_DATABASE_URL, TEST_REDIS_URL } from './env'
 
@@ -56,6 +58,54 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
     },
   }
 
+  /** Slack stand-in: two channels, the people a test declares, what Solen sent. */
+  const slack = {
+    /** Slack user id → address and name. */
+    people: new Map<string, { email: string; name: string }>(),
+    opened: [] as SlackView[],
+    updated: [] as SlackView[],
+    replies: [] as { channelId: string; threadTs: string; text: string }[],
+    ephemerals: [] as string[],
+    /** Organizations whose connection was opened, closed or reopened. */
+    refreshed: [] as string[],
+    replyFails: false,
+  }
+  const slackGateway: SlackGateway = {
+    client: (botToken) => ({
+      async authTest() {
+        if (botToken === 'xoxb-wrong') throw new Error('invalid_auth')
+        return { teamId: 'T1', teamName: 'Atelier Nord' }
+      },
+      async channels() {
+        return [
+          { id: 'C1', name: 'proj-vincennes', private: false },
+          { id: 'C2', name: 'general', private: false },
+        ]
+      },
+      async user(id) {
+        const person = slack.people.get(id)
+        return { email: person?.email ?? null, name: person?.name ?? '' }
+      },
+      async openView(_triggerId, view) {
+        slack.opened.push(view)
+      },
+      async updateView(_viewId, view) {
+        slack.updated.push(view)
+      },
+      async reply(channelId, threadTs, text) {
+        if (slack.replyFails) throw new Error('not_in_channel')
+        slack.replies.push({ channelId, threadTs, text })
+      },
+    }),
+    async checkAppToken(appToken) {
+      if (appToken === 'xapp-wrong') throw new Error('invalid_auth')
+    },
+    listen: () => ({ close: async () => {} }),
+    async ephemeral(_responseUrl, text) {
+      slack.ephemerals.push(text)
+    },
+  }
+
   const auth = createAuth({
     db,
     redis,
@@ -87,6 +137,13 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
       appUrl: APP_URL,
       liveDocument: (documentId) => live.read?.(documentId),
       storages,
+      slack: {
+        gateway: slackGateway,
+        serverSecret: storageHost.serverSecret,
+        refresh: async (organizationId) => {
+          slack.refreshed.push(organizationId)
+        },
+      },
       enqueueStorageMigration: async (job) => {
         storageJobs.push(job)
       },
@@ -96,7 +153,28 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
     },
   })
 
+  const capture = createSlackCapture({
+    db,
+    gateway: slackGateway,
+    serverSecret: storageHost.serverSecret,
+    publish: (organizationId, message) => published.push({ organizationId, message }),
+    appUrl: APP_URL,
+  })
+  /** A gesture made in Slack; returns what Solen answered it with. */
+  async function slackGesture(organizationId: string, body: SlackInteraction['body']) {
+    let answer: unknown
+    await capture(organizationId, {
+      body,
+      ack: async (response) => {
+        answer = response
+      },
+    })
+    return answer
+  }
+
   return {
+    slack,
+    slackGesture,
     app,
     live,
     auth,
@@ -146,6 +224,16 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
       storageJobs.length = 0
       antivirus.down = false
       mailQueue.down = false
+      slack.people.clear()
+      for (const list of [
+        slack.opened,
+        slack.updated,
+        slack.replies,
+        slack.ephemerals,
+        slack.refreshed,
+      ])
+        list.length = 0
+      slack.replyFails = false
       await client`truncate table "audit_log", "two_factor", "invitation", "member", "organization", "session", "account", "user" cascade`
       await redis.flushdb()
       rmSync(join(storageDir, 'projets'), { recursive: true, force: true })

@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -14,6 +15,7 @@ import {
 import { organization, user } from './auth'
 import { document } from './documents'
 import { project } from './projects'
+import type { SlackSource } from './slack'
 import { task } from './tasks'
 
 // Meeting minutes (docs/adr/0009-comptes-rendus.md). The notes are a `minutes` document
@@ -114,11 +116,13 @@ export const meetingDecision = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     ...owners,
-    meetingId: meetingId(),
+    /** None for a decision kept from Slack (ADR 0010, point 12): `source` says where. */
+    meetingId: uuid('meeting_id').references(() => meeting.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
     body: text('body').notNull(),
     /** The block of the notes it is written in; none when typed in the side panel. */
     blockId: text('block_id'),
+    source: jsonb('source').$type<SlackSource>(),
     authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },

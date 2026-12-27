@@ -20,6 +20,8 @@
     "@repo/db": "workspace:*",
     "@repo/queue": "workspace:*",
     "@repo/storage": "workspace:*",
+    "@slack/socket-mode": "3.2.0",
+    "@slack/web-api": "8.8.0",
     "better-auth": "^1.7.30",
     "bullmq": "^6.7.13",
     "drizzle-orm": "^0.45.4",

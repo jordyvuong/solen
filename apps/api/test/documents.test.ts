@@ -849,11 +849,13 @@ describe('decisions and actions written in the notes of a meeting', () => {
     decisions: await t.db
       .select()
       .from(schema.meetingDecision)
-      .where(eq(schema.meetingDecision.meetingId, meetingId)),
+      .where(eq(schema.meetingDecision.meetingId, meetingId))
+      .orderBy(schema.meetingDecision.position),
     actions: await t.db
       .select()
       .from(schema.meetingAction)
-      .where(eq(schema.meetingAction.meetingId, meetingId)),
+      .where(eq(schema.meetingAction.meetingId, meetingId))
+      .orderBy(schema.meetingAction.position),
   })
 
   it('makes a row of each, follows the text, and drops the row with its block', async () => {

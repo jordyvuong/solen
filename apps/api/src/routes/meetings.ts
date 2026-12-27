@@ -3,6 +3,7 @@ import {
   AGENDA_ITEM_MAX,
   ATTENDEE_STATUSES,
   canEditMeeting,
+  canEditTasks,
   canMoveMeeting,
   canReadDocuments,
   DECISION_MAX,
@@ -360,7 +361,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       tally(schema.meetingDecision),
       tally(schema.meetingAction),
     ])
-    const by = (list: { meetingId: string; n: number }[], id: string) =>
+    const by = (list: { meetingId: string | null; n: number }[], id: string) =>
       list.find((row) => row.meetingId === id)?.n ?? 0
     res.json({
       canEdit:
@@ -385,12 +386,14 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
    * point 9). The page searches them itself: a project holds a few hundred at most.
    */
   router.get('/:projectId/decisions', async (req, res) => {
-    const { project } = await projectFor(res, req.params.projectId)
+    const { project, access } = await projectFor(res, req.params.projectId)
     const rows = await db
       .select({
         id: schema.meetingDecision.id,
         body: schema.meetingDecision.body,
         authorId: schema.meetingDecision.authorId,
+        source: schema.meetingDecision.source,
+        createdAt: schema.meetingDecision.createdAt,
         meeting: {
           id: schema.meeting.id,
           title: schema.meeting.title,
@@ -398,12 +401,16 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
         },
       })
       .from(schema.meetingDecision)
-      .innerJoin(schema.meeting, eq(schema.meeting.id, schema.meetingDecision.meetingId))
+      // A decision kept from Slack has no meeting: it takes its place by its own date.
+      .leftJoin(schema.meeting, eq(schema.meeting.id, schema.meetingDecision.meetingId))
       .where(and(eq(schema.meetingDecision.projectId, project.id), kept))
-      .orderBy(desc(schema.meeting.startsAt), asc(schema.meetingDecision.position))
+      .orderBy(
+        desc(sql`coalesce(${schema.meeting.startsAt}, ${schema.meetingDecision.createdAt})`),
+        asc(schema.meetingDecision.position),
+      )
       .limit(1000)
     const people = await members(project.id)
-    const ids = [...new Set(rows.map((row) => row.meeting.id))]
+    const ids = [...new Set(rows.flatMap((row) => (row.meeting ? [row.meeting.id] : [])))]
     const attending = ids.length
       ? await db
           .select({ meetingId: schema.meetingAttendee.meetingId, n: sql<number>`count(*)::int` })
@@ -412,19 +419,53 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
           .groupBy(schema.meetingAttendee.meetingId)
       : []
     res.json({
+      // For the decisions kept from Slack, removed from here.
+      canEdit: canEditTasks(access) && !isReadOnly(project.status),
       decisions: rows.map(({ authorId, meeting, ...row }) => {
         const author = people.find((p) => p.id === authorId)
         return {
           ...row,
           authorName: author?.name ?? null,
           authorImage: author?.image ?? null,
-          meeting: {
+          meeting: meeting && {
             ...meeting,
             participants: attending.find((a) => a.meetingId === meeting.id)?.n ?? 0,
           },
         }
       }),
     })
+  })
+
+  /** Removes a decision kept from Slack by mistake: it has no notes to take it out of. */
+  router.delete('/:projectId/decisions/:decisionId', async (req, res) => {
+    const { s, project, access } = await projectFor(res, req.params.projectId)
+    if (!canEditTasks(access)) throw new HttpError(403, 'forbidden')
+    if (isReadOnly(project.status)) throw new HttpError(409, 'project_closed')
+    if (!UUID.test(req.params.decisionId)) throw new HttpError(404, 'not_found')
+    await audited(req, res, s, async (tx) => {
+      const [removed] = await tx
+        .delete(schema.meetingDecision)
+        .where(
+          and(
+            eq(schema.meetingDecision.id, req.params.decisionId),
+            eq(schema.meetingDecision.projectId, project.id),
+            isNull(schema.meetingDecision.meetingId),
+          ),
+        )
+        .returning()
+      if (!removed) throw new HttpError(404, 'not_found')
+      return {
+        result: undefined,
+        entry: {
+          action: 'decision.deleted',
+          targetType: 'decision',
+          targetId: removed.id,
+          metadata: { projectId: project.id, body: removed.body },
+        },
+      }
+    })
+    publish(s.organizationId, { type: 'meeting.changed', projectId: project.id })
+    res.status(204).end()
   })
 
   router.post('/:projectId/meetings', async (req, res) => {

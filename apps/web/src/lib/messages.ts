@@ -47,6 +47,12 @@ const AUTH_MESSAGES: Record<string, string> = {
   public_domain:
     'Les messageries publiques (Gmail, Outlook, Orange…) ne peuvent pas être autorisées : tous leurs utilisateurs pourraient entrer.',
   forbidden: 'Vous n’avez pas les droits pour cette action.',
+  slack_bot_token: 'Slack refuse le jeton du bot. Copiez celui qui commence par xoxb-.',
+  slack_app_token:
+    'Slack refuse le jeton d’application. Il commence par xapp- et porte connections:write.',
+  slack_not_connected: 'Slack n’est pas connecté.',
+  slack_unreachable: 'Slack ne répond pas. Réessayez dans un instant.',
+  slack_channel_not_found: 'Ce canal n’existe plus, ou Solen n’y est pas invité.',
   project_manager_required: 'Un projet garde toujours au moins un chef de projet.',
   already_member: 'Cette personne fait déjà partie du projet.',
   not_organization_member: 'Seuls les membres de l’organisation peuvent rejoindre un projet.',

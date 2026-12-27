@@ -135,13 +135,22 @@ export interface ProjectDecision {
   body: string
   authorName: string | null
   authorImage: string | null
-  meeting: { id: string; title: string; startsAt: string; participants: number }
+  createdAt: string
+  /** None for a decision kept from Slack: `source` says where it was said. */
+  meeting: { id: string; title: string; startsAt: string; participants: number } | null
+  source: {
+    channelName: string
+    authorName: string | null
+    text: string
+    permalink: string
+  } | null
 }
 
 export const decisionsQuery = (projectId: string) =>
   queryOptions({
     queryKey: [...meetingsKey(projectId), 'decisions'],
-    queryFn: () => api<{ decisions: ProjectDecision[] }>(`/projects/${projectId}/decisions`),
+    queryFn: () =>
+      api<{ canEdit: boolean; decisions: ProjectDecision[] }>(`/projects/${projectId}/decisions`),
   })
 
 /** The link of a meeting, copied: it opens the minutes (the decisions point to it). */

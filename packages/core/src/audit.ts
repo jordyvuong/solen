@@ -67,10 +67,15 @@ export const AUDIT_ACTIONS = [
   'document.version_rejected',
   // A comment on the cahier des charges, deleted (its author's own, or by a manager).
   'document.comment_deleted',
+  // A decision kept from Slack, removed from the register.
+  'decision.deleted',
   'meeting.deleted',
   'meeting.restored',
   'meeting.erased',
   'meeting.purged',
+  // The Slack connector: tokens stored, then removed.
+  'slack.connected',
+  'slack.disconnected',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

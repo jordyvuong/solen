@@ -3,6 +3,7 @@ import postgres from 'postgres'
 import * as schema from './schema/index'
 
 export * as schema from './schema/index'
+export type { SlackSource } from './schema/slack'
 export { createDatabaseIfMissing, runMigrations } from './migrate'
 export { decryptSecret, encryptSecret } from './secrets'
 export {
