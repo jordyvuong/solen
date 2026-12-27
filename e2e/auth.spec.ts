@@ -363,10 +363,14 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   // So do the phases: renamed, deleted after a confirmation.
   await page.getByRole('button', { name: 'Plus d’actions' }).click()
   await page.getByRole('menuitem', { name: 'Modifier les phases' }).click()
-  const phasesPanel = page.getByRole('dialog', { name: 'Modifier les phases' })
+  const phasesPanel = page.getByRole('dialog', { name: 'Phases', exact: true })
+  const phaseRows = phasesPanel.locator('ol > li')
+  await phaseRows.nth(2).locator('button').last().click()
   await phasesPanel.getByLabel('Nom de la phase 3').fill('Retour d’expérience')
   await phasesPanel.getByLabel('Nom de la phase 3').press('Enter')
-  await phasesPanel.getByRole('button', { name: 'Supprimer Jour J' }).click()
+  await phaseRows.nth(1).locator('button').last().click()
+  await phasesPanel.getByRole('button', { name: 'Actions de Jour J' }).click()
+  await page.getByRole('menuitem', { name: 'Supprimer la phase' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click()
   await expect(phasesPanel.getByLabel('Nom de la phase 2')).toHaveValue('Retour d’expérience')
   await page.keyboard.press('Escape')
@@ -762,9 +766,9 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     .getByRole('link', { name: 'Refonte du site web' })
     .click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Modifier les phases' }).click()
-  await expect(page.getByRole('dialog', { name: 'Modifier les phases' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Phases', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Modifier les phases' })).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Phases', exact: true })).toBeHidden()
 
   // An admin can ask the direction to approve each launch (off by default).
   await page.goto('/parametres/validations')
