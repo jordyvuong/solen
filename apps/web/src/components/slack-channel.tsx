@@ -103,7 +103,8 @@ export function SlackChannel({ projectId }: { projectId: string }) {
           </CommandList>
         </Command>
         <p className="border-t px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-          Depuis ce canal, « Garder dans Solen » propose ce projet.
+          Les étapes du projet y sont annoncées, visibles de tout le canal. « Garder dans Solen » y
+          propose ce projet.
         </p>
       </PopoverContent>
     </Popover>

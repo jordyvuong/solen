@@ -15,6 +15,8 @@ const envSchema = z.object({
   /** SMTP relay, e.g. smtp://user:pass@smtp.example.com:587 (Mailpit in dev). */
   SMTP_URL: z.url(),
   MAIL_FROM: z.string().min(3),
+  /** Public URL of the app, for the links in the Slack announcements. */
+  APP_URL: z.url(),
   /** Decrypts the storage secrets kept in the database: the same value as the API's. */
   BETTER_AUTH_SECRET: z.string().min(32),
   /** Project files (local storage driver), as for the API. Default: storage/ at the repository root. */

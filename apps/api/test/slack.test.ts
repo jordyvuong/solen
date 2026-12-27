@@ -1,4 +1,5 @@
 import { schema } from '@repo/db'
+import { eq } from 'drizzle-orm'
 import type { Agent } from 'supertest'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { addMember, createTestApp, setUp, signIn, ADMIN } from './harness'
@@ -225,5 +226,75 @@ describe('keeping a Slack message', () => {
       decision: { value: 'Oui.' },
     })
     expect(t.slack.ephemerals).toHaveLength(1)
+  })
+})
+
+describe('announcing the steps of a project', () => {
+  beforeEach(async () => {
+    await connect().expect(201)
+    await lea.put(`/api/projects/${project.id}/slack`).send({ channelId: 'C1' }).expect(200)
+  })
+
+  const texts = () => t.slack.posts.map((p) => p.message.text)
+
+  it('posts the request once, then updates it, without the comment of a refusal', async () => {
+    await lea.post(`/api/projects/${project.id}/start`).expect(204)
+    await t.runSlackAnnouncements()
+    expect(texts()).toEqual(['Phase démarrée : Cadrage (Visite Vincennes)'])
+
+    // Léa manages and approves: with Claire designated, the request waits for someone else.
+    const phase = project.phases[0]!
+    const [admin] = await t.db.select().from(schema.user).where(eq(schema.user.email, ADMIN.email))
+    await claire
+      .post(`/api/projects/${project.id}/members`)
+      .send({ userId: admin!.id, role: 'approver' })
+      .expect(201)
+    await lea
+      .put(`/api/projects/${project.id}/phases/${phase.id}/approvers`)
+      .send({ userIds: [admin!.id] })
+      .expect(200)
+    const gate = (
+      await lea
+        .post(`/api/projects/${project.id}/gates`)
+        .send({ message: 'Confidentiel' })
+        .expect(201)
+    ).body as { id: string }
+    await t.runSlackAnnouncements()
+    expect(texts()[1]).toBe('Validation demandée : la phase Cadrage (Visite Vincennes)')
+
+    await claire
+      .post(`/api/projects/${project.id}/gates/${gate.id}/decisions`)
+      .send({ decision: 'reject', comment: 'Secret du refus' })
+      .expect(200)
+    await t.runSlackAnnouncements()
+    expect(t.slack.posts).toHaveLength(2)
+    expect(t.slack.edits).toHaveLength(1)
+    expect(t.slack.edits[0]).toMatchObject({ channelId: 'C1', ts: t.slack.posts[1]!.ts })
+    const sent = JSON.stringify([...t.slack.posts, ...t.slack.edits])
+    expect(sent).toContain('Refusée')
+    expect(sent).not.toContain('Secret du refus')
+    expect(sent).not.toContain('Confidentiel')
+  })
+
+  it('writes down what Slack refuses, for the settings, until something passes', async () => {
+    await lea.post(`/api/projects/${project.id}/start`).expect(204)
+    const [job] = t.slack.jobs
+    t.slack.postError = 'not_in_channel'
+    await expect(t.runSlackAnnouncements()).rejects.toThrow('not_in_channel')
+    const refused = await claire.get('/api/organization/slack').expect(200)
+    expect(refused.body.connection.lastError).toBe('not_in_channel')
+
+    t.slack.postError = null
+    t.slack.jobs.push(job!)
+    await t.runSlackAnnouncements()
+    const after = await claire.get('/api/organization/slack').expect(200)
+    expect(after.body.connection.lastError).toBeNull()
+  })
+
+  it('says nothing for a project without a channel', async () => {
+    await lea.put(`/api/projects/${project.id}/slack`).send({ channelId: null }).expect(200)
+    await lea.post(`/api/projects/${project.id}/start`).expect(204)
+    await t.runSlackAnnouncements()
+    expect(t.slack.posts).toEqual([])
   })
 })

@@ -10,6 +10,8 @@ export const QUEUES = {
   email: 'email',
   /** Copies an organization's files to its new storage (@repo/db `migrateOrganizationStorage`). */
   storageMigration: 'storage-migration',
+  /** Announces the steps of a project in its Slack channel (ADR 0010). */
+  slack: 'slack',
 } as const
 
 export const emailJobSchema = z.discriminatedUnion('template', [
@@ -140,6 +142,24 @@ export const STORAGE_MIGRATION_JOB_OPTIONS = {
   attempts: 1,
   removeOnComplete: 100,
   removeOnFail: 100,
+} as const
+
+const ids = { organizationId: z.string().min(1) }
+
+/** What happened; the worker reads the current state when it sends (ADR 0010). */
+export const slackJobSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('gate'), ...ids, gateId: z.uuid() }),
+  z.object({ type: z.literal('phase-started'), ...ids, phaseId: z.uuid() }),
+  z.object({ type: z.literal('project-closed'), ...ids, projectId: z.uuid() }),
+])
+export type SlackJob = z.infer<typeof slackJobSchema>
+
+/** One at a time and in order, so that a request never gets two messages. */
+export const SLACK_JOB_OPTIONS = {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 10_000 },
+  removeOnComplete: 500,
+  removeOnFail: 500,
 } as const
 
 export type EmailJob = z.infer<typeof emailJobSchema>

@@ -32,7 +32,7 @@ import {
   trashPurgeDate,
 } from '@repo/core'
 import { schema, type Database, type StorageResolver } from '@repo/db'
-import type { EmailJob } from '@repo/queue'
+import type { EmailJob, SlackJob } from '@repo/queue'
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { Router, type Response } from 'express'
 import { z } from 'zod'
@@ -137,6 +137,7 @@ export function projectsRouter({
   audit,
   publish = () => {},
   enqueueEmail = async () => {},
+  enqueueSlack = async () => {},
   appUrl = '',
   liveDocument,
   storages,
@@ -147,6 +148,7 @@ export function projectsRouter({
   audit: AuditLogger
   publish?: Publish
   enqueueEmail?: (job: EmailJob) => Promise<void>
+  enqueueSlack?: (job: SlackJob) => Promise<void>
   appUrl?: string
   liveDocument?: LiveReader
   /** Where each organization's files live; without it, the file routes are not mounted. */
@@ -883,7 +885,16 @@ export function projectsRouter({
     res.status(204).end()
   })
 
-  registerGateRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl, liveDocument })
+  registerGateRoutes(router, {
+    db,
+    scope,
+    audited,
+    notify,
+    enqueueEmail,
+    enqueueSlack,
+    appUrl,
+    liveDocument,
+  })
   registerTaskRoutes(router, { db, scope, audited, notify, enqueueEmail, appUrl })
   const documents = {
     db,

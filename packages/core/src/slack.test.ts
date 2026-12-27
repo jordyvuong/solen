@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { firstLine, slackManifest, slackMentions, slackPermalink, slackText } from './slack'
+import {
+  firstLine,
+  slackManifest,
+  slackMentions,
+  slackPermalink,
+  slackText,
+  slackGateMessage,
+} from './slack'
 
 describe('slackText', () => {
   it('reads links, mentions, channels and entities as plain text', () => {
@@ -36,4 +43,38 @@ it('asks for Socket Mode and the message shortcut', () => {
   const manifest = JSON.parse(slackManifest())
   expect(manifest.settings.socket_mode_enabled).toBe(true)
   expect(manifest.features.shortcuts[0].type).toBe('message')
+})
+
+describe('slackGateMessage', () => {
+  const notice = {
+    status: 'pending' as const,
+    subject: 'la phase Production',
+    projectName: 'Visite <Vincennes>',
+    requesterName: 'Léa',
+    approvers: [
+      { name: 'Tom', answered: true },
+      { name: 'Claire', answered: false },
+    ],
+    fallback: 'le chef de projet',
+    deciderNames: [],
+    criteria: { total: 5, checked: 4, waived: 1 },
+    url: 'https://solen.example/projets/1',
+  }
+
+  it('says who is awaited and where the criteria stand, and opens in Solen', () => {
+    const { blocks } = slackGateMessage(notice)
+    const sent = JSON.stringify(blocks)
+    expect(sent).toContain('Tom (a répondu), Claire')
+    expect(sent).toContain('4 sur 5 cochés, 1 levé')
+    expect(sent).toContain('Visite &lt;Vincennes&gt;')
+    expect(sent).toContain(notice.url)
+  })
+
+  it('says who decided once decided, and nothing more once withdrawn', () => {
+    const decided = slackGateMessage({ ...notice, status: 'approved', deciderNames: ['Claire'] })
+    expect(JSON.stringify(decided.blocks)).toContain('Par Claire')
+    const withdrawn = JSON.stringify(slackGateMessage({ ...notice, status: 'cancelled' }).blocks)
+    expect(withdrawn).not.toContain('Critères')
+    expect(withdrawn).not.toContain('Attendue')
+  })
 })

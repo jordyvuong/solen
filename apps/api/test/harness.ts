@@ -1,9 +1,18 @@
+import type { SlackMessage } from '@repo/core'
 import type { LiveReader } from '../src/http/spec-versions'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createDb, createStorageResolver, migrateOrganizationStorage, schema } from '@repo/db'
+import {
+  createDb,
+  createStorageResolver,
+  announceSlack,
+  migrateOrganizationStorage,
+  type SlackAnnouncement,
+  type SlackPoster,
+  schema,
+} from '@repo/db'
 import { createLocalStorage, ScannerUnavailableError, type Scanner } from '@repo/storage'
 import { text } from 'node:stream/consumers'
 import type { EmailJob } from '@repo/queue'
@@ -66,6 +75,13 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
     updated: [] as SlackView[],
     replies: [] as { channelId: string; threadTs: string; text: string }[],
     ephemerals: [] as string[],
+    /** The announcements in channels, and their updates. */
+    posts: [] as { channelId: string; ts: string; message: SlackMessage }[],
+    edits: [] as { channelId: string; ts: string; message: SlackMessage }[],
+    /** The code Slack refuses announcements with, when a test says so. */
+    postError: null as string | null,
+    /** Announcements the API handed to the worker, run by `runSlackAnnouncements`. */
+    jobs: [] as SlackAnnouncement[],
     /** Organizations whose connection was opened, closed or reopened. */
     refreshed: [] as string[],
     replyFails: false,
@@ -106,6 +122,24 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
     },
   }
 
+  const refuse = () => {
+    if (slack.postError) {
+      throw Object.assign(new Error(slack.postError), { data: { error: slack.postError } })
+    }
+  }
+  const slackPoster: SlackPoster = {
+    async post(_token, channelId, message) {
+      refuse()
+      const ts = `${slack.posts.length + 1}.0`
+      slack.posts.push({ channelId, ts, message })
+      return ts
+    },
+    async update(_token, channelId, ts, message) {
+      refuse()
+      slack.edits.push({ channelId, ts, message })
+    },
+  }
+
   const auth = createAuth({
     db,
     redis,
@@ -143,6 +177,9 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
         refresh: async (organizationId) => {
           slack.refreshed.push(organizationId)
         },
+      },
+      enqueueSlack: async (job) => {
+        slack.jobs.push(job)
       },
       enqueueStorageMigration: async (job) => {
         storageJobs.push(job)
@@ -185,6 +222,16 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
     storages,
     storageHost,
     storageJobs,
+    /** What the worker would do with the queued announcements. */
+    async runSlackAnnouncements() {
+      for (const job of slack.jobs.splice(0)) {
+        await announceSlack(db, job, {
+          serverSecret: storageHost.serverSecret,
+          appUrl: APP_URL,
+          poster: slackPoster,
+        })
+      }
+    },
     /** What the worker would do with the queued migrations. */
     async runStorageMigrations() {
       const outcomes: string[] = []
@@ -231,9 +278,13 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
         slack.replies,
         slack.ephemerals,
         slack.refreshed,
+        slack.posts,
+        slack.edits,
+        slack.jobs,
       ])
         list.length = 0
       slack.replyFails = false
+      slack.postError = null
       await client`truncate table "audit_log", "two_factor", "invitation", "member", "organization", "session", "account", "user" cascade`
       await redis.flushdb()
       rmSync(join(storageDir, 'projets'), { recursive: true, force: true })

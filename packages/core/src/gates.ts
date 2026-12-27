@@ -187,3 +187,10 @@ export function canReorderPhases(
 export function isPhaseLocked(status: PhaseStatus): boolean {
   return status === 'in_review' || status === 'done'
 }
+
+/** "le lancement", "la phase Production", "la recette": what a gate validates, in a sentence. */
+export function gateSubject(kind: GateKind, phase: { name: string } | null) {
+  if (kind === 'launch') return 'le lancement'
+  if (kind === 'acceptance') return 'la recette'
+  return `la phase ${phase?.name ?? ''}`.trim()
+}

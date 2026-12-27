@@ -4,6 +4,12 @@ import * as schema from './schema/index'
 
 export * as schema from './schema/index'
 export type { SlackSource } from './schema/slack'
+export {
+  announceSlack,
+  type SlackAnnouncement,
+  type SlackAnnouncer,
+  type SlackPoster,
+} from './slack-announce'
 export { createDatabaseIfMissing, runMigrations } from './migrate'
 export { decryptSecret, encryptSecret } from './secrets'
 export {
