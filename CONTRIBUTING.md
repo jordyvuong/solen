@@ -21,6 +21,18 @@ Types de branches : `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`.
 - Fusion en **squash merge** uniquement : le titre de la PR devient le commit sur `main`. La CI vérifie donc que ce titre respecte le format (workflow `PR title`).
 - Chaque PR passe la CI (formatage, lint, typage, tests unitaires, Playwright, build de l'image Docker), puis la branche est supprimée.
 - Seuls `feat`, `fix`, `perf` et `revert` apparaissent dans le CHANGELOG : choisir le type en pensant à celui qui lira les notes de version.
+- Le CHANGELOG est en français, les titres de PR en anglais. La description d'une PR de l'un de ces quatre types se termine par sa ligne en français, que release-please lit à la place du titre :
+
+  ```
+  BEGIN_COMMIT_OVERRIDE
+  feat: les étapes d'un projet sont annoncées dans son canal Slack (#15)
+  END_COMMIT_OVERRIDE
+  ```
+
+  - Même type que le titre, sans portée ; une phrase pour la personne qui utilise ou installe Solen, suivie du numéro de la PR.
+  - Une rupture garde son `!` et ajoute, après une ligne vide, `BREAKING CHANGE: …` en français : ce que l'administrateur doit faire.
+  - Ne pas écrire ces deux marqueurs ailleurs dans une description, même en exemple : release-please les prendrait au mot.
+  - Pour corriger une ligne après la fusion : modifier la description de la PR, puis relancer le workflow `Release`.
 - Une migration Drizzle déjà fusionnée n'est jamais modifiée : on en ajoute une nouvelle.
 
 ## Sécurité

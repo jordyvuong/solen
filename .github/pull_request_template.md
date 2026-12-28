@@ -1,5 +1,6 @@
 <!-- Titre de la PR : format Conventional Commits en anglais, par ex. « feat(web): add task board ».
-     Il devient le commit sur main et alimente le CHANGELOG. -->
+     Il devient le commit sur main. Pour un feat, fix, perf ou revert, ajouter en bas de la description
+     la ligne française du CHANGELOG : voir CONTRIBUTING.md, « Commits et pull requests ». -->
 
 ## Quoi et pourquoi
 
