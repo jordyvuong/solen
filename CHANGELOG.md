@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/jordyvuong/solen/compare/v0.4.0...v0.5.0) (2026-12-28)
+
+
+### Nouveautés
+
+* les administrateurs sont prévenus des nouvelles versions, et chacun voit les nouveautés de la sienne ([#23](https://github.com/jordyvuong/solen/issues/23)) ([f64eb92](https://github.com/jordyvuong/solen/commit/f64eb92642b14f58b7d4cbe086d2a1cd74d7b01f))
+* Solen demande à GitHub, au plus une fois par jour, si une nouvelle version existe ; UPDATE_CHECK=false coupe cette vérification ([#23](https://github.com/jordyvuong/solen/issues/23)) ([f64eb92](https://github.com/jordyvuong/solen/commit/f64eb92642b14f58b7d4cbe086d2a1cd74d7b01f))
+
 ## [0.4.0](https://github.com/jordyvuong/solen/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
