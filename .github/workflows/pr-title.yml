@@ -1,6 +1,7 @@
 name: PR title
 
-# With squash merge, the PR title becomes the commit on main, read by release-please.
+# With squash merge, the PR title becomes the commit on main, read by release-please,
+# which takes its French CHANGELOG line from the description (CONTRIBUTING.md).
 # `pull_request`, not `pull_request_target`: reading the title needs no secret, and a
 # pull request from a fork must never run with the repository's write token.
 on:
@@ -8,6 +9,7 @@ on:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
+  contents: read
   pull-requests: read
 
 jobs:
@@ -42,3 +44,15 @@ jobs:
             deps
             deps-dev
           requireScope: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the changelog line check
+        run: node --test .github/scripts/changelog-line.test.mjs
+      # Through the environment, never inside the command: both are written by the author.
+      - name: French changelog line
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node .github/scripts/changelog-line.mjs
