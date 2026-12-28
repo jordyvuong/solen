@@ -313,7 +313,6 @@ test('projects: created in three steps, then the team changes live', async ({ pa
     }),
   ).toHaveAttribute('aria-current', 'page')
   const projectUrl = page.url()
-  await page.screenshot({ path: '/private/tmp/claude-501/s/813574015945/scratchpad/project.png' }) // TEMP
 
   // Marc (direction) has the page open: he sees changes without reloading.
   const context = await browser.newContext()
