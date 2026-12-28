@@ -62,7 +62,11 @@ export function useRealtime() {
     return () => {
       stopped = true
       clearTimeout(retry)
-      socket?.close()
+      // Giving up on a socket still connecting resets the connection (in development,
+      // StrictMode does it at every load): let it open, then close it.
+      const current = socket
+      if (current?.readyState === WebSocket.CONNECTING) current.onopen = () => current.close()
+      else current?.close()
     }
   }, [queryClient])
 }
