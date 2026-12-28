@@ -11,21 +11,26 @@ Plateforme open source de gestion de projets de A à Z, pour les PME et les ind�
 
 ## Où en est le projet
 
-Version **0.2** publiée ([releases](https://github.com/jordyvuong/solen/releases)). Disponible aujourd'hui :
+Solen est encore avant la 1.0 : la dernière version et ses notes sont dans les [releases](https://github.com/jordyvuong/solen/releases). Disponible aujourd'hui :
 
-- **Comptes et organisation** : inscription sur invitation, double authentification, connexion par lien, Google, Microsoft ou SSO (OpenID Connect), rôles, journal d'audit.
-- **Projets** : phases, équipes et rôles par projet, modèles, corbeille restaurable pendant 30 jours.
+- **Comptes et organisation** : inscription sur invitation, double authentification, connexion par lien, Google, Microsoft ou SSO (OpenID Connect), rôles, actions sensibles inscrites au journal d'audit.
+- **Accueil selon le rôle** : ce qui vous attend et votre semaine ; les décisions, les retards de l'équipe et la santé des projets pour les chefs de projet ; le portefeuille et les échéances pour la direction.
+- **Projets** : créés depuis un modèle, par copie ou à partir de zéro ; phases, équipes et rôles par projet ; corbeille restaurable pendant 30 jours.
 - **Validations** : une porte par passage de phase, des critères prouvés par un fichier ou un lien, des valideurs, des réserves qui deviennent des tâches.
-- **Tâches** : tableau, liste et calendrier, sous-tâches, dépendances, commentaires avec mentions, « Mes tâches » tous projets confondus.
+- **Tâches** : tableau, liste et calendrier, sous-tâches, dépendances, commentaires avec mentions ; « Mes tâches » pour traiter les siennes sur place, tous projets confondus, et un calendrier commun.
 - **Cahier des charges** : édité à plusieurs en direct, commenté, validé et conservé en versions que l'on peut comparer.
-- **Comptes rendus** : réunions avec ordre du jour, notes en direct, décisions et actions qui deviennent des tâches ; réunions récurrentes et page des décisions du projet.
+- **Comptes rendus** : réunions avec ordre du jour, notes en direct, décisions et actions qui deviennent des tâches, compte rendu envoyé par e-mail ; réunions récurrentes et page des décisions du projet.
 - **Fichiers** : dossiers, versions, aperçu, antivirus (ClamAV) à chaque dépôt, rangés sur le disque du serveur, un stockage compatible S3 ou un partage WebDAV, au choix de chaque organisation.
+- **Slack** : un canal par projet où les étapes sont annoncées, et un message gardé dans Solen comme décision, tâche ou preuve. Sans adresse publique à ouvrir.
+- **Mises à jour** : les administrateurs sont prévenus des nouvelles versions, et chacun voit les nouveautés de la sienne.
 
-À venir : intégrations (Slack, GitHub, Pennylane), budget et achats, puis l'accueil, la recherche et l'import.
+À venir : GitHub et Pennylane, budget et achats, invités externes, import depuis Notion, Trello, Asana ou un CSV.
 
 ## Installation
 
-Solen s'installe avec Docker Compose, HTTPS automatique compris : voir [docs/installation.md](docs/installation.md).
+Solen s'installe avec Docker Compose, HTTPS automatique compris : voir [docs/installation.md](docs/installation.md), qui explique aussi comment [mettre à jour](docs/installation.md#mettre-à-jour).
+
+Votre serveur demande à GitHub, au plus une fois par jour, si une nouvelle version existe, sans rien envoyer de votre installation. `UPDATE_CHECK=false` coupe cette vérification.
 
 ## Développement
 
@@ -52,10 +57,10 @@ Le dépôt est un monorepo pnpm : `apps/web` (React), `apps/api` (Express), `app
 ## Documentation
 
 - [Architecture](docs/architecture.md) : les paquets, le chemin d'une requête, le temps réel, les tests.
-- [Décisions d'architecture](docs/adr/) : un fichier par décision (comptes, sécurité, projets, validations, tâches, fichiers, stockage, documents, comptes rendus).
+- [Décisions d'architecture](docs/adr/) : un fichier par décision (comptes, sécurité, projets, validations, tâches, fichiers, stockage, documents, comptes rendus, Slack, mises à jour).
 - [Installation](docs/installation.md) et [publication des versions](docs/publication.md).
 - [DESIGN.md](DESIGN.md) : le style visuel.
-- [CONTRIBUTING.md](CONTRIBUTING.md) : branches, commits, versions.
+- [CONTRIBUTING.md](CONTRIBUTING.md) : branches, commits, versions, notes de version en français.
 
 ## Licence
 
