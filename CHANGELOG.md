@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.4.0](https://github.com/jordyvuong/solen/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* l'ancienne icône des projets est supprimée de la base. Sauvegardez la base avant de mettre à jour : cette sauvegarde est nécessaire pour revenir à la 0.3.
+
+### Nouveautés
+
+* « Mes tâches » permet de traiter ses tâches sur place, groupées par échéance ([#12](https://github.com/jordyvuong/solen/issues/12)) ([e34ef00](https://github.com/jordyvuong/solen/commit/e34ef007ab06e8c5df63bb7a8b055e72422e2128))
+* chaque projet est repéré par son initiale, entourée d'un arc par phase ([#17](https://github.com/jordyvuong/solen/issues/17)) ([f09f920](https://github.com/jordyvuong/solen/commit/f09f920dbf4c0dd508f84f85cef60871d51fa96f))
+* la page Connecteurs est repensée, avec une page dédiée à Slack ([#20](https://github.com/jordyvuong/solen/issues/20)) ([177336f](https://github.com/jordyvuong/solen/commit/177336f0391ac45b666bbac51919f283a6de7ed8))
+* les étapes d'un projet sont annoncées dans son canal Slack ([#15](https://github.com/jordyvuong/solen/issues/15)) ([48cb738](https://github.com/jordyvuong/solen/commit/48cb7380d8f547d348c9ab24865834add84fc054))
+* les phases se modifient en liste, à côté du détail de la phase choisie ([#16](https://github.com/jordyvuong/solen/issues/16)) ([9fdf795](https://github.com/jordyvuong/solen/commit/9fdf7950f2a35626bcbd3495e5f2844c4ec85275))
+* un accueil avec des compteurs, la tâche la plus urgente et la semaine à venir ([#7](https://github.com/jordyvuong/solen/issues/7)) ([5113dce](https://github.com/jordyvuong/solen/commit/5113dce65c820bbea53aae3d54b28f0cfa34fd85))
+* un accueil pour la direction, avec le portefeuille des projets, les étapes franchies et les échéances ([#9](https://github.com/jordyvuong/solen/issues/9)) ([dbb5fab](https://github.com/jordyvuong/solen/commit/dbb5fabe39321783c628c0cdee2cd58b5b0cfd26))
+* un accueil pour les chefs de projet, avec les décisions, les retards de l'équipe et la santé des projets ([#8](https://github.com/jordyvuong/solen/issues/8)) ([5d253c7](https://github.com/jordyvuong/solen/commit/5d253c7a167e5e6cbaf12f151419c06998202c55))
+* un message Slack peut être gardé dans Solen comme décision, tâche ou preuve ([#14](https://github.com/jordyvuong/solen/issues/14)) ([5a0aef2](https://github.com/jordyvuong/solen/commit/5a0aef2a86e48e776d91ed23710be13f071d296a))
+
+
+### Corrections
+
+* la connexion des notifications n'est plus coupée avant d'être établie ([#19](https://github.com/jordyvuong/solen/issues/19)) ([c3b1eea](https://github.com/jordyvuong/solen/commit/c3b1eea17b2100a7f9428d94732cc6a9dc1b7864))
+* sur téléphone et tablette, les actions restent visibles et les champs ne déclenchent plus de zoom ([#10](https://github.com/jordyvuong/solen/issues/10)) ([b8aaf63](https://github.com/jordyvuong/solen/commit/b8aaf634d8544b4c5aa9b2dec4599e977af1d66a))
+* un message invalide sur la connexion des notifications n'arrête plus l'API ([#18](https://github.com/jordyvuong/solen/issues/18)) ([0d4565f](https://github.com/jordyvuong/solen/commit/0d4565f27cc169291d8ae8075dc88d9c9098b22d))
+* une page piégée ne peut plus bloquer l'API à l'ajout d'un lien de preuve ([#5](https://github.com/jordyvuong/solen/issues/5)) ([a9b5c6b](https://github.com/jordyvuong/solen/commit/a9b5c6b9ea6d5ea459c09becb2c874b8dc0304c4))
+* une tâche saisie est bien créée quand on clique à côté de sa carte ([#13](https://github.com/jordyvuong/solen/issues/13)) ([5f9de61](https://github.com/jordyvuong/solen/commit/5f9de617e36d0a7d589125bbb96bde7da744f8d4))
+
 ## [0.3.0](https://github.com/jordyvuong/solen/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
