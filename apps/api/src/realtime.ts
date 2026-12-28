@@ -54,6 +54,8 @@ export function createRealtime({
 
     wss.handleUpgrade(req, socket, head, (ws) => {
       clients.set(ws, client)
+      // A broken frame closes this socket, never the process.
+      ws.on('error', () => ws.terminate())
       ws.on('close', () => clients.delete(ws))
       ws.send(JSON.stringify({ type: 'hello' }))
     })
