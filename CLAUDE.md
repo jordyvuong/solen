@@ -63,6 +63,7 @@ Chaque module suit le même chemin : décision dans `docs/adr/`, règles dans `p
 | Documents (cahier des charges) | 0008 | `documents`, `document-versions`, `document-diff`, `document-comments` |
 | Comptes rendus | 0009 | `meetings`, `meeting-notes` |
 | Connecteur Slack | 0010 | `slack` |
+| Mises à jour et notes de version | 0011 | `updates`, `releases` |
 
 ## Commandes
 

@@ -160,6 +160,15 @@ export const PlugIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const UpdateIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path
+      fillRule="evenodd"
+      d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4.6L7 11.6 8.4 13l2.6-2.6V17h2v-6.6l2.6 2.6 1.4-1.4z"
+    />
+  </Icon>
+)
+
 export const BackupIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.1-5L14 10h7V3l-2.6 2.6A9 9 0 0 0 12 3z" />

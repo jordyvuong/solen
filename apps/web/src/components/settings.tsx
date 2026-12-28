@@ -13,6 +13,7 @@ import {
   ShieldIcon,
   StorageIcon,
   TemplatesIcon,
+  UpdateIcon,
 } from '#components/icons'
 import type { Me } from '#lib/session'
 import { Expand, Fade } from './expand'
@@ -53,6 +54,7 @@ function groupsFor(me: Me): Group[] {
         entries: [
           { label: 'Connecteurs', icon: PlugIcon, to: '/parametres/connecteurs' },
           { label: 'Stockage', icon: StorageIcon, to: '/parametres/stockage' },
+          { label: 'Mises à jour', icon: UpdateIcon, to: '/parametres/mises-a-jour' },
           { label: 'Sauvegardes', icon: BackupIcon, soon: true },
           { label: 'Journal d’audit', icon: DocumentIcon, soon: true },
         ],

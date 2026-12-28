@@ -26,6 +26,7 @@ import { Route as AppCompteIndexRouteImport } from './routes/_app/compte/index'
 import { Route as AppCompteSecuriteRouteImport } from './routes/_app/compte/securite'
 import { Route as AppParametresConnecteursRouteImport } from './routes/_app/parametres_.connecteurs'
 import { Route as AppParametresMembresRouteImport } from './routes/_app/parametres_.membres'
+import { Route as AppParametresMisesAJourRouteImport } from './routes/_app/parametres_.mises-a-jour'
 import { Route as AppParametresStockageRouteImport } from './routes/_app/parametres_.stockage'
 import { Route as AppParametresValidationsRouteImport } from './routes/_app/parametres_.validations'
 import { Route as AppProjetsProjectIdRouteImport } from './routes/_app/projets/$projectId'
@@ -123,6 +124,11 @@ const AppParametresMembresRoute = AppParametresMembresRouteImport.update({
   path: '/parametres/membres',
   getParentRoute: () => AppRoute,
 } as any)
+const AppParametresMisesAJourRoute = AppParametresMisesAJourRouteImport.update({
+  id: '/parametres_/mises-a-jour',
+  path: '/parametres/mises-a-jour',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppParametresStockageRoute = AppParametresStockageRouteImport.update({
   id: '/parametres_/stockage',
   path: '/parametres/stockage',
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/compte/securite': typeof AppCompteSecuriteRoute
   '/parametres/connecteurs': typeof AppParametresConnecteursRoute
   '/parametres/membres': typeof AppParametresMembresRoute
+  '/parametres/mises-a-jour': typeof AppParametresMisesAJourRoute
   '/parametres/stockage': typeof AppParametresStockageRoute
   '/parametres/validations': typeof AppParametresValidationsRoute
   '/projets/$projectId': typeof AppProjetsProjectIdRoute
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/compte/securite': typeof AppCompteSecuriteRoute
   '/parametres/connecteurs': typeof AppParametresConnecteursRoute
   '/parametres/membres': typeof AppParametresMembresRoute
+  '/parametres/mises-a-jour': typeof AppParametresMisesAJourRoute
   '/parametres/stockage': typeof AppParametresStockageRoute
   '/parametres/validations': typeof AppParametresValidationsRoute
   '/projets/$projectId': typeof AppProjetsProjectIdRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/_app/compte/securite': typeof AppCompteSecuriteRoute
   '/_app/parametres_/connecteurs': typeof AppParametresConnecteursRoute
   '/_app/parametres_/membres': typeof AppParametresMembresRoute
+  '/_app/parametres_/mises-a-jour': typeof AppParametresMisesAJourRoute
   '/_app/parametres_/stockage': typeof AppParametresStockageRoute
   '/_app/parametres_/validations': typeof AppParametresValidationsRoute
   '/_app/projets/$projectId': typeof AppProjetsProjectIdRoute
@@ -298,6 +307,7 @@ export interface FileRouteTypes {
     | '/compte/securite'
     | '/parametres/connecteurs'
     | '/parametres/membres'
+    | '/parametres/mises-a-jour'
     | '/parametres/stockage'
     | '/parametres/validations'
     | '/projets/$projectId'
@@ -326,6 +336,7 @@ export interface FileRouteTypes {
     | '/compte/securite'
     | '/parametres/connecteurs'
     | '/parametres/membres'
+    | '/parametres/mises-a-jour'
     | '/parametres/stockage'
     | '/parametres/validations'
     | '/projets/$projectId'
@@ -357,6 +368,7 @@ export interface FileRouteTypes {
     | '/_app/compte/securite'
     | '/_app/parametres_/connecteurs'
     | '/_app/parametres_/membres'
+    | '/_app/parametres_/mises-a-jour'
     | '/_app/parametres_/stockage'
     | '/_app/parametres_/validations'
     | '/_app/projets/$projectId'
@@ -499,6 +511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppParametresMembresRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/parametres_/mises-a-jour': {
+      id: '/_app/parametres_/mises-a-jour'
+      path: '/parametres/mises-a-jour'
+      fullPath: '/parametres/mises-a-jour'
+      preLoaderRoute: typeof AppParametresMisesAJourRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/parametres_/stockage': {
       id: '/_app/parametres_/stockage'
       path: '/parametres/stockage'
@@ -608,6 +627,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppParametresConnecteursRoute: typeof AppParametresConnecteursRoute
   AppParametresMembresRoute: typeof AppParametresMembresRoute
+  AppParametresMisesAJourRoute: typeof AppParametresMisesAJourRoute
   AppParametresStockageRoute: typeof AppParametresStockageRoute
   AppParametresValidationsRoute: typeof AppParametresValidationsRoute
   AppProjetsProjectIdRoute: typeof AppProjetsProjectIdRoute
@@ -630,6 +650,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppParametresConnecteursRoute: AppParametresConnecteursRoute,
   AppParametresMembresRoute: AppParametresMembresRoute,
+  AppParametresMisesAJourRoute: AppParametresMisesAJourRoute,
   AppParametresStockageRoute: AppParametresStockageRoute,
   AppParametresValidationsRoute: AppParametresValidationsRoute,
   AppProjetsProjectIdRoute: AppProjetsProjectIdRoute,

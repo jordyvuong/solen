@@ -22,6 +22,8 @@ import type { LiveReader } from './http/spec-versions'
 import { setupRouter } from './routes/setup'
 import { linksRouter } from './routes/links'
 import { trashRouter } from './routes/trash'
+import { updatesRouter } from './routes/updates'
+import type { Releases } from './releases'
 import { usersRouter } from './routes/users'
 
 export type HealthCheck = () => Promise<void>
@@ -52,6 +54,8 @@ export interface AppDeps {
     fileMaxBytes?: number
     /** The Slack connector (ADR 0010); without it, its routes are not mounted. */
     slack?: SlackDeps
+    /** The running version and the published ones (ADR 0011). */
+    releases?: Releases
     /** Tests only: lets the link check reach a local server. */
     linkAddressAllowed?: (address: string) => boolean
   }
@@ -125,6 +129,9 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     api.use('/organization', organizationRouter(auth))
     api.use('/members', membersRouter(auth))
     api.use('/trash', trashRouter(auth))
+    if (auth.releases) {
+      api.use('/updates', updatesRouter({ db: auth.db, releases: auth.releases }))
+    }
     api.use('/links', linksRouter({ isAllowed: auth.linkAddressAllowed }))
     api.use('/projects', projectsRouter(auth))
     api.use('/users', usersRouter(auth))

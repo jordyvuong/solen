@@ -4,7 +4,7 @@ Les versions sont publiées par release-please (`.github/workflows/release.yml`,
 
 ## Ce que fait le workflow
 
-À chaque fusion sur `main`, release-please met à jour une seule PR de version, « chore: release vX.Y.Z », avec le CHANGELOG tiré des titres de PR. La fusionner crée le tag `vX.Y.Z`, la release GitHub et l'image multi-architecture `ghcr.io/<propriétaire>/<dépôt>` avec les étiquettes `X.Y.Z`, `X.Y`, `X` (après la 1.0) et `latest`. Ne jamais éditer `CHANGELOG.md` ni la version à la main.
+À chaque fusion sur `main`, release-please met à jour une seule PR de version, « chore: release vX.Y.Z », avec le CHANGELOG tiré des titres de PR, ou de leur ligne française (voir CONTRIBUTING.md). Les instances lisent ces notes (ADR 0011). La fusionner crée le tag `vX.Y.Z`, la release GitHub et l'image multi-architecture `ghcr.io/<propriétaire>/<dépôt>` avec les étiquettes `X.Y.Z`, `X.Y`, `X` (après la 1.0) et `latest`. Ne jamais éditer `CHANGELOG.md` ni la version à la main.
 
 ## Forcer un numéro
 

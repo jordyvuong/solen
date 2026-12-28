@@ -62,7 +62,7 @@ COPY --link docker/entrypoint.sh /usr/local/bin/entrypoint
 # --link: each layer below is rebuilt only when its own files change.
 # From the least to the most often changed.
 COPY --link --from=prod-deps /app ./
-COPY --link package.json ./
+COPY --link package.json CHANGELOG.md ./
 COPY --link packages/db/drizzle packages/db/drizzle
 COPY --link packages/core/src packages/core/src
 COPY --link packages/queue/src packages/queue/src
