@@ -221,17 +221,17 @@ test('app shell: Ctrl K palette and collapsible menu', async ({ page }) => {
   await expectHome(page, 'Claire')
 
   // Ctrl B collapses the side menu to icons; the choice is remembered on this browser.
-  const linkedAccounts = page.getByText('Mes comptes liés')
-  await expect(linkedAccounts).toBeVisible()
+  const menuHeading = page.getByRole('navigation').getByText('Projets', { exact: true })
+  await expect(menuHeading).toBeVisible()
   await page.keyboard.press('Control+b')
-  await expect(linkedAccounts).toBeHidden()
+  await expect(menuHeading).toBeHidden()
   await expect(page.getByRole('button', { name: 'Afficher le menu' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ce qui m’attend' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: /^Bonjour / })).toBeVisible()
-  await expect(linkedAccounts).toBeHidden()
+  await expect(menuHeading).toBeHidden()
   await page.keyboard.press('Control+b')
-  await expect(linkedAccounts).toBeVisible()
+  await expect(menuHeading).toBeVisible()
 
   await page.keyboard.press('Control+k')
   await page.getByPlaceholder('Rechercher une page ou une action…').fill('sécurité du compte')
