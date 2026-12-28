@@ -32,6 +32,7 @@ import {
   FilesFolderIcon,
   GearIcon,
   PeopleIcon,
+  PlugIcon,
   HomeIcon,
   CalendarIcon,
   PersonIcon,
@@ -174,6 +175,15 @@ export function CommandPalette({
               >
                 <StorageIcon />
                 Stockage des fichiers
+              </CommandItem>
+            ) : null}
+            {me.role === 'admin' ? (
+              <CommandItem
+                keywords={['intégrations', 'Slack', 'canaux']}
+                onSelect={run(() => navigate({ to: '/parametres/connecteurs' }))}
+              >
+                <PlugIcon />
+                Connecteurs
               </CommandItem>
             ) : null}
             {me.role === 'admin' ? (

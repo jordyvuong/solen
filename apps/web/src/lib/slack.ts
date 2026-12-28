@@ -13,7 +13,7 @@ export interface SlackSettings {
   } | null
   /** To paste into "From a manifest" when creating the Slack app. */
   manifest: string
-  projects: { id: string; name: string; channelName: string | null }[]
+  projects: { id: string; name: string; channelId: string | null; channelName: string | null }[]
 }
 
 export const SLACK_KEY = ['organization', 'slack'] as const

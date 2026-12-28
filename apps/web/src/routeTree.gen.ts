@@ -31,6 +31,7 @@ import { Route as AppParametresValidationsRouteImport } from './routes/_app/para
 import { Route as AppProjetsProjectIdRouteImport } from './routes/_app/projets/$projectId'
 import { Route as AppProjetsCorbeilleRouteImport } from './routes/_app/projets/corbeille'
 import { Route as AppProjetsNouveauRouteImport } from './routes/_app/projets/nouveau'
+import { Route as AppParametresConnecteursSlackRouteImport } from './routes/_app/parametres_.connecteurs_.slack'
 import { Route as AppProjetsProjectIdCahierDesChargesRouteImport } from './routes/_app/projets/$projectId_.cahier-des-charges'
 import { Route as AppProjetsProjectIdComptesRendusRouteImport } from './routes/_app/projets/$projectId_.comptes-rendus'
 import { Route as AppProjetsProjectIdDecisionsRouteImport } from './routes/_app/projets/$projectId_.decisions'
@@ -148,6 +149,12 @@ const AppProjetsNouveauRoute = AppProjetsNouveauRouteImport.update({
   path: '/projets/nouveau',
   getParentRoute: () => AppRoute,
 } as any)
+const AppParametresConnecteursSlackRoute =
+  AppParametresConnecteursSlackRouteImport.update({
+    id: '/parametres_/connecteurs_/slack',
+    path: '/parametres/connecteurs/slack',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjetsProjectIdCahierDesChargesRoute =
   AppProjetsProjectIdCahierDesChargesRouteImport.update({
     id: '/projets/$projectId_/cahier-des-charges',
@@ -206,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte/': typeof AppCompteIndexRoute
+  '/parametres/connecteurs/slack': typeof AppParametresConnecteursSlackRoute
   '/projets/$projectId/cahier-des-charges': typeof AppProjetsProjectIdCahierDesChargesRoute
   '/projets/$projectId/comptes-rendus': typeof AppProjetsProjectIdComptesRendusRoute
   '/projets/$projectId/decisions': typeof AppProjetsProjectIdDecisionsRoute
@@ -233,6 +241,7 @@ export interface FileRoutesByTo {
   '/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/projets/nouveau': typeof AppProjetsNouveauRoute
   '/compte': typeof AppCompteIndexRoute
+  '/parametres/connecteurs/slack': typeof AppParametresConnecteursSlackRoute
   '/projets/$projectId/cahier-des-charges': typeof AppProjetsProjectIdCahierDesChargesRoute
   '/projets/$projectId/comptes-rendus': typeof AppProjetsProjectIdComptesRendusRoute
   '/projets/$projectId/decisions': typeof AppProjetsProjectIdDecisionsRoute
@@ -264,6 +273,7 @@ export interface FileRoutesById {
   '/_app/projets/corbeille': typeof AppProjetsCorbeilleRoute
   '/_app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/_app/compte/': typeof AppCompteIndexRoute
+  '/_app/parametres_/connecteurs_/slack': typeof AppParametresConnecteursSlackRoute
   '/_app/projets/$projectId_/cahier-des-charges': typeof AppProjetsProjectIdCahierDesChargesRoute
   '/_app/projets/$projectId_/comptes-rendus': typeof AppProjetsProjectIdComptesRendusRoute
   '/_app/projets/$projectId_/decisions': typeof AppProjetsProjectIdDecisionsRoute
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte/'
+    | '/parametres/connecteurs/slack'
     | '/projets/$projectId/cahier-des-charges'
     | '/projets/$projectId/comptes-rendus'
     | '/projets/$projectId/decisions'
@@ -321,6 +332,7 @@ export interface FileRouteTypes {
     | '/projets/corbeille'
     | '/projets/nouveau'
     | '/compte'
+    | '/parametres/connecteurs/slack'
     | '/projets/$projectId/cahier-des-charges'
     | '/projets/$projectId/comptes-rendus'
     | '/projets/$projectId/decisions'
@@ -351,6 +363,7 @@ export interface FileRouteTypes {
     | '/_app/projets/corbeille'
     | '/_app/projets/nouveau'
     | '/_app/compte/'
+    | '/_app/parametres_/connecteurs_/slack'
     | '/_app/projets/$projectId_/cahier-des-charges'
     | '/_app/projets/$projectId_/comptes-rendus'
     | '/_app/projets/$projectId_/decisions'
@@ -521,6 +534,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjetsNouveauRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/parametres_/connecteurs_/slack': {
+      id: '/_app/parametres_/connecteurs_/slack'
+      path: '/parametres/connecteurs/slack'
+      fullPath: '/parametres/connecteurs/slack'
+      preLoaderRoute: typeof AppParametresConnecteursSlackRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projets/$projectId_/cahier-des-charges': {
       id: '/_app/projets/$projectId_/cahier-des-charges'
       path: '/projets/$projectId/cahier-des-charges'
@@ -593,6 +613,7 @@ interface AppRouteChildren {
   AppProjetsProjectIdRoute: typeof AppProjetsProjectIdRoute
   AppProjetsCorbeilleRoute: typeof AppProjetsCorbeilleRoute
   AppProjetsNouveauRoute: typeof AppProjetsNouveauRoute
+  AppParametresConnecteursSlackRoute: typeof AppParametresConnecteursSlackRoute
   AppProjetsProjectIdCahierDesChargesRoute: typeof AppProjetsProjectIdCahierDesChargesRoute
   AppProjetsProjectIdComptesRendusRoute: typeof AppProjetsProjectIdComptesRendusRoute
   AppProjetsProjectIdDecisionsRoute: typeof AppProjetsProjectIdDecisionsRoute
@@ -614,6 +635,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjetsProjectIdRoute: AppProjetsProjectIdRoute,
   AppProjetsCorbeilleRoute: AppProjetsCorbeilleRoute,
   AppProjetsNouveauRoute: AppProjetsNouveauRoute,
+  AppParametresConnecteursSlackRoute: AppParametresConnecteursSlackRoute,
   AppProjetsProjectIdCahierDesChargesRoute:
     AppProjetsProjectIdCahierDesChargesRoute,
   AppProjetsProjectIdComptesRendusRoute: AppProjetsProjectIdComptesRendusRoute,

@@ -9,22 +9,26 @@ import {
 } from '@repo/ui/components/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/components/popover'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { SlackIcon } from '#components/icons'
 import { api } from '#lib/api'
 import { errorMessage } from '#lib/messages'
-import { projectSlackQuery, slackChannelsQuery, SLACK_KEY, type ProjectSlack } from '#lib/slack'
+import {
+  projectSlackQuery,
+  slackChannelsQuery,
+  slackQuery,
+  SLACK_KEY,
+  type ProjectSlack,
+} from '#lib/slack'
 
-/** The channel of a project: shown once Slack is connected, chosen by who manages it. */
-export function SlackChannel({ projectId }: { projectId: string }) {
+/**
+ * Links a channel to a project, or unlinks it. Optimistic, on both readings of it
+ * (the project's button, the list in settings): a refusal puts the old one back.
+ */
+function useLinkChannel(projectId: string) {
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
-  const { data: slack } = useQuery(projectSlackQuery(projectId))
-  const channels = useQuery({ ...slackChannelsQuery(projectId), enabled: open })
-
-  // Optimistic: the button names the channel at once, and goes back on a refusal.
-  const link = useMutation({
+  return useMutation({
     mutationFn: (channel: ProjectSlack['channel']) =>
       api<ProjectSlack>(`/projects/${projectId}/slack`, {
         method: 'PUT',
@@ -32,30 +36,48 @@ export function SlackChannel({ projectId }: { projectId: string }) {
       }),
     onMutate: async (channel) => {
       const { queryKey } = projectSlackQuery(projectId)
-      await queryClient.cancelQueries({ queryKey })
+      await queryClient.cancelQueries({ queryKey: SLACK_KEY })
       const previous = queryClient.getQueryData(queryKey)
+      const settings = queryClient.getQueryData(slackQuery.queryKey)
       if (previous) queryClient.setQueryData(queryKey, { ...previous, channel })
-      return { previous }
+      if (settings) {
+        queryClient.setQueryData(slackQuery.queryKey, {
+          ...settings,
+          projects: settings.projects.map((project) =>
+            project.id === projectId
+              ? { ...project, channelId: channel?.id ?? null, channelName: channel?.name ?? null }
+              : project,
+          ),
+        })
+      }
+      return { previous, settings }
     },
     onError: (error, _channel, context) => {
       if (context?.previous) {
         queryClient.setQueryData(projectSlackQuery(projectId).queryKey, context.previous)
       }
+      if (context?.settings) queryClient.setQueryData(slackQuery.queryKey, context.settings)
       toast.error(errorMessage(error))
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: SLACK_KEY }),
   })
+}
 
-  if (!slack?.connected || (!slack.canChange && !slack.channel)) return null
-  const label = slack.channel ? `# ${slack.channel.name}` : 'Relier un canal'
-  if (!slack.canChange) {
-    return (
-      <span className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
-        <SlackIcon className="size-4" />
-        {label}
-      </span>
-    )
-  }
+/** The button of a project's channel and the list it opens. */
+export function ChannelPicker({
+  projectId,
+  channel: current,
+  trigger,
+  children,
+}: {
+  projectId: string
+  channel: ProjectSlack['channel']
+  trigger: ReactElement
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const channels = useQuery({ ...slackChannelsQuery(projectId), enabled: open })
+  const link = useLinkChannel(projectId)
   const choose = (channel: ProjectSlack['channel']) => {
     setOpen(false)
     link.mutate(channel)
@@ -63,10 +85,7 @@ export function SlackChannel({ projectId }: { projectId: string }) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" aria-label={`Canal Slack : ${label}`} />}>
-        <SlackIcon />
-        <span className="max-w-40 truncate">{label}</span>
-      </PopoverTrigger>
+      <PopoverTrigger render={trigger}>{children}</PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <Command>
           <CommandInput placeholder="Chercher un canal…" />
@@ -88,13 +107,13 @@ export function SlackChannel({ projectId }: { projectId: string }) {
                 <CommandItem
                   key={channel.id}
                   value={channel.name}
-                  data-checked={channel.id === slack.channel?.id}
+                  data-checked={channel.id === current?.id}
                   onSelect={() => choose({ id: channel.id, name: channel.name })}
                 >
                   # {channel.name}
                 </CommandItem>
               ))}
-              {slack.channel ? (
+              {current ? (
                 <CommandItem value="retirer le canal" onSelect={() => choose(null)}>
                   Ne plus relier de canal
                 </CommandItem>
@@ -108,5 +127,32 @@ export function SlackChannel({ projectId }: { projectId: string }) {
         </p>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** The channel of a project: shown once Slack is connected, chosen by who manages it. */
+export function SlackChannel({ projectId }: { projectId: string }) {
+  const { data: slack } = useQuery(projectSlackQuery(projectId))
+
+  if (!slack?.connected || (!slack.canChange && !slack.channel)) return null
+  const label = slack.channel ? `# ${slack.channel.name}` : 'Relier un canal'
+  if (!slack.canChange) {
+    return (
+      <span className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
+        <SlackIcon className="size-4" />
+        {label}
+      </span>
+    )
+  }
+
+  return (
+    <ChannelPicker
+      projectId={projectId}
+      channel={slack.channel}
+      trigger={<Button variant="outline" aria-label={`Canal Slack : ${label}`} />}
+    >
+      <SlackIcon />
+      <span className="max-w-40 truncate">{label}</span>
+    </ChannelPicker>
   )
 }

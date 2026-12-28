@@ -66,6 +66,7 @@ export function slackRouter({ db, audit, slack }: Deps) {
         .select({
           id: schema.project.id,
           name: schema.project.name,
+          channelId: schema.slackChannel.channelId,
           channelName: schema.slackChannel.channelName,
         })
         .from(schema.project)
