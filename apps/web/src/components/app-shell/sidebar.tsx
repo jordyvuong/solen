@@ -21,15 +21,12 @@ import {
   BudgetIcon,
   CalendarIcon,
   FilesFolderIcon,
-  GitHubIcon,
   HelpIcon,
   HomeIcon,
   MinutesIcon,
   OverviewIcon,
-  PennylaneIcon,
   PersonIcon,
   SidebarIcon,
-  SlackIcon,
   SpecIcon,
   TasksDoneIcon,
   TrashIcon,
@@ -181,13 +178,6 @@ export function Sidebar({
           to="/projets/corbeille"
           onNavigate={onNavigate}
         />
-      </Group>
-
-      {collapsed ? null : <Label>Mes comptes liés</Label>}
-      <Group collapsed={collapsed}>
-        <Item collapsed={collapsed} icon={SlackIcon} label="Slack" />
-        <Item collapsed={collapsed} icon={GitHubIcon} label="GitHub" />
-        <Item collapsed={collapsed} icon={PennylaneIcon} label="Pennylane" />
       </Group>
 
       <Updates me={me} collapsed={collapsed} onNavigate={onNavigate} />
