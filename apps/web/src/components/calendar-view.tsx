@@ -5,7 +5,6 @@ import {
   monthGrid,
   moveToDay,
   weekDays,
-  type ProjectIcon as Icon,
   type TaskStatus,
 } from '@repo/core'
 import {
@@ -28,7 +27,7 @@ import { cn } from '@repo/ui/lib/utils'
 import { Link } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, Link2, Plus } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import { Segmented, SegmentedItem } from '#components/segmented'
 import { StatusMark } from '#components/status-mark'
 import { dueLabel, TASK_STATUS_LABELS } from '#lib/tasks'
@@ -60,8 +59,8 @@ export interface CalendarTask {
   title: string
   status: TaskStatus
   dueDate: string | null
-  /** Its project's icon, where several projects share the calendar. */
-  icon?: Icon
+  /** Its project, where several projects share the calendar. */
+  project?: { id: string; name: string }
   movable: boolean
   selected?: boolean
 }
@@ -72,7 +71,7 @@ export interface CalendarMeeting {
   title: string
   startsAt: string
   endsAt: string
-  icon?: Icon
+  project?: { id: string; name: string }
   movable: boolean
 }
 
@@ -83,7 +82,7 @@ export interface CalendarMilestone {
   day: string
   label: string
   color: string | undefined
-  icon?: Icon
+  project?: { id: string; name: string }
 }
 
 interface DayItems {
@@ -287,7 +286,7 @@ export function CalendarView({
               className="size-2 flex-none rotate-45"
               style={{ background: milestone.color }}
             />
-            <ChipIcon icon={milestone.icon} />
+            <ChipMark project={milestone.project} />
             <span className="truncate">{milestone.label}</span>
           </Link>
         ))}
@@ -516,8 +515,11 @@ function Day({
   )
 }
 
-function ChipIcon({ icon }: { icon?: Icon }) {
-  return icon ? <ProjectIcon icon={icon} className="size-2.5 flex-none opacity-70" /> : null
+/** The project's initial; no arcs, too small to count in a chip. */
+function ChipMark({ project }: { project?: { id: string; name: string } }) {
+  return project ? (
+    <ProjectMark projectId={project.id} name={project.name} ring={false} className="size-3.5" />
+  ) : null
 }
 
 function TaskChip({
@@ -555,7 +557,7 @@ function TaskChip({
       )}
     >
       <StatusMark status={task.status} />
-      <ChipIcon icon={task.icon} />
+      <ChipMark project={task.project} />
       <span className={cn('truncate', task.status === 'done' && 'line-through')}>{task.title}</span>
     </button>
   )
@@ -580,7 +582,7 @@ function MeetingChip({ meeting, draggable }: { meeting: CalendarMeeting; draggab
       className={cn(chip, 'bg-violet-500/16 text-violet-200', isDragging && 'opacity-40')}
     >
       <span className="num flex-none opacity-75">{clock.format(new Date(meeting.startsAt))}</span>
-      <ChipIcon icon={meeting.icon} />
+      <ChipMark project={meeting.project} />
       <span className="truncate">{meeting.title}</span>
     </Link>
   )

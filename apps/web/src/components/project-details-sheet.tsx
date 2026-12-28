@@ -28,7 +28,6 @@ const toEssentials = (project: Project): Essentials => ({
   startDate: project.startDate ?? '',
   endDate: project.endDate ?? '',
   objective: project.objective ?? '',
-  icon: project.icon,
   cover: project.cover,
 })
 
@@ -81,7 +80,6 @@ function DetailsForm({ project, onDone }: { project: Project; onDone: () => void
       objective: value.objective.trim() || null,
       startDate: value.startDate || null,
       endDate: value.endDate || null,
-      icon: value.icon,
     }
     change.mutate({
       apply: (current) => ({ ...current, ...body }),

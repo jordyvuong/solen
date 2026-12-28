@@ -1,4 +1,3 @@
-import type { ProjectIcon } from '@repo/core'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from './api'
 import { formatSize } from './files'
@@ -22,7 +21,7 @@ export interface StorageView {
     /** Every version of every file, trash included. */
     bytes: number
     /** What each project's current files take, the heaviest first. */
-    projects: { id: string; name: string; icon: ProjectIcon; bytes: number }[]
+    projects: { id: string; name: string; bytes: number }[]
     /** Versions a newer one replaced. */
     oldVersionsBytes: number
   }
@@ -32,7 +31,6 @@ export interface StorageView {
     name: string
     projectId: string
     projectName: string
-    projectIcon: ProjectIcon
     versions: number
     bytes: number
   }[]

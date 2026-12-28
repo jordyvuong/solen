@@ -216,7 +216,6 @@ export function storageRouter({
       .select({
         id: schema.project.id,
         name: schema.project.name,
-        icon: schema.project.icon,
         bytes: sql<number>`coalesce(sum(case when ${current} then ${schema.fileVersion.size} else 0 end), 0)::float8`,
         oldBytes: sql<number>`coalesce(sum(case when ${current} then 0 else ${schema.fileVersion.size} end), 0)::float8`,
       })
@@ -229,7 +228,7 @@ export function storageRouter({
       projects: rows
         .filter((row) => row.bytes > 0)
         .sort((a, b) => b.bytes - a.bytes)
-        .map(({ id, name, icon, bytes }) => ({ id, name, icon, bytes })),
+        .map(({ id, name, bytes }) => ({ id, name, bytes })),
       oldVersionsBytes: rows.reduce((sum, row) => sum + row.oldBytes, 0),
     }
   }
@@ -243,7 +242,6 @@ export function storageRouter({
         name: schema.projectFile.name,
         projectId: schema.project.id,
         projectName: schema.project.name,
-        projectIcon: schema.project.icon,
         versions: sql<number>`count(*)::int`,
         bytes,
       })

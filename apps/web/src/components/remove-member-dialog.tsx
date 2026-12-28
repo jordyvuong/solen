@@ -18,7 +18,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormMessage } from '#components/auth-shell'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
 import { removalQuery, useMembersChange, type OrgMember } from '#lib/members'
@@ -108,10 +108,7 @@ function Removal({
               <ul className="flex flex-col divide-y rounded-lg border">
                 {handOvers.map((project) => (
                   <li key={project.id} className="flex items-center gap-3 px-3 py-2.5">
-                    <ProjectIcon
-                      icon={project.icon}
-                      className="size-4 shrink-0 text-muted-foreground"
-                    />
+                    <ProjectMark projectId={project.id} name={project.name} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium" id={`handover-${project.id}`}>
                         {project.name}

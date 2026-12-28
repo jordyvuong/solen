@@ -1,4 +1,4 @@
-import type { OrgRole, ProjectIcon, ProjectStatus } from '@repo/core'
+import type { OrgRole, ProjectStatus } from '@repo/core'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from './api'
@@ -37,7 +37,6 @@ export interface Removal {
     id: string
     name: string
     code: string
-    icon: ProjectIcon
     status: ProjectStatus
     inTrash: boolean
   }[]

@@ -22,7 +22,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import { api } from '#lib/api'
 import type { CalendarData } from '#lib/calendar'
 import { errorMessage } from '#lib/messages'
@@ -134,7 +134,7 @@ function Form({
               <SelectContent>
                 {projects.map((entry) => (
                   <SelectItem key={entry.id} value={entry.id}>
-                    <ProjectIcon icon={entry.icon} />
+                    <ProjectMark projectId={entry.id} name={entry.name} />
                     {entry.name}
                   </SelectItem>
                 ))}

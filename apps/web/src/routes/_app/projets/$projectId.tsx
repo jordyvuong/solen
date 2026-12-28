@@ -35,7 +35,7 @@ import { SoonTag } from '#components/app-shell/soon'
 import { FilesFolderIcon, FolderIcon } from '#components/icons'
 import { PhasesSheet } from '#components/phases-sheet'
 import { ProjectDetailsSheet } from '#components/project-details-sheet'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import { PhaseTasks } from '#components/phase-tasks'
 import { ProjectProgress } from '#components/project-progress'
 import { ProjectTeam } from '#components/project-team'
@@ -110,7 +110,12 @@ function ProjectPage() {
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pb-10 sm:px-8">
         <header className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-5 sm:grid-cols-[80px_minmax(0,1fr)_auto]">
           <div className="relative -mt-8 flex size-16 items-center justify-center rounded-[18px] border border-input bg-card ring-4 ring-panel sm:size-20 sm:rounded-[20px]">
-            <ProjectIcon icon={project.icon} className="size-7 sm:size-8" />
+            <ProjectMark
+              projectId={project.id}
+              name={project.name}
+              labelled
+              className="size-12 sm:size-14"
+            />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5 pt-4">
             <div className="flex flex-wrap items-center gap-3">

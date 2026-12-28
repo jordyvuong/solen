@@ -879,7 +879,6 @@ export async function assignedTasks(db: Database, s: Scope) {
       projectId: schema.project.id,
       projectName: schema.project.name,
       projectCode: schema.project.code,
-      projectIcon: schema.project.icon,
       projectRole: schema.projectMember.role,
       projectStatus: schema.project.status,
     })

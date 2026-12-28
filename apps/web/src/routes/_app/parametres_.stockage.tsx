@@ -7,7 +7,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { StorageIcon } from '#components/icons'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import { SettingsHeader, SettingsLayout, SettingsRow, SettingsSection } from '#components/settings'
 import { StorageChangeDialog } from '#components/storage-change-dialog'
 import { StorageUsage } from '#components/storage-usage'
@@ -149,7 +149,11 @@ function StorageSettings() {
             <div key={file.id} className="flex items-center gap-6 px-5 py-2.5">
               <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">{file.name}</span>
               <span className="hidden w-[170px] items-center gap-1.5 text-xs text-muted-foreground sm:flex">
-                <ProjectIcon icon={file.projectIcon} className="size-3 shrink-0" />
+                <ProjectMark
+                  projectId={file.projectId}
+                  name={file.projectName}
+                  className="size-4"
+                />
                 <span className="truncate">{file.projectName}</span>
               </span>
               <span className="hidden w-[90px] text-xs text-muted-foreground sm:block">

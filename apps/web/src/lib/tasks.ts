@@ -1,6 +1,5 @@
 import {
   RESERVATION_LABEL,
-  type ProjectIcon,
   type TaskPriority,
   type TaskStatus,
   localDay,
@@ -314,7 +313,6 @@ export interface AssignedTask {
   projectId: string
   projectName: string
   projectCode: string
-  projectIcon: ProjectIcon
   canEdit: boolean
   /** The unfinished tasks it waits on; no assignee: nobody, or me. */
   waitsOn: { key: string; title: string; assignee: string | null }[]

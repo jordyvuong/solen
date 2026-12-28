@@ -102,7 +102,7 @@ function CalendarPage() {
   ]
   const milestones = ends
     .filter((end) => inProject(end.projectId) && (!mine || byId.get(end.projectId)?.member))
-    .map((end) => ({ ...end, icon: byId.get(end.projectId)?.icon }))
+    .map((end) => ({ ...end, project: byId.get(end.projectId) }))
 
   function choose(next: Scope) {
     localStorage.setItem(SCOPE_KEY, next)
@@ -126,12 +126,12 @@ function CalendarPage() {
         heading="h1"
         tasks={tasks.map((task) => ({
           ...task,
-          icon: byId.get(task.projectId)?.icon,
+          project: byId.get(task.projectId),
           movable: Boolean(byId.get(task.projectId)?.canEditTasks),
         }))}
         meetings={meetings.map((meeting) => ({
           ...meeting,
-          icon: byId.get(meeting.projectId)?.icon,
+          project: byId.get(meeting.projectId),
           // A meeting that was held keeps its date.
           movable:
             Boolean(byId.get(meeting.projectId)?.canEditMeetings) && meeting.status !== 'done',

@@ -194,7 +194,6 @@ export async function awaitingVersions(db: Database, s: Scope) {
       requesterName: schema.user.name,
       projectId: schema.project.id,
       projectName: schema.project.name,
-      projectIcon: schema.project.icon,
     })
     .from(schema.documentVersion)
     .innerJoin(schema.project, eq(schema.project.id, schema.documentVersion.projectId))

@@ -129,7 +129,6 @@ function Wizard() {
     startDate: '',
     endDate: '',
     objective: '',
-    icon: source?.icon ?? 'square',
     cover: Math.floor(Math.random() * PROJECT_COVER_COUNT),
   }))
   const [modules] = useState<ProjectModule[]>(() => source?.modules ?? [])
@@ -174,7 +173,6 @@ function Wizard() {
         body: {
           name: essentials.name.trim(),
           code,
-          icon: essentials.icon,
           cover: essentials.cover,
           template: template?.id ?? null,
           client: essentials.client.trim() || null,

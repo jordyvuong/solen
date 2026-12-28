@@ -22,7 +22,6 @@ import {
   PHASE_NAME_MAX,
   PROJECT_CODE_PATTERN,
   PROJECT_COVER_COUNT,
-  PROJECT_ICONS,
   PROJECT_MODULES,
   PROJECT_NAME_MAX,
   PROJECT_ROLES,
@@ -33,7 +32,7 @@ import {
 } from '@repo/core'
 import { schema, type Database, type StorageResolver } from '@repo/db'
 import type { EmailJob, SlackJob } from '@repo/queue'
-import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull, isNull, sql, count } from 'drizzle-orm'
 import { Router, type Response } from 'express'
 import { z } from 'zod'
 import type { AuditLogger } from '../audit'
@@ -70,7 +69,6 @@ const text = (max: number) =>
 const projectFields = z.object({
   name: z.string().trim().min(1).max(PROJECT_NAME_MAX),
   code: z.string().trim().toUpperCase().regex(PROJECT_CODE_PATTERN),
-  icon: z.enum(PROJECT_ICONS),
   cover: z
     .number()
     .int()
@@ -93,7 +91,6 @@ const phaseFields = z.object({
 const memberFields = z.object({ userId: z.string().min(1), role: z.enum(PROJECT_ROLES) })
 
 const createBody = projectFields.partial({ client: true, objective: true, code: true }).extend({
-  icon: projectFields.shape.icon.default('square'),
   cover: projectFields.shape.cover.default(0),
   /** The built-in template the creation screen started from; kept for "Pour bien démarrer". */
   template: z.string().trim().max(40).nullable().optional(),
@@ -231,7 +228,6 @@ export function projectsRouter({
       id: project.id,
       name: project.name,
       code: project.code,
-      icon: project.icon,
       cover: project.cover,
       template: project.template,
       client: project.client,
@@ -307,7 +303,6 @@ export function projectsRouter({
         id: schema.project.id,
         name: schema.project.name,
         code: schema.project.code,
-        icon: schema.project.icon,
         cover: schema.project.cover,
         client: schema.project.client,
         status: schema.project.status,
@@ -327,7 +322,22 @@ export function projectsRouter({
         and(eq(schema.project.organizationId, s.organizationId), isNull(schema.project.deletedAt)),
       )
       .orderBy(desc(schema.project.updatedAt))
-    res.json({ projects: rows })
+    const progress = await db
+      .select({
+        projectId: schema.projectPhase.projectId,
+        total: count(),
+        done: count(sql`case when ${schema.projectPhase.status} = 'done' then 1 end`),
+      })
+      .from(schema.projectPhase)
+      .where(eq(schema.projectPhase.organizationId, s.organizationId))
+      .groupBy(schema.projectPhase.projectId)
+    const phasesOf = new Map(progress.map(({ projectId, ...phases }) => [projectId, phases]))
+    res.json({
+      projects: rows.map((row) => ({
+        ...row,
+        phases: phasesOf.get(row.id) ?? { total: 0, done: 0 },
+      })),
+    })
   })
 
   // Trash: what was deleted, restorable until it is purged (TRASH_RETENTION_DAYS).
@@ -343,7 +353,6 @@ export function projectsRouter({
         id: schema.project.id,
         name: schema.project.name,
         code: schema.project.code,
-        icon: schema.project.icon,
         client: schema.project.client,
         deletedAt: schema.project.deletedAt,
         deletedByName: deleter,
@@ -446,7 +455,6 @@ export function projectsRouter({
           organizationId: s.organizationId,
           name: body.name,
           code,
-          icon: body.icon,
           cover: body.cover,
           template: body.template ?? null,
           client: body.client ?? null,

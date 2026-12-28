@@ -8,7 +8,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { SlackIcon } from '#components/icons'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import {
   SettingsBlock,
   SettingsHeader,
@@ -124,7 +124,7 @@ function Connected({
           {slack.projects.map((project) => (
             <SettingsRow
               key={project.id}
-              icon={<ProjectIcon icon={project.icon} />}
+              icon={<ProjectMark projectId={project.id} name={project.name} />}
               title={
                 <Link
                   to="/projets/$projectId"

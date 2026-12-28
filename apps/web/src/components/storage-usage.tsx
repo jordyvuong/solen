@@ -1,4 +1,4 @@
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import { formatSize } from '#lib/files'
 import type { StorageView } from '#lib/storage'
 
@@ -33,7 +33,7 @@ export function StorageUsage({ view }: { view: StorageView }) {
     label: project.name,
     bytes: project.bytes,
     color: PROJECT_COLORS[index]!,
-    icon: <ProjectIcon icon={project.icon} className="size-3 shrink-0" />,
+    icon: <ProjectMark projectId={project.id} name={project.name} className="size-4" />,
   }))
   if (rest > 0) {
     parts.push({ key: 'rest', label: 'Autres projets', bytes: rest, color: OTHER_PROJECTS })

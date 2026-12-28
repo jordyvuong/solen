@@ -27,7 +27,7 @@ import {
 import { useMediaQuery } from '#lib/media-query'
 import { togglePlan } from '#lib/plan-visibility'
 import { useNewProject } from '#lib/new-project'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import {
   FilesFolderIcon,
   GearIcon,
@@ -201,7 +201,7 @@ export function CommandPalette({
                       navigate({ to: '/projets/$projectId', params: { projectId: project.id } }),
                     )}
                   >
-                    <ProjectIcon icon={project.icon} />
+                    <ProjectMark projectId={project.id} name={project.name} />
                     {project.name}
                     {project.client ? (
                       <span className="text-muted-foreground">{project.client}</span>

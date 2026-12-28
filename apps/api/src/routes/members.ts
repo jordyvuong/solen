@@ -112,7 +112,6 @@ export function membersRouter({
         id: schema.project.id,
         name: schema.project.name,
         code: schema.project.code,
-        icon: schema.project.icon,
         status: schema.project.status,
         inTrash: sql<boolean>`${schema.project.deletedAt} is not null`,
       })
