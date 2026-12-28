@@ -99,7 +99,8 @@ export function SettingsLayout({ me, children }: { me: Me; children: ReactNode }
                 <Link
                   key={entry.label}
                   to={entry.to}
-                  activeOptions={{ exact: true }}
+                  // A connector's own page keeps « Connecteurs » current.
+                  activeOptions={{ exact: entry.to !== '/parametres/connecteurs' }}
                   className={cn(
                     itemClass,
                     'text-foreground-2 hover:bg-foreground/5 aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground',
