@@ -7,7 +7,6 @@ import {
   type GateKind,
   type GateStatus,
   type OrgRole,
-  type ProjectIcon,
 } from '@repo/core'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from './api'
@@ -152,7 +151,6 @@ export interface AwaitingGate {
   requesterName: string | null
   projectId: string
   projectName: string
-  projectIcon: ProjectIcon
   phaseName: string | null
   nextPhaseName: string | null
   criteria: { total: number; done: number }

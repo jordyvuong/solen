@@ -32,7 +32,6 @@ export function registerCalendar(
         id: schema.project.id,
         name: schema.project.name,
         code: schema.project.code,
-        icon: schema.project.icon,
         status: schema.project.status,
         endDate: schema.project.endDate,
         role: schema.projectMember.role,

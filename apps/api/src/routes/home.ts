@@ -137,7 +137,6 @@ export function registerHome(
         id: schema.project.id,
         name: schema.project.name,
         code: schema.project.code,
-        icon: schema.project.icon,
         cover: schema.project.cover,
         status: schema.project.status,
         endDate: schema.project.endDate,

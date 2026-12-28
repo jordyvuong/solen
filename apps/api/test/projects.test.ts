@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { purgeTrashedProjects, schema } from '@repo/db'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import request, { type Agent } from 'supertest'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app'
@@ -132,6 +132,28 @@ describe('creating a project', () => {
   })
 })
 
+describe('project list', () => {
+  it('counts each project’s validated phases', async () => {
+    const { id } = await createProject()
+    await createProject({ name: 'Sans phase', phases: [] })
+    const listed = async () =>
+      ((await lea.get('/api/projects')).body.projects as { id: string; phases: unknown }[]).map(
+        (p) => p.phases,
+      )
+    expect(await listed()).toEqual(
+      expect.arrayContaining([
+        { total: 2, done: 0 },
+        { total: 0, done: 0 },
+      ]),
+    )
+    await t.db
+      .update(schema.projectPhase)
+      .set({ status: 'done' })
+      .where(and(eq(schema.projectPhase.projectId, id), eq(schema.projectPhase.position, 0)))
+    expect(await listed()).toContainEqual({ total: 2, done: 1 })
+  })
+})
+
 describe('project codes', () => {
   it('proposes a free code from the name, and keeps the one given', async () => {
     const first = await createProject()
@@ -139,7 +161,6 @@ describe('project codes', () => {
     const named = await createProject({
       name: 'Borne salon Lyon',
       code: 'lyo',
-      icon: 'star',
       cover: 2,
     })
     expect([first, second, named].map((p) => (p as unknown as { code: string }).code)).toEqual([
@@ -147,7 +168,7 @@ describe('project codes', () => {
       'RSW2',
       'LYO',
     ])
-    expect(named).toMatchObject({ icon: 'star', cover: 2 })
+    expect(named).toMatchObject({ cover: 2 })
   })
 
   it('refuses a code taken in the organization, or malformed', async () => {

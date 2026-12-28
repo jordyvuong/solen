@@ -1185,7 +1185,6 @@ export async function awaitingGates(db: Database, s: Scope) {
       requestedBy: schema.gate.requestedBy,
       projectId: schema.project.id,
       projectName: schema.project.name,
-      projectIcon: schema.project.icon,
     })
     .from(schema.gate)
     .innerJoin(schema.project, eq(schema.project.id, schema.gate.projectId))

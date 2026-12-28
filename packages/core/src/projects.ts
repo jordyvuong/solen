@@ -83,10 +83,6 @@ export function isReorder(current: readonly string[], next: readonly string[]): 
   return remaining.size === 0
 }
 
-/** Shapes a project can take as its icon, in the order they are offered. */
-export const PROJECT_ICONS = ['triangle', 'hexagon', 'square', 'circle', 'diamond', 'star'] as const
-export type ProjectIcon = (typeof PROJECT_ICONS)[number]
-
 /** Number of pastel covers (DESIGN.md, "Motifs graphiques"); a project stores the index of its own. */
 export const PROJECT_COVER_COUNT = 4
 

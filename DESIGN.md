@@ -127,7 +127,8 @@ Thème clair : défini par la charte avec les mêmes rôles, pas encore branché
 
 - Hachures : `repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 1px, transparent 1px 7px)`. Elles marquent un espace « restant » ou « prévu » : fond des barres de graphique, cartes de chiffres.
 - Prévu ou à venir : bordure en pointillés. Fait : plein.
-- Couverture de projet : dégradé pastel, 120 px de haut, logo du projet qui chevauche le bas.
+- Couverture de projet : dégradé pastel, 120 px de haut, marque du projet qui chevauche le bas.
+- Marque de projet, l'« Orbite » : initiale sur un disque de la couleur de la couverture, un arc par phase autour, allumé quand la phase est validée (arc continu au-delà de 8 phases, pas d'arc dans les puces du calendrier). Partout la même, jamais choisie à la main.
 - Les trois barres du logo peuvent servir de motif discret (état vide, chargement), toujours en gris, jamais en couleur.
 
 ## Composants (shadcn, style base-nova)

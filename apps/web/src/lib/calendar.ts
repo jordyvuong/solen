@@ -1,4 +1,4 @@
-import { localDay, type MeetingStatus, type ProjectIcon, type TaskStatus } from '@repo/core'
+import { localDay, type MeetingStatus, type TaskStatus } from '@repo/core'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from './api'
@@ -11,7 +11,6 @@ export interface CalendarData {
   projects: {
     id: string
     name: string
-    icon: ProjectIcon
     endDate: string | null
     /** The caller is on its team (or its guest). */
     member: boolean

@@ -3,7 +3,6 @@ import {
   projectHealth,
   type PhaseStatus,
   type ProjectHealth,
-  type ProjectIcon,
   type ProjectRole,
   type ProjectStatus,
   type TaskStatus,
@@ -21,7 +20,6 @@ export interface HomeProject {
   id: string
   name: string
   code: string
-  icon: ProjectIcon
   cover: number
   /** The caller is its project manager. */
   managed: boolean

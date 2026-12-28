@@ -1,4 +1,4 @@
-import { PROJECT_CODE_MAX, PROJECT_ICONS, PROJECT_NAME_MAX } from '@repo/core'
+import { PROJECT_CODE_MAX, PROJECT_NAME_MAX } from '@repo/core'
 import { DateField } from '@repo/ui/components/date-field'
 import { Field, FieldDescription, FieldLabel } from '@repo/ui/components/field'
 import { SuggestField } from '@repo/ui/components/suggest-field'
@@ -7,14 +7,8 @@ import { Textarea } from '@repo/ui/components/textarea'
 import { cn } from '@repo/ui/lib/utils'
 import { ArrowRight } from 'lucide-react'
 import { useId } from 'react'
-import { ProjectIcon } from '#components/project-icon'
-import {
-  daysBetween,
-  formatRange,
-  PROJECT_ICON_LABELS,
-  projectCover,
-  type Essentials,
-} from '#lib/projects'
+import { Mark } from '#components/project-mark'
+import { daysBetween, formatRange, projectCover, type Essentials } from '#lib/projects'
 
 const OBJECTIVE_MAX = 2000
 
@@ -134,32 +128,6 @@ export function ProjectEssentials({
             Une phrase suffit. Elle ouvrira le cahier des charges.
           </FieldDescription>
         </Field>
-
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">Icône</legend>
-          <div className="flex flex-wrap gap-2">
-            {PROJECT_ICONS.map((icon) => (
-              <label
-                key={icon}
-                className={cn(
-                  'flex size-10 cursor-pointer items-center justify-center rounded-[10px] border bg-card text-foreground-2 transition-colors duration-(--duration-fast) hover:bg-secondary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50',
-                  value.icon === icon && 'border-info bg-info/10 text-foreground hover:bg-info/10',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="icon"
-                  value={icon}
-                  checked={value.icon === icon}
-                  onChange={() => onChange({ icon })}
-                  className="sr-only"
-                />
-                <ProjectIcon icon={icon} className="size-[18px]" />
-                <span className="sr-only">{PROJECT_ICON_LABELS[icon]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
       </div>
 
       {preview ? <Preview value={value} /> : null}
@@ -184,7 +152,7 @@ function Preview({ value }: { value: Essentials }) {
         <div aria-hidden className="h-[84px]" style={{ background: projectCover(value.cover) }} />
         <div className="px-4 pb-4">
           <div className="relative -mt-[26px] flex size-[52px] items-center justify-center rounded-[14px] border border-input bg-card ring-[3px] ring-card">
-            <ProjectIcon icon={value.icon} className="size-6" />
+            <Mark name={name} cover={value.cover} className="size-9" />
           </div>
           <div className="mt-2.5 truncate text-base font-semibold">{name}</div>
           {meta ? (
@@ -194,7 +162,7 @@ function Preview({ value }: { value: Essentials }) {
       </div>
       <div className="rounded-[14px] border bg-card p-2">
         <div className="flex h-[34px] items-center gap-3 px-2.5 text-sm">
-          <ProjectIcon icon={value.icon} className="size-[18px] flex-none" />
+          <Mark name={name} cover={value.cover} />
           <span className="truncate">{name}</span>
         </div>
       </div>

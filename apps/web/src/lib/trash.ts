@@ -1,4 +1,3 @@
-import type { ProjectIcon } from '@repo/core'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from './api'
 import { PROJECTS_KEY } from './projects'
@@ -23,7 +22,7 @@ export interface TrashItem {
 
 export interface Trash {
   items: TrashItem[]
-  projects: { id: string; name: string; code: string; icon: ProjectIcon }[]
+  projects: { id: string; name: string; code: string }[]
 }
 
 /** Under the projects' key: `project.changed` (lib/realtime.ts) refreshes it. */

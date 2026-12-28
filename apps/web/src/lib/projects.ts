@@ -6,7 +6,6 @@ import {
   type GateKind,
   type GateStatus,
   type PhaseStatus,
-  type ProjectIcon,
   type ProjectModule,
   type ProjectRole,
   type ProjectStatus,
@@ -22,7 +21,6 @@ export interface ProjectSummary {
   name: string
   /** Prefix of its task numbers (LYO-1). */
   code: string
-  icon: ProjectIcon
   /** Index of its pastel cover (projectCover). */
   cover: number
   client: string | null
@@ -31,6 +29,13 @@ export interface ProjectSummary {
   endDate: string | null
   updatedAt: string
   myRole: ProjectRole | null
+  phases: PhaseProgress
+}
+
+/** How many of a project's phases are validated. */
+export interface PhaseProgress {
+  total: number
+  done: number
 }
 
 export interface Criterion {
@@ -111,7 +116,7 @@ export interface ProjectMember {
   image: string | null
 }
 
-export interface Project extends Omit<ProjectSummary, 'updatedAt'> {
+export interface Project extends Omit<ProjectSummary, 'updatedAt' | 'phases'> {
   objective: string | null
   modules: ProjectModule[]
   /** The built-in template it started from (project-templates.ts), if any. */
@@ -184,16 +189,6 @@ export const PROJECT_ROLE_HINTS: Record<ProjectRole, string> = {
   guest: 'Client ou prestataire : consulte et commente',
 }
 
-/** Names of the project icons, for screen readers (components/project-icon.tsx). */
-export const PROJECT_ICON_LABELS: Record<ProjectIcon, string> = {
-  triangle: 'Triangle',
-  hexagon: 'Hexagone',
-  square: 'Carré',
-  circle: 'Rond',
-  diamond: 'Losange',
-  star: 'Étoile',
-}
-
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   draft: 'Brouillon',
   approved: 'Validé',
@@ -216,6 +211,13 @@ const COVERS = [
   'radial-gradient(120% 90% at 10% 20%, #BBF7D0 0%, transparent 55%), radial-gradient(90% 80% at 85% 10%, #FDE68A 0%, transparent 60%), linear-gradient(120deg, #D9F99D, #A7F3D0 60%, #FEF08A)',
   'radial-gradient(120% 90% at 20% 20%, #FECACA 0%, transparent 55%), radial-gradient(90% 80% at 85% 15%, #FDE68A 0%, transparent 60%), linear-gradient(120deg, #FED7AA, #FECDD3 60%, #E9D5FF)',
 ]
+
+/** The solid colour of each cover, for the project's mark. */
+const ACCENTS = ['#F472B6', '#8B9CF9', '#4ADE80', '#FB923C']
+
+export function projectAccent(cover: number) {
+  return ACCENTS[cover % ACCENTS.length]!
+}
 
 export function projectCover(cover: number) {
   return COVERS[cover % COVERS.length]
@@ -279,7 +281,6 @@ export interface Essentials {
   startDate: string
   endDate: string
   objective: string
-  icon: ProjectIcon
   cover: number
 }
 

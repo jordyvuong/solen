@@ -36,7 +36,7 @@ import {
 } from '#components/icons'
 import { Logo } from '#components/logo'
 import { useNewProject } from '#lib/new-project'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import { useTrashProject } from '#components/trash-project'
 import { projectQuery, projectsQuery, type ProjectSummary } from '#lib/projects'
 import { assignedTasksQuery, tasksQuery } from '#lib/tasks'
@@ -338,7 +338,7 @@ function ProjectItem({
           />
         }
       >
-        <ProjectIcon icon={project.icon} />
+        <ProjectMark projectId={project.id} name={project.name} className="size-[22px]! -mx-0.5" />
         <span className="truncate">{project.name}</span>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-52">

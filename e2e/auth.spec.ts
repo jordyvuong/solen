@@ -275,8 +275,6 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   // The 15th of the month shown: never a day of the next or previous month.
   await page.getByRole('button', { name: 'Début' }).click()
   await page.getByRole('dialog').getByRole('button', { name: / 15 / }).click()
-  await choose(page, 'Étoile')
-  await expect(page.getByRole('radio', { name: 'Étoile' })).toBeChecked()
   await page.getByRole('button', { name: 'Continuer' }).click()
 
   // 2. The phases come from a template, dated from the start, and can be changed.

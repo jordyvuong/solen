@@ -1,10 +1,4 @@
-import type {
-  PhaseStatus,
-  ProjectIcon,
-  ProjectModule,
-  ProjectRole,
-  ProjectStatus,
-} from '@repo/core'
+import type { PhaseStatus, ProjectModule, ProjectRole, ProjectStatus } from '@repo/core'
 import { sql } from 'drizzle-orm'
 import {
   check,
@@ -43,8 +37,6 @@ export const project = pgTable(
     name: text('name').notNull(),
     /** Prefix of the project's task numbers (LYO-1), unique in the organization (@repo/core isProjectCode). */
     code: text('code').notNull(),
-    /** One of PROJECT_ICONS (@repo/core). */
-    icon: text('icon').$type<ProjectIcon>().notNull().default('square'),
     /** Index of the pastel cover, below PROJECT_COVER_COUNT (@repo/core). */
     cover: smallint('cover').notNull().default(0),
     /** The built-in template it started from (apps/web/src/lib/project-templates.ts), if any. */

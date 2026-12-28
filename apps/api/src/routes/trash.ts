@@ -9,7 +9,6 @@ import {
   taskKey,
   trashPurgeDate,
   type FolderNode,
-  type ProjectIcon,
 } from '@repo/core'
 import {
   deleteFilesNow,
@@ -80,7 +79,6 @@ export function trashRouter({
         id: schema.project.id,
         name: schema.project.name,
         code: schema.project.code,
-        icon: schema.project.icon,
         status: schema.project.status,
         deletedAt: schema.project.deletedAt,
         deletedBy: schema.project.deletedBy,
@@ -253,7 +251,7 @@ export function trashRouter({
       items,
       projects: projects
         .filter((p) => used.has(p.id))
-        .map((p) => ({ id: p.id, name: p.name, code: p.code, icon: p.icon as ProjectIcon }))
+        .map((p) => ({ id: p.id, name: p.name, code: p.code }))
         .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
     }
   }

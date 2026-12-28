@@ -19,7 +19,7 @@ import { ChevronDown, FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 import { PhaseFrieze } from '#components/home/phase-frieze'
 import { Section } from '#components/page'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import type { ProjectLine } from '#lib/home'
 import { formatDay } from '#lib/projects'
 
@@ -128,10 +128,7 @@ export function Portfolio({ projects }: { projects: ProjectLine[] }) {
                       params={{ projectId: project.id }}
                       className="flex min-h-14 items-center gap-3 px-[18px] py-2 hover:bg-foreground/[0.025]"
                     >
-                      <ProjectIcon
-                        icon={project.icon}
-                        className="size-4 flex-none text-muted-foreground"
-                      />
+                      <ProjectMark projectId={project.id} name={project.name} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{project.name}</span>
                         <span className="block truncate text-xs text-muted-foreground">

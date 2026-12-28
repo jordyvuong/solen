@@ -46,7 +46,7 @@ import { toast } from 'sonner'
 import { SoonTag } from '#components/app-shell/soon'
 import { TrashIcon } from '#components/icons'
 import { FileIcon } from '#components/project-files'
-import { ProjectIcon } from '#components/project-icon'
+import { ProjectMark } from '#components/project-mark'
 import { Shortcut } from '#components/shortcut'
 import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
@@ -342,7 +342,7 @@ function TrashPage() {
             >
               {project ? (
                 <>
-                  <ProjectIcon icon={project.icon} className="size-3.5" />
+                  <ProjectMark projectId={project.id} name={project.name} className="size-4" />
                   {project.name}
                 </>
               ) : (
@@ -362,7 +362,7 @@ function TrashPage() {
                 {data?.projects.length ? <DropdownMenuSeparator /> : null}
                 {(data?.projects ?? []).map((p) => (
                   <DropdownMenuRadioItem key={p.id} value={p.id} closeOnClick>
-                    <ProjectIcon icon={p.icon} className="size-3.5 text-muted-foreground" />
+                    <ProjectMark projectId={p.id} name={p.name} className="size-4" />
                     <span className="truncate">{p.name}</span>
                   </DropdownMenuRadioItem>
                 ))}
@@ -603,10 +603,7 @@ function TrashRow({
       </span>
       <span role="gridcell" className="flex min-w-0 items-center gap-3">
         {item.type === 'project' && project ? (
-          <ProjectIcon
-            icon={project.icon}
-            className="size-[18px] flex-none text-muted-foreground"
-          />
+          <ProjectMark projectId={project.id} name={project.name} className="size-[18px]" />
         ) : item.type === 'task' ? (
           <ListChecks aria-hidden className="size-[18px] flex-none text-module-tasks" />
         ) : item.type === 'meeting' ? (
