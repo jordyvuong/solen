@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 import { schema } from '@repo/db'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -136,6 +136,19 @@ describe('WebSocket', () => {
     expect(mine.messages).toEqual([{ type: 'hello' }])
     mine.ws.close()
     theirs.ws.close()
+  })
+
+  it('drops a connection that sends a broken frame, without crashing', async () => {
+    const cookie = await cookieOf(ADMIN.email, ADMIN.password)
+    const { ws } = await open({ Origin: APP_URL, Cookie: cookie })
+    const closed = new Promise<void>((resolve) => ws.on('close', () => resolve()))
+
+    // A frame with a reserved opcode: the library rejects it and emits `error`.
+    const { _socket } = ws as unknown as { _socket: Socket }
+    _socket.write(Buffer.from([0x83, 0x80, 0, 0, 0, 0]))
+    await closed
+    const next = await open({ Origin: APP_URL, Cookie: cookie })
+    next.ws.close()
   })
 
   it('closes the connection once the session ends', async () => {
