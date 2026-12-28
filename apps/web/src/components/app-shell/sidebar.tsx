@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui/components/too
 import { cn } from '@repo/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { Plus, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import {
@@ -33,9 +33,11 @@ import {
   SpecIcon,
   TasksDoneIcon,
   TrashIcon,
+  UpdateIcon,
 } from '#components/icons'
 import { Logo } from '#components/logo'
 import { useNewProject } from '#lib/new-project'
+import { markNotesSeen, updatesQuery, useUnreadVersion, useWhatsNew } from '#lib/updates'
 import { ProjectMark } from '#components/project-mark'
 import { useTrashProject } from '#components/trash-project'
 import { projectQuery, projectsQuery, type ProjectSummary } from '#lib/projects'
@@ -188,6 +190,8 @@ export function Sidebar({
         <Item collapsed={collapsed} icon={PennylaneIcon} label="Pennylane" />
       </Group>
 
+      <Updates me={me} collapsed={collapsed} onNavigate={onNavigate} />
+
       <div
         className={cn(
           'mt-3 flex gap-1 border-t pt-3',
@@ -201,6 +205,76 @@ export function Sidebar({
         <IconSoon icon={BellIcon} label="Notifications" />
       </div>
     </nav>
+  )
+}
+
+/**
+ * Above the profile, only when there is something to say: a version to install (for
+ * administrators) and the notes of the one just installed (ADR 0011).
+ */
+function Updates({
+  me,
+  collapsed,
+  onNavigate,
+}: {
+  me: Me
+  collapsed: boolean
+  onNavigate?: () => void
+}) {
+  const { data } = useQuery(updatesQuery)
+  const unread = useUnreadVersion(me)
+  const openWhatsNew = useWhatsNew()
+  const latest = data?.check?.newer[0]
+  if (!latest && !unread) return null
+
+  const layout = collapsed ? itemIcon : itemWide
+  const look =
+    'text-foreground-2 outline-none hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring/18'
+
+  const available = latest ? (
+    <Link to="/parametres/mises-a-jour" onClick={onNavigate} className={cn(itemBase, layout, look)}>
+      <UpdateIcon className="text-info" />
+      <span className={collapsed ? 'sr-only' : 'truncate'}>Solen {latest.version} disponible</span>
+    </Link>
+  ) : null
+
+  const whatsNew = unread ? (
+    <button
+      type="button"
+      onClick={() => {
+        onNavigate?.()
+        openWhatsNew()
+      }}
+      className={cn(itemBase, layout, look, 'text-left')}
+    >
+      <Sparkles aria-hidden />
+      <span className={collapsed ? 'sr-only' : 'truncate'}>Quoi de neuf</span>
+    </button>
+  ) : null
+
+  return (
+    <div className={cn('mt-3 grid gap-px', collapsed && 'justify-items-center gap-1')}>
+      {available && collapsed ? (
+        <Hint label={`Solen ${latest?.version} disponible`}>{available}</Hint>
+      ) : (
+        available
+      )}
+      {whatsNew && collapsed ? <Hint label="Quoi de neuf">{whatsNew}</Hint> : null}
+      {whatsNew && !collapsed ? (
+        <div className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">{whatsNew}</div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Masquer « Quoi de neuf »"
+            className="flex-none text-muted-foreground"
+            onClick={() => markNotesSeen(unread!)}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+      ) : null}
+    </div>
   )
 }
 

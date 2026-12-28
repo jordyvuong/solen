@@ -41,6 +41,9 @@ const envSchema = z.object({
   /** Brute-force protection on /api/auth. Only end-to-end tests turn it off. */
   AUTH_RATE_LIMIT: z.stringbool().default(true),
 
+  /** Asks GitHub once a day whether a newer version is out (ADR 0011). */
+  UPDATE_CHECK: optional.pipe(z.stringbool().default(true)),
+
   // Sign-in providers: each one is offered only when its client id and secret are set.
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,

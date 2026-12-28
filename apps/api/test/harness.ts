@@ -21,6 +21,7 @@ import { Redis } from 'ioredis'
 import request from 'supertest'
 import { createApp } from '../src/app'
 import { createAuditLogger } from '../src/audit'
+import type { Releases } from '../src/releases'
 import { createSlackCapture } from '../src/slack/capture'
 import type { SlackGateway, SlackInteraction, SlackView } from '../src/slack/gateway'
 import { createAuth } from '../src/auth/auth'
@@ -36,7 +37,7 @@ const fastPasswordHasher = {
 
 /** Full API (real Postgres and Redis) with emails captured instead of queued. */
 /** `webDir`: a compiled interface to serve, for the tests of what the API serves besides /api. */
-export function createTestApp({ webDir }: { webDir?: string } = {}) {
+export function createTestApp({ webDir, releases }: { webDir?: string; releases?: Releases } = {}) {
   const { db, client } = createDb(TEST_DATABASE_URL)
   const redis = new Redis(TEST_REDIS_URL)
   const emails: EmailJob[] = []
@@ -187,6 +188,7 @@ export function createTestApp({ webDir }: { webDir?: string } = {}) {
       scanner,
       // Small, so the size limit is easy to test.
       fileMaxBytes: 1024 * 1024,
+      releases,
     },
   })
 

@@ -66,6 +66,8 @@ describe('HTTP API: deny by default', () => {
     const anonymous = request(t.app)
     for (const [method, path] of [
       ['get', '/api/me'],
+      ['get', '/api/updates'],
+      ['post', '/api/updates/check'],
       ['get', '/api/organization/security'],
       ['patch', '/api/organization/security'],
       ['get', '/api/organization/storage'],

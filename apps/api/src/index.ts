@@ -11,6 +11,7 @@ import { createStorageMigrationQueue } from './jobs'
 import { createEmailQueue } from './mail'
 import { createDocumentSync } from './document-sync'
 import { createRealtime } from './realtime'
+import { loadReleases } from './releases'
 import { createSlackCapture } from './slack/capture'
 import { createSlackConnections } from './slack/connections'
 import { createSlackGateway } from './slack/gateway'
@@ -87,6 +88,7 @@ const app = createApp({
     },
     scanner,
     fileMaxBytes: env.FILE_MAX_MB * 1024 * 1024,
+    releases: loadReleases({ enabled: env.UPDATE_CHECK }),
   },
   webDir: env.WEB_DIR,
 })

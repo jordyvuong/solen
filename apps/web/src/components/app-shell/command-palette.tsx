@@ -20,6 +20,7 @@ import {
   GitCompare,
   LogOut,
   MessageSquarePlus,
+  Sparkles,
   PanelLeft,
   Pencil,
   Plus,
@@ -27,6 +28,7 @@ import {
 import { useMediaQuery } from '#lib/media-query'
 import { togglePlan } from '#lib/plan-visibility'
 import { useNewProject } from '#lib/new-project'
+import { useWhatsNew } from '#lib/updates'
 import { ProjectMark } from '#components/project-mark'
 import {
   FilesFolderIcon,
@@ -41,6 +43,7 @@ import {
   SpecIcon,
   StorageIcon,
   TrashIcon,
+  UpdateIcon,
 } from '#components/icons'
 import { projectsQuery } from '#lib/projects'
 import { assignedTasksQuery, tasksQuery } from '#lib/tasks'
@@ -68,6 +71,7 @@ export function CommandPalette({
 }) {
   const navigate = useNavigate()
   const openNewProject = useNewProject()
+  const openWhatsNew = useWhatsNew()
   const { data: projects = [] } = useQuery({ ...projectsQuery, enabled: open })
   // Tasks: the user's own across projects, and every task of the project on screen.
   const { projectId: shownProjectId } = useParams({ strict: false })
@@ -184,6 +188,15 @@ export function CommandPalette({
               >
                 <PlugIcon />
                 Connecteurs
+              </CommandItem>
+            ) : null}
+            {me.role === 'admin' ? (
+              <CommandItem
+                keywords={['version', 'mettre à jour', 'serveur', 'docker']}
+                onSelect={run(() => navigate({ to: '/parametres/mises-a-jour' }))}
+              >
+                <UpdateIcon />
+                Mises à jour
               </CommandItem>
             ) : null}
             {me.role === 'admin' ? (
@@ -428,6 +441,13 @@ export function CommandPalette({
               <SidebarIcon />
               {sidebarOpen ? 'Replier le menu' : 'Afficher le menu'}
               <CommandShortcut>{shortcutLabel(['Mod', 'B'])}</CommandShortcut>
+            </CommandItem>
+            <CommandItem
+              keywords={['nouveautés', 'version', 'notes', 'changelog']}
+              onSelect={run(openWhatsNew)}
+            >
+              <Sparkles />
+              Quoi de neuf
             </CommandItem>
             <CommandItem onSelect={run(onSignOut)}>
               <LogOut />

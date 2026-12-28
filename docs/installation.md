@@ -36,7 +36,11 @@ Au premier démarrage, l'antivirus télécharge ses signatures (quelques minutes
 
 ## Mettre à jour
 
-Choisissez la version dans `deploy/.env` (`SOLEN_VERSION=0.2.0`, ou `latest`), puis :
+Solen prévient les administrateurs dans l'application (Paramètres → Mises à jour) : une fois par jour au plus, il demande à GitHub les versions publiées, sans rien envoyer de votre installation (GitHub voit l'adresse du serveur). `UPDATE_CHECK=false` dans `deploy/.env` coupe cette vérification ; suivez alors le [flux des versions](https://github.com/jordyvuong/solen/releases.atom).
+
+Lisez les notes, en particulier « BREAKING CHANGES », et [sauvegardez](#sauvegarder) avant de mettre à jour. Avant la 1.0, une nouvelle version mineure peut casser la compatibilité : fixez-en une (`SOLEN_VERSION=0.4`) plutôt que `latest`, pour ne changer que quand vous le décidez.
+
+Choisissez la version dans `deploy/.env` (`SOLEN_VERSION`), puis :
 
 ```sh
 docker compose -f deploy/docker-compose.yml pull

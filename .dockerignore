@@ -10,6 +10,8 @@ playwright-report
 test-results
 docs
 *.md
+# The API reads the release notes of its version from it.
+!CHANGELOG.md
 .claude
 deploy
 # Local data and tooling output: they would invalidate the cache for nothing.
