@@ -1292,8 +1292,9 @@ test('documents: the cahier des charges is written live, saved as you type, and 
 test('meetings: planned, held, with a decision and an action that becomes a task', async ({
   page,
 }) => {
-  // At noon today for the browser: after 11 pm, a new meeting would default to tomorrow.
-  await page.clock.setFixedTime(new Date().setHours(12, 0, 0, 0))
+  // The browser keeps the server's hour, or a meeting started now could read as hours old.
+  // No later than 22:59: after 11 pm, a new meeting would default to tomorrow.
+  await page.clock.setFixedTime(Math.min(Date.now(), new Date().setHours(22, 59, 0, 0)))
   await page.goto('/connexion')
   await signIn(page, admin.email, newPassword)
   await expectHome(page, 'Claire')
