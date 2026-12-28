@@ -21,7 +21,7 @@ Types de branches : `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`.
 - Fusion en **squash merge** uniquement : le titre de la PR devient le commit sur `main`. La CI vérifie donc que ce titre respecte le format (workflow `PR title`).
 - Chaque PR passe la CI (formatage, lint, typage, tests unitaires, Playwright, build de l'image Docker), puis la branche est supprimée.
 - Seuls `feat`, `fix`, `perf` et `revert` apparaissent dans le CHANGELOG : choisir le type en pensant à celui qui lira les notes de version.
-- Le CHANGELOG est en français, les titres de PR en anglais. La description d'une PR de l'un de ces quatre types se termine par sa ligne en français, que release-please lit à la place du titre :
+- Le CHANGELOG est en français, les titres de PR en anglais. La description d'une PR de l'un de ces quatre types se termine par sa ligne en français, que release-please lit à la place du titre (la CI, workflow `PR title`, refuse une PR qui l'oublie) :
 
   ```
   BEGIN_COMMIT_OVERRIDE
