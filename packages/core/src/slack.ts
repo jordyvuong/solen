@@ -19,7 +19,7 @@ export const SLACK_BOT_SCOPES = [
 ] as const
 
 /** What a Slack message can become. */
-export const SLACK_KEEP_KINDS = ['decision', 'proof', 'task'] as const
+export const SLACK_KEEP_KINDS = ['decision', 'proof', 'task', 'agenda'] as const
 export type SlackKeepKind = (typeof SLACK_KEEP_KINDS)[number]
 
 /** The manifest of the organization's own Slack app ("From a manifest"). */
@@ -34,7 +34,7 @@ export function slackManifest(): string {
             type: 'message',
             name: 'Garder dans Solen',
             callback_id: SLACK_SHORTCUT,
-            description: 'Décision, preuve d’étape ou tâche',
+            description: 'Décision, preuve d’étape, tâche ou point de réunion',
           },
         ],
       },

@@ -40,6 +40,8 @@ export interface AgendaItem {
   presenterId: string | null
   presenterName: string | null
   done: boolean
+  /** The Slack message it was kept from. */
+  source: { permalink: string; channelName: string; authorName: string | null } | null
 }
 
 export interface Decision {

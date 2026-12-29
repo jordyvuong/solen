@@ -239,6 +239,13 @@
       "when": 1798533013887,
       "tag": "0033_left_masque",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798533543246,
+      "tag": "0034_cheerful_stingray",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   minutesTemplate,
   nextOccurrence,
   noteItemsOf,
+  meetingsToPrepare,
 } from './meetings'
 
 const team = { orgRole: 'member', projectRole: 'contributor' } as const
@@ -138,5 +139,31 @@ describe('nextOccurrence', () => {
   it('skips the dates that have gone by', () => {
     expect(nextOccurrence(at(2026, 11, 5), 'weekly', at(2026, 12, 8, 12))).toEqual(at(2026, 12, 10))
     expect(nextOccurrence(at(2026, 6, 30), 'monthly', at(2026, 12, 15))).toEqual(at(2026, 12, 30))
+  })
+})
+
+describe('meetingsToPrepare', () => {
+  const now = new Date('2026-12-10T10:00:00Z')
+  const at = (id: string, status: 'planned' | 'live' | 'done', start: string, end: string) => ({
+    id,
+    status,
+    startsAt: new Date(start),
+    endsAt: new Date(end),
+    startedAt: status === 'planned' ? null : new Date(start),
+  })
+
+  it('keeps those under way or to come, the next one first', () => {
+    const kept = meetingsToPrepare(
+      [
+        at('later', 'planned', '2026-12-17T09:00:00Z', '2026-12-17T09:30:00Z'),
+        at('missed', 'planned', '2026-12-03T09:00:00Z', '2026-12-03T09:30:00Z'),
+        at('over', 'done', '2026-12-11T09:00:00Z', '2026-12-11T09:30:00Z'),
+        at('forgotten', 'live', '2026-12-03T09:00:00Z', '2026-12-03T09:30:00Z'),
+        at('now', 'live', '2026-12-10T09:45:00Z', '2026-12-10T09:55:00Z'),
+        at('soon', 'planned', '2026-12-10T09:50:00Z', '2026-12-10T10:30:00Z'),
+      ],
+      now,
+    )
+    expect(kept.map((meeting) => meeting.id)).toEqual(['now', 'soon', 'later'])
   })
 })

@@ -1,4 +1,6 @@
 import {
+  AGENDA_ITEM_MAX,
+  canEditMeeting,
   canEditTasks,
   DECISION_MAX,
   escapeSlack,
@@ -6,6 +8,8 @@ import {
   isIsoDate,
   isOrgRole,
   isProjectRole,
+  MAX_MEETING_ITEMS,
+  meetingsToPrepare,
   SLACK_KEEP_KINDS,
   SLACK_SHORTCUT,
   slackMentions,
@@ -45,6 +49,30 @@ interface Payload {
   }
 }
 
+/** Zone told by Slack for the person, when it is one; else the French one. */
+function zoneOf(timeZone: string | null) {
+  try {
+    if (timeZone) return new Intl.DateTimeFormat('fr-FR', { timeZone }).resolvedOptions().timeZone
+  } catch {
+    // An unknown zone name: fall back.
+  }
+  return 'Europe/Paris'
+}
+
+/** "Point hebdo · jeu. 10 déc., 10:00", the date kept when the title is long. */
+function meetingLabel(meeting: { title: string; startsAt: Date }, timeZone: string) {
+  const when = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).format(meeting.startsAt)
+  // Slack caps an option's label at 75 characters.
+  return `${truncate(meeting.title, 72 - when.length)} · ${when}`
+}
+
 interface Field {
   value?: string | null
   selected_date?: string | null
@@ -79,8 +107,8 @@ export function createSlackCapture({
     api: SlackApi,
     organizationId: string,
     slackUserId: string,
-  ): Promise<(Scope & { name: string }) | null> {
-    const { email } = await api.user(slackUserId)
+  ): Promise<(Scope & { name: string; timeZone: string }) | null> {
+    const { email, timeZone } = await api.user(slackUserId)
     if (!email) return null
     const [row] = await db
       .select({ user: schema.user, role: schema.member.role })
@@ -101,7 +129,13 @@ export function createSlackCapture({
       .limit(1)
     if (!row || !isOrgRole(row.role)) return null
     if (await twoFactorSetupRequired(db, row.user, organizationId)) return null
-    return { organizationId, userId: row.user.id, orgRole: row.role, name: row.user.name }
+    return {
+      organizationId,
+      userId: row.user.id,
+      orgRole: row.role,
+      name: row.user.name,
+      timeZone: zoneOf(timeZone),
+    }
   }
 
   /** The open projects the person may write in. */
@@ -152,6 +186,20 @@ export function createSlackCapture({
       .limit(100)
   }
 
+  async function meetingsOf(projectId: string) {
+    const rows = await db
+      .select()
+      .from(schema.meeting)
+      .where(
+        and(
+          eq(schema.meeting.projectId, projectId),
+          isNull(schema.meeting.deletedAt),
+          ne(schema.meeting.status, 'done'),
+        ),
+      )
+    return meetingsToPrepare(rows, new Date()).slice(0, 20)
+  }
+
   async function peopleOf(projectId: string) {
     return db
       .select({ id: schema.user.id, name: schema.user.name })
@@ -169,10 +217,12 @@ export function createSlackCapture({
     kind: SlackKeepKind,
     projects: { id: string; name: string }[],
     projectId: string,
+    timeZone: string,
   ): Promise<KeepForm> {
-    const [criteria, people] = await Promise.all([
+    const [criteria, people, meetings] = await Promise.all([
       kind === 'proof' ? criteriaOf(projectId) : [],
       kind === 'task' ? peopleOf(projectId) : [],
+      kind === 'agenda' ? meetingsOf(projectId) : [],
     ])
     return {
       context,
@@ -181,6 +231,8 @@ export function createSlackCapture({
       projects: projects.slice(0, 100).map((p) => ({ value: p.id, label: p.name })),
       criteria: criteria.map((c) => ({ value: c.id, label: `${c.phase} · ${c.label}` })),
       people: people.map((p) => ({ value: p.id, label: p.name })),
+      meetings: meetings.map((m) => ({ value: m.id, label: meetingLabel(m, timeZone) })),
+      meetingsUrl: `${appUrl}/projets/${projectId}/comptes-rendus`,
     }
   }
 
@@ -235,7 +287,10 @@ export function createSlackCapture({
       responseUrl: payload.response_url ?? '',
     }
     const proposed = projects.find((p) => linked.some((l) => l.projectId === p.id)) ?? projects[0]!
-    await api.openView(triggerId, keepView(await form(context, 'decision', projects, proposed.id)))
+    await api.openView(
+      triggerId,
+      keepView(await form(context, 'decision', projects, proposed.id, s.timeZone)),
+    )
   }
 
   /** The project or the kind changed in the modal: its fields follow. */
@@ -249,7 +304,10 @@ export function createSlackCapture({
     const projectId = values.project?.selected_option?.value
     if (!kind || !projects.some((p) => p.id === projectId)) return
     const context = JSON.parse(view.private_metadata ?? '{}') as KeepContext
-    await api.updateView(view.id, keepView(await form(context, kind, projects, projectId!)))
+    await api.updateView(
+      view.id,
+      keepView(await form(context, kind, projects, projectId!, s.timeZone)),
+    )
   }
 
   /** Block ids are `name` or `name:projectId`, each holding one `value` field. */
@@ -336,6 +394,43 @@ export function createSlackCapture({
       return {
         context,
         done: `*Preuve ajoutée* à « ${escapeSlack(criterion.label)} »${check ? ', critère coché' : ''}, par ${who}. ${link('')}`,
+      }
+    }
+
+    if (kind === 'agenda') {
+      const block = Object.keys(view.state.values).find((id) => id.startsWith('meeting:'))
+      if (!block) return { error: ['project', 'Ce projet n’a aucune réunion à venir.'] }
+      const point = (values.point?.value ?? '').trim().slice(0, AGENDA_ITEM_MAX)
+      if (!point) return { error: ['point', 'Écrivez le point à traiter.'] }
+      const meeting = (await meetingsOf(project.id)).find(
+        (m) => m.id === values.meeting?.selected_option?.value,
+      )
+      if (!meeting || !canEditMeeting(loaded.access, meeting, s.userId)) {
+        return { error: [block, 'Cette réunion ne prend plus de point.'] }
+      }
+      const items = await db
+        .select({ position: schema.meetingAgendaItem.position })
+        .from(schema.meetingAgendaItem)
+        .where(eq(schema.meetingAgendaItem.meetingId, meeting.id))
+      if (items.length >= MAX_MEETING_ITEMS) {
+        return { error: [block, 'L’ordre du jour de cette réunion est complet.'] }
+      }
+      await db.insert(schema.meetingAgendaItem).values({
+        organizationId,
+        projectId: project.id,
+        meetingId: meeting.id,
+        position: Math.max(-1, ...items.map((item) => item.position)) + 1,
+        title: point,
+        source,
+      })
+      publish(organizationId, {
+        type: 'meeting.changed',
+        projectId: project.id,
+        meetingId: meeting.id,
+      })
+      return {
+        context,
+        done: `*Point ajouté à l’ordre du jour* de « ${escapeSlack(meeting.title)} » par ${who}. ${link(`/comptes-rendus?reunion=${meeting.id}`)}`,
       }
     }
 

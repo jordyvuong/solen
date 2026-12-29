@@ -71,7 +71,7 @@ export function createTestApp({ webDir, releases }: { webDir?: string; releases?
   /** Slack stand-in: two channels, the people a test declares, what Solen sent. */
   const slack = {
     /** Slack user id → address and name. */
-    people: new Map<string, { email: string; name: string }>(),
+    people: new Map<string, { email: string; name: string; timeZone?: string }>(),
     opened: [] as SlackView[],
     updated: [] as SlackView[],
     replies: [] as { channelId: string; threadTs: string; text: string }[],
@@ -101,7 +101,11 @@ export function createTestApp({ webDir, releases }: { webDir?: string; releases?
       },
       async user(id) {
         const person = slack.people.get(id)
-        return { email: person?.email ?? null, name: person?.name ?? '' }
+        return {
+          email: person?.email ?? null,
+          name: person?.name ?? '',
+          timeZone: person?.timeZone ?? null,
+        }
       },
       async openView(_triggerId, view) {
         slack.opened.push(view)

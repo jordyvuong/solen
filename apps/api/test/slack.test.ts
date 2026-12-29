@@ -419,3 +419,99 @@ describe('publishing the minutes of a meeting', () => {
     expect(t.slack.posts).toEqual([])
   })
 })
+
+describe('keeping a message for the next meeting', () => {
+  beforeEach(async () => {
+    await connect().expect(201)
+    await lea.put(`/api/projects/${project.id}/slack`).send({ channelId: 'C1' }).expect(200)
+    t.slack.people.set('ULEA', { email: LEA.email, name: 'Léa', timeZone: 'Europe/Paris' })
+  })
+
+  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
+  const plan = async (title: string, startsAt: string) =>
+    (
+      await lea
+        .post(`/api/projects/${project.id}/meetings`)
+        .send({ title, startsAt, location: null })
+        .expect(201)
+    ).body.id as string
+  const meeting = async (id: string) =>
+    (await lea.get(`/api/projects/${project.id}/meetings/${id}`).expect(200)).body
+
+  /** Opens the shortcut, then picks « point à l’ordre du jour ». */
+  async function chooseAgenda() {
+    await t.slackGesture(organizationId, shortcut())
+    const view = t.slack.opened.at(-1) as unknown as View
+    await t.slackGesture(organizationId, {
+      type: 'block_actions',
+      user: { id: 'ULEA' },
+      view: {
+        id: 'V1',
+        callback_id: view.callback_id,
+        private_metadata: view.private_metadata,
+        state: {
+          values: {
+            project: { value: chosen(project.id) },
+            kind: { value: chosen('agenda') },
+          },
+        },
+      },
+    })
+    return JSON.stringify(t.slack.updated.at(-1))
+  }
+
+  const keepPoint = (meetingId: string) =>
+    submit({
+      project: chosen(project.id),
+      kind: chosen('agenda'),
+      [`meeting:${project.id}`]: chosen(meetingId),
+      point: { value: 'Tester les casques' },
+    })
+
+  it('proposes the meetings to come, the next one first, and adds the point there', async () => {
+    const later = await plan('Comité de pilotage', inDays(9))
+    const next = await plan('Point hebdo', inDays(2))
+    await plan('Réunion passée', inDays(-2))
+
+    const modal = await chooseAgenda()
+    expect(modal.indexOf('Point hebdo · ')).toBeLessThan(modal.indexOf('Comité de pilotage · '))
+    expect(modal).not.toContain('Réunion passée')
+
+    await keepPoint(next)
+    expect((await meeting(next)).agenda).toMatchObject([
+      {
+        title: 'Tester les casques',
+        source: {
+          channelName: 'proj-vincennes',
+          permalink: 'https://atelier.slack.com/archives/C1/p1700000000000100',
+        },
+      },
+    ])
+    expect((await meeting(later)).agenda).toEqual([])
+    expect(t.slack.replies[0]!.text).toContain('Point hebdo')
+
+    // Left untreated, the point and its message follow to the next meeting of the series.
+    const following = (
+      await lea
+        .post(`/api/projects/${project.id}/meetings/${next}/next`)
+        .send({ startsAt: inDays(16), endsAt: null, cadence: 'biweekly' })
+        .expect(201)
+    ).body.id as string
+    expect((await meeting(following)).agenda[0].source.channelName).toBe('proj-vincennes')
+  })
+
+  it('says to plan a meeting when there is none', async () => {
+    expect(await chooseAgenda()).toContain('Aucune réunion à venir')
+  })
+
+  it('adds nothing to a meeting over in the meantime', async () => {
+    const id = await plan('Point hebdo', inDays(2))
+    await chooseAgenda()
+    await lea
+      .post(`/api/projects/${project.id}/meetings/${id}/status`)
+      .send({ status: 'done' })
+      .expect(204)
+    expect(await keepPoint(id)).toMatchObject({ response_action: 'errors' })
+    expect((await meeting(id)).agenda).toEqual([])
+  })
+})

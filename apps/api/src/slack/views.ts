@@ -1,4 +1,5 @@
 import {
+  AGENDA_ITEM_MAX,
   escapeSlack,
   SLACK_KEEP_KINDS,
   TASK_TITLE_MAX,
@@ -35,12 +36,17 @@ export interface KeepForm {
   criteria: Choice[]
   /** For a task: the people of the project. */
   people: Choice[]
+  /** For an agenda point: the meetings to come, the next one first. */
+  meetings: Choice[]
+  /** Where to plan one, when there is none. */
+  meetingsUrl: string
 }
 
 const KIND_LABELS: Record<SlackKeepKind, string> = {
   decision: 'Décision',
   proof: 'Preuve d’étape',
   task: 'Tâche',
+  agenda: 'Point à l’ordre du jour',
 }
 
 const plain = (text: string) => ({ type: 'plain_text', text })
@@ -71,6 +77,22 @@ function fields(form: KeepForm): object[] {
         multiline: true,
         max_length: 500,
         initial_value: truncate(context.text, 500),
+      }),
+    ]
+  }
+  if (kind === 'agenda') {
+    const next = form.meetings[0]
+    if (!next) {
+      const text = `Aucune réunion à venir dans ce projet. <${form.meetingsUrl}|Planifiez-en une> dans Solen.`
+      return [{ type: 'section', block_id: 'nothing', text: { type: 'mrkdwn', text } }]
+    }
+    return [
+      input(`meeting:${projectId}`, 'Réunion', select(form.meetings, next.value)),
+      input('point', 'Point', {
+        type: 'plain_text_input',
+        action_id: 'value',
+        max_length: AGENDA_ITEM_MAX,
+        initial_value: truncate(context.text.split('\n')[0] ?? '', AGENDA_ITEM_MAX),
       }),
     ]
   }

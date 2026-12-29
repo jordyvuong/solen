@@ -14,6 +14,7 @@ import { Link } from '@tanstack/react-router'
 import { Flag, ListChecks, Plus, UserPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { SlackIcon } from '#components/icons'
 import { Shortcut } from '#components/shortcut'
 import { UserAvatar } from '#components/user-avatar'
 import { api } from '#lib/api'
@@ -155,7 +156,14 @@ export function Agenda({ projectId, detail }: SectionProps) {
       ...d,
       agenda: [
         ...d.agenda,
-        { id: temporary(), title, presenterId: null, presenterName: null, done: false },
+        {
+          id: temporary(),
+          title,
+          presenterId: null,
+          presenterName: null,
+          done: false,
+          source: null,
+        },
       ],
     }),
   )
@@ -193,6 +201,18 @@ export function Agenda({ projectId, detail }: SectionProps) {
             </span>
             {item.presenterName ? (
               <span className="text-xs text-muted-foreground">{item.presenterName}</span>
+            ) : null}
+            {item.source ? (
+              <a
+                href={item.source.permalink}
+                target="_blank"
+                rel="noreferrer"
+                title={`${item.source.authorName ?? 'Message'} dans #${item.source.channelName}`}
+                aria-label={`Voir le message dans Slack : ${item.title}`}
+                className="flex-none rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <SlackIcon className="mt-0.5 size-4" />
+              </a>
             ) : null}
             {canEdit && !pending(item.id) ? (
               <Button

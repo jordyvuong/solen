@@ -107,6 +107,8 @@ export const meetingAgendaItem = pgTable(
     title: text('title').notNull(),
     presenterId: text('presenter_id').references(() => user.id, { onDelete: 'set null' }),
     done: boolean('done').notNull().default(false),
+    /** The Slack message it was kept from (ADR 0010, point 16). */
+    source: jsonb('source').$type<SlackSource>(),
   },
   (table) => [index('meeting_agenda_item_meeting_id_idx').on(table.meetingId, table.position)],
 )
