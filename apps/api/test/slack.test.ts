@@ -298,3 +298,124 @@ describe('announcing the steps of a project', () => {
     expect(t.slack.posts).toEqual([])
   })
 })
+
+describe('publishing the minutes of a meeting', () => {
+  const TOM = { name: 'Tom Petit', email: 'tom@dupont.example', password: 'tom long secret' }
+  let tom: Agent
+  let meetingId: string
+
+  interface Minutes {
+    proposed: { id: string; name: string } | null
+    publication: { channelName: string; state: string } | null
+    canChoose: boolean
+  }
+
+  beforeEach(async () => {
+    await connect().expect(201)
+    await lea.put(`/api/projects/${project.id}/slack`).send({ channelId: 'C1' }).expect(200)
+    const tomId = await addMember(t, TOM)
+    await lea
+      .post(`/api/projects/${project.id}/members`)
+      .send({ userId: tomId, role: 'contributor' })
+      .expect(201)
+    tom = await signIn(t, TOM.email, TOM.password)
+    meetingId = (
+      await lea
+        .post(`/api/projects/${project.id}/meetings`)
+        .send({ title: 'Point hebdo', startsAt: '2026-12-03T09:00:00.000Z', location: null })
+        .expect(201)
+    ).body.id
+    await lea
+      .put(`${base()}/attendees`)
+      .send({ attendees: [{ userId: ids.lea, status: 'present' }] })
+      .expect(204)
+    await lea.post(`${base()}/decisions`).send({ body: 'Recette maintenue.' }).expect(201)
+    await lea
+      .post(`${base()}/actions`)
+      .send({ body: 'Prêter les casques', assigneeId: ids.lea, dueDate: '2026-12-05' })
+      .expect(201)
+  })
+
+  const base = (id = meetingId) => `/api/projects/${project.id}/meetings/${id}`
+  const send = (agent: Agent, body: object, id = meetingId) =>
+    agent.post(`${base(id)}/minutes`).send({ timeZone: 'Europe/Paris', userIds: [], ...body })
+  const slackOf = async (id = meetingId) => (await lea.get(base(id)).expect(200)).body.slack
+  const nextMeeting = async () =>
+    (
+      await lea
+        .post(`${base()}/next`)
+        .send({ startsAt: '2026-12-10T09:00:00.000Z', endsAt: null, cadence: 'weekly' })
+        .expect(201)
+    ).body.id as string
+
+  it('posts to the channel of the project, then rewrites the same message', async () => {
+    expect((await slackOf()) as Minutes).toEqual({
+      proposed: { id: 'C1', name: 'proj-vincennes' },
+      publication: null,
+      canChoose: true,
+    })
+    const answer = await send(lea, { userIds: [ids.lea], slackChannelId: 'C1' }).expect(200)
+    expect(answer.body).toEqual({ sent: 1, failed: 0, slack: 'queued' })
+    expect((await slackOf()).publication).toEqual({
+      channelName: 'proj-vincennes',
+      state: 'pending',
+    })
+
+    await t.runSlackAnnouncements()
+    expect((await slackOf()).publication.state).toBe('published')
+    const posted = JSON.stringify(t.slack.posts)
+    expect(posted).toContain('Recette maintenue.')
+    expect(posted).toContain(`Prêter les casques · ${LEA.name}, 5 déc.`)
+
+    await send(lea, { slackChannelId: 'C1' }).expect(200)
+    await t.runSlackAnnouncements()
+    expect(t.slack.posts).toHaveLength(1)
+    expect(t.slack.edits).toHaveLength(1)
+    expect(t.slack.edits[0]).toMatchObject({ channelId: 'C1', ts: t.slack.posts[0]!.ts })
+  })
+
+  it('takes another channel from the manager, and proposes it again to the series', async () => {
+    await send(tom, { slackChannelId: 'C2' }).expect(403)
+    expect(t.slack.jobs).toEqual([])
+    await send(lea, { slackChannelId: 'NOPE' }).expect(400)
+    await send(lea, { slackChannelId: 'C2' }).expect(200)
+    await t.runSlackAnnouncements()
+    expect(t.slack.posts[0]).toMatchObject({ channelId: 'C2' })
+
+    const following = await nextMeeting()
+    expect((await slackOf(following)).proposed).toEqual({ id: 'C2', name: 'general' })
+    // The proposed channel is open to anyone who writes, even when it is not the project's.
+    await send(tom, { slackChannelId: 'C2' }, following).expect(200)
+  })
+
+  it('follows the channel of the project while nobody chose another', async () => {
+    await send(lea, { slackChannelId: 'C1' }).expect(200)
+    const following = await nextMeeting()
+    await lea.put(`/api/projects/${project.id}/slack`).send({ channelId: 'C2' }).expect(200)
+    expect((await slackOf(following)).proposed).toEqual({ id: 'C2', name: 'general' })
+  })
+
+  it('says when Slack refused, and keeps the mails', async () => {
+    t.slack.postError = 'not_in_channel'
+    await send(lea, { userIds: [ids.lea], slackChannelId: 'C1' }).expect(200)
+    await expect(t.runSlackAnnouncements()).rejects.toThrow('not_in_channel')
+    expect((await slackOf()).publication.state).toBe('failed')
+    expect(t.emails.filter((e) => e.template === 'meeting-minutes')).toHaveLength(1)
+  })
+
+  it('needs someone to send to, and Slack connected to publish', async () => {
+    await send(lea, {}).expect(400)
+    await claire.delete('/api/organization/slack').expect(204)
+    expect(await slackOf()).toBeNull()
+    const refused = await send(lea, { userIds: [ids.lea], slackChannelId: 'C1' }).expect(409)
+    expect(refused.body.error).toBe('slack_not_connected')
+    expect(t.emails.filter((e) => e.template === 'meeting-minutes')).toEqual([])
+  })
+
+  it('publishes nothing of a meeting gone to the trash meanwhile', async () => {
+    await send(lea, { slackChannelId: 'C1' }).expect(200)
+    await lea.delete(base()).expect(204)
+    await t.runSlackAnnouncements()
+    expect(t.slack.posts).toEqual([])
+  })
+})

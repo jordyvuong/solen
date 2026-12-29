@@ -52,6 +52,7 @@ import {
   type Scope,
 } from '../http/projects'
 import { sessionOf } from '../http/session'
+import type { SlackGateway } from '../slack/gateway'
 
 /** Pushes a change to the organization's open tabs (realtime.ts); they refetch what they may see. */
 export type Publish = (organizationId: string, message: Record<string, unknown>) => void
@@ -135,6 +136,7 @@ export function projectsRouter({
   publish = () => {},
   enqueueEmail = async () => {},
   enqueueSlack = async () => {},
+  slack,
   appUrl = '',
   liveDocument,
   storages,
@@ -146,6 +148,8 @@ export function projectsRouter({
   publish?: Publish
   enqueueEmail?: (job: EmailJob) => Promise<void>
   enqueueSlack?: (job: SlackJob) => Promise<void>
+  /** The Slack connector, when mounted: the minutes can go to a channel. */
+  slack?: { gateway: SlackGateway; serverSecret: string }
   appUrl?: string
   liveDocument?: LiveReader
   /** Where each organization's files live; without it, the file routes are not mounted. */
@@ -911,6 +915,8 @@ export function projectsRouter({
     audited,
     notify,
     enqueueEmail,
+    enqueueSlack,
+    slack,
     appUrl,
     liveDocument,
   }

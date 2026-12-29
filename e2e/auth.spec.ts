@@ -68,6 +68,27 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Se connecter' }).click()
 }
 
+declare global {
+  interface Window {
+    reactCommits: number
+  }
+}
+
+/** Counts React's commits through the hook it offers its developer tools, built or not. */
+function countCommits() {
+  window.reactCommits = 0
+  Object.assign(window, {
+    __REACT_DEVTOOLS_GLOBAL_HOOK__: {
+      supportsFiber: true,
+      inject: () => 1,
+      onCommitFiberRoot: () => (window.reactCommits += 1),
+      onCommitFiberUnmount: () => {},
+      onPostCommitFiberRoot: () => {},
+      checkDCE: () => {},
+    },
+  })
+}
+
 test('first run: the setup creates the organization and its admin', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/installation$/)
@@ -1333,6 +1354,18 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await editor.click()
   await page.keyboard.type('Le client veut tester les casques.')
   await expect(page.getByRole('status')).toHaveText('Enregistré')
+
+  // Left alone, an open meeting stops rendering: an effect that feeds itself would not.
+  await page.addInitScript(countCommits)
+  await page.reload()
+  await expect(editor).toContainText('Le client veut tester les casques.')
+  await expect
+    .poll(async () => {
+      const before = await page.evaluate(() => window.reactCommits)
+      await page.waitForTimeout(500)
+      return (await page.evaluate(() => window.reactCommits)) - before
+    })
+    .toBeLessThan(5)
 
   // Written in the notes only: D and A, outside the notes, open a new line of that kind at the
   // end. There is no summary while the meeting is under way.

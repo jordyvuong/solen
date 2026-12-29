@@ -9,9 +9,12 @@ import {
   DialogTitle,
 } from '@repo/ui/components/dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { SlackIcon } from '#components/icons'
 import { Assignee, Due } from '#components/meeting-sections'
+import { ChannelList } from '#components/slack-channel'
 import { UserAvatar } from '#components/user-avatar'
 import { today, useActionEdit } from '#lib/meeting-actions'
 import { meetingRequests, meetingsKey, type MeetingDetail } from '#lib/meetings'
@@ -21,9 +24,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 
 /**
  * What goes out, and to whom, before it goes (ADR 0009, point 8): the participants to tick
- * (project guests are named as such), the decisions and the actions left, what is still
- * loose (actions with nobody or no task). Finishing a meeting passes here; so does sending
- * the minutes again later. The notes never leave.
+ * (project guests are named as such), the Slack channel (ADR 0010, point 14), the
+ * decisions and the actions left, what is still loose (actions with nobody or no task).
+ * Finishing a meeting passes here; so does sending the minutes again later. The notes
+ * never leave.
  */
 export function MinutesDialog({
   projectId,
@@ -43,6 +47,10 @@ export function MinutesDialog({
   const requests = meetingRequests(projectId, meeting.id)
   const queryClient = useQueryClient()
   const [chosen, setChosen] = useState(() => new Set(attendees.map((a) => a.userId)))
+  const { slack } = detail
+  const [channel, setChannel] = useState(slack?.proposed ?? null)
+  const [publish, setPublish] = useState(Boolean(slack?.proposed))
+  const publishTo = publish ? channel : null
   const { change, team } = useActionEdit(projectId, detail)
   const left = detail.actions.filter((action) => !action.done)
   /** Lines of the notes the server has not kept yet: they have no row to give a task to. */
@@ -58,17 +66,26 @@ export function MinutesDialog({
 
   const send = useMutation({
     // Sent first: if the mails cannot leave, the meeting is not closed behind your back.
-    mutationFn: () => requests.sendMinutes([...chosen]),
-    onSuccess: ({ sent, failed }) => {
+    mutationFn: () => requests.sendMinutes([...chosen], publishTo?.id),
+    onSuccess: ({ sent, failed, slack: published }) => {
       if (finishing) onFinish()
       void queryClient.invalidateQueries({ queryKey: meetingsKey(projectId) })
       onClose()
+      const where = publishTo ? `# ${publishTo.name}` : ''
       if (failed > 0) {
         toast.warning(
           `Compte rendu envoyé à ${sent}, pas à ${failed} : renvoyez-le à ces personnes.`,
         )
+      } else if (published === 'failed') {
+        toast.warning(
+          `Compte rendu envoyé à ${plural(sent, 'personne', 'personnes')}, pas publié dans ${where}.`,
+        )
+      } else if (sent === 0) {
+        toast.success(`Publication dans ${where}`)
       } else {
-        toast.success(`Compte rendu envoyé à ${plural(sent, 'personne', 'personnes')}`)
+        toast.success(
+          `Compte rendu envoyé à ${plural(sent, 'personne', 'personnes')}${published ? ` · publication dans ${where}` : ''}`,
+        )
       }
     },
     onError: (error) => toast.error(errorMessage(error)),
@@ -85,11 +102,13 @@ export function MinutesDialog({
         <DialogHeader>
           <DialogTitle>{finishing ? 'Terminer la réunion' : 'Envoyer le compte rendu'}</DialogTitle>
           <DialogDescription>
-            Les décisions et les actions partent par e-mail. Les notes restent dans Solen.
+            Les décisions et les actions partent{slack ? '' : ' par e-mail'}. Les notes restent dans
+            Solen.
           </DialogDescription>
         </DialogHeader>
 
-        <section aria-label="Destinataires" className="flex flex-col gap-1">
+        {/* One list of where it goes: the channel is a row like the people above it. */}
+        <section aria-label="Destinataires" className="-mx-1 flex flex-col gap-1">
           {attendees.map((attendee) => {
             const guest = people.find((p) => p.id === attendee.userId)?.role === 'guest'
             return (
@@ -116,6 +135,53 @@ export function MinutesDialog({
               </label>
             )
           })}
+          {slack && (channel || slack.canChoose) ? (
+            <div className="flex items-center gap-2.5 rounded-md px-1 py-1.5 text-sm hover:bg-foreground/5">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                <Checkbox
+                  checked={publish}
+                  disabled={!channel}
+                  onCheckedChange={(checked) => setPublish(checked === true)}
+                />
+                <span className="flex size-6 flex-none items-center justify-center">
+                  <SlackIcon className="size-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate">
+                    Publier aussi dans {channel && !slack.canChoose ? `# ${channel.name}` : 'Slack'}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Visible de tout le canal
+                  </span>
+                </span>
+              </label>
+              {slack.canChoose ? (
+                <ChannelList
+                  projectId={projectId}
+                  selected={channel?.id}
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={
+                        channel ? `Canal Slack : # ${channel.name}` : 'Choisir un canal Slack'
+                      }
+                    />
+                  }
+                  onChoose={(next) => {
+                    setChannel(next)
+                    setPublish(true)
+                  }}
+                  note="Proposé aussi aux prochaines réunions de la série. Tout le canal lit le compte rendu."
+                >
+                  <span className="max-w-48 truncate">
+                    {channel ? `# ${channel.name}` : 'Choisir un canal'}
+                  </span>
+                  <ChevronDownIcon />
+                </ChannelList>
+              ) : null}
+            </div>
+          ) : null}
         </section>
 
         <section
@@ -213,7 +279,7 @@ export function MinutesDialog({
               Annuler
             </Button>
           )}
-          {finishing && count === 0 ? (
+          {finishing && count === 0 && !publishTo ? (
             <Button
               onClick={() => {
                 onFinish()
@@ -223,10 +289,17 @@ export function MinutesDialog({
               Terminer
             </Button>
           ) : (
-            <Button disabled={count === 0 || send.isPending} onClick={() => send.mutate()}>
-              {finishing
-                ? `Terminer et envoyer à ${count}`
-                : `Envoyer à ${plural(count, 'personne', 'personnes')}`}
+            <Button
+              disabled={(count === 0 && !publishTo) || send.isPending}
+              onClick={() => send.mutate()}
+            >
+              {count === 0 && publishTo
+                ? finishing
+                  ? 'Terminer et publier'
+                  : 'Publier dans Slack'
+                : finishing
+                  ? `Terminer et envoyer à ${count}`
+                  : `Envoyer à ${plural(count, 'personne', 'personnes')}`}
             </Button>
           )}
         </DialogFooter>

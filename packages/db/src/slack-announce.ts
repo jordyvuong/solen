@@ -2,8 +2,10 @@ import {
   decidingApprovers,
   gateSubject,
   slackGateMessage,
+  slackMinutesMessage,
   slackStepMessage,
   type SlackMessage,
+  type SlackMinutes,
 } from '@repo/core'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import type { Database } from './index'
@@ -17,6 +19,7 @@ export type SlackAnnouncement =
   | { type: 'gate'; organizationId: string; gateId: string }
   | { type: 'phase-started'; organizationId: string; phaseId: string }
   | { type: 'project-closed'; organizationId: string; projectId: string }
+  | { type: 'minutes'; organizationId: string; meetingId: string; minutes: SlackMinutes }
 
 export interface SlackPoster {
   /** Returns the message's id (`ts`). */
@@ -81,6 +84,59 @@ export async function announceSlack(
         .set({ lastError: null, lastErrorAt: null })
         .where(where)
     }
+  }
+
+  /** The message `ts` rewritten, or a new one when there is none any more. Returns its id. */
+  async function postOrUpdate(
+    token: string,
+    channelId: string,
+    ts: string | null,
+    message: SlackMessage,
+  ) {
+    if (ts) {
+      try {
+        await poster.update(token, channelId, ts, message)
+        return ts
+      } catch (error) {
+        if (codeOf(error) !== 'message_not_found') throw error
+      }
+    }
+    return poster.post(token, channelId, message)
+  }
+
+  if (job.type === 'minutes') {
+    // The channel chosen when sending, not the project's: the row says which.
+    const [found] = await db
+      .select({ sent: schema.slackMinutesMessage })
+      .from(schema.slackMinutesMessage)
+      .innerJoin(schema.meeting, eq(schema.meeting.id, schema.slackMinutesMessage.meetingId))
+      .innerJoin(schema.project, eq(schema.project.id, schema.meeting.projectId))
+      .where(
+        and(
+          eq(schema.slackMinutesMessage.meetingId, job.meetingId),
+          eq(schema.slackMinutesMessage.organizationId, organizationId),
+          isNull(schema.meeting.deletedAt),
+          isNull(schema.project.deletedAt),
+        ),
+      )
+    if (!found) return 'skipped'
+    const { channelId, ts } = found.sent
+    const message = slackMinutesMessage(job.minutes)
+    const note = (values: { ts?: string; pending: boolean; error: string | null }) =>
+      db
+        .update(schema.slackMinutesMessage)
+        .set(values)
+        .where(eq(schema.slackMinutesMessage.meetingId, job.meetingId))
+    try {
+      await deliver(async (token) => {
+        const posted = await postOrUpdate(token, channelId, ts, message)
+        await note({ ts: posted, pending: false, error: null })
+      })
+    } catch (error) {
+      await note({ pending: false, error: codeOf(error).slice(0, 200) })
+      throw error
+    }
+    return 'sent'
   }
 
   if (job.type === 'phase-started') {
@@ -195,15 +251,9 @@ export async function announceSlack(
 
   await deliver(async (token) => {
     // The same message, unless the project changed channel or someone deleted it.
-    if (sent && sent.channelId === project.channelId) {
-      try {
-        await poster.update(token, sent.channelId, sent.ts, message)
-        return
-      } catch (error) {
-        if (codeOf(error) !== 'message_not_found') throw error
-      }
-    }
-    const ts = await poster.post(token, project.channelId, message)
+    const previous = sent && sent.channelId === project.channelId ? sent.ts : null
+    const ts = await postOrUpdate(token, project.channelId, previous, message)
+    if (ts === previous) return
     const values = { channelId: project.channelId, ts }
     await db
       .insert(schema.slackGateMessage)

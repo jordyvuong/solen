@@ -106,6 +106,14 @@ export interface MeetingDetail {
   canEdit: boolean
   /** May prepare the next meeting, even when this one is over. */
   canPlan: boolean
+  /** Where the minutes go in Slack; null when it is not connected. */
+  slack: {
+    /** The channel the minutes go to unless another is chosen. */
+    proposed: { id: string; name: string } | null
+    publication: { channelName: string; state: 'pending' | 'published' | 'failed' } | null
+    /** May choose another channel than the proposed one. */
+    canChoose: boolean
+  } | null
 }
 
 export const CADENCE_LABEL: Record<MeetingCadence, string> = {
@@ -128,6 +136,9 @@ export const meetingQuery = (projectId: string, meetingId: string) =>
   queryOptions({
     queryKey: [...meetingsKey(projectId), meetingId],
     queryFn: () => api<MeetingDetail>(`/projects/${projectId}/meetings/${meetingId}`),
+    // The worker posts to Slack and says nothing on the socket: read again until it has.
+    refetchInterval: (query) =>
+      query.state.data?.slack?.publication?.state === 'pending' ? 3000 : false,
   })
 
 export interface ProjectDecision {
@@ -282,12 +293,22 @@ export const meetingRequests = (projectId: string, meetingId: string) => ({
     }),
   makeTask: (actionId: string) =>
     api(`${base(projectId, meetingId)}/actions/${actionId}/task`, { method: 'POST' }),
-  /** Mails the minutes to these participants (any number of times); says how many left. */
-  sendMinutes: (userIds: string[]) =>
-    api<{ sent: number; failed: number }>(`${base(projectId, meetingId)}/minutes`, {
-      method: 'POST',
-      body: { userIds, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-    }),
+  /**
+   * Mails the minutes to these participants, publishes them to a Slack channel, or both,
+   * any number of times; says how many mails left and how Slack took it.
+   */
+  sendMinutes: (userIds: string[], slackChannelId?: string) =>
+    api<{ sent: number; failed: number; slack?: 'queued' | 'failed' }>(
+      `${base(projectId, meetingId)}/minutes`,
+      {
+        method: 'POST',
+        body: {
+          userIds,
+          slackChannelId,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+      },
+    ),
   makeAllTasks: () => api(`${base(projectId, meetingId)}/actions/tasks`, { method: 'POST' }),
 })
 
