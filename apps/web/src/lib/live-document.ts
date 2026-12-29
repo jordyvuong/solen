@@ -8,6 +8,12 @@ import type { SaveState } from './documents'
 /** Name of the Yjs fragment the blocks live in: the one the server converts to and from. */
 export const FRAGMENT = 'prosemirror'
 
+/**
+ * How long « Enregistrement… » stays after our last keystroke: the server has it at once
+ * but writes it a second later, and a label that flips between two words says nothing.
+ */
+const SAVING_LINGER_MS = 2000
+
 /** Someone else who has the document open. */
 export interface Collaborator {
   id: string
@@ -27,6 +33,8 @@ export interface LiveState {
   /** The server's copy has arrived: the editor can open on it. */
   synced: boolean
   state: SaveState
+  /** Keystrokes the server does not have yet. */
+  sending: boolean
   collaborators: Collaborator[]
 }
 
@@ -40,6 +48,7 @@ export function useLiveDocument(documentId: string | undefined): LiveState {
   const [synced, setSynced] = useState(false)
   const [connected, setConnected] = useState(false)
   const [unsynced, setUnsynced] = useState(0)
+  const [wroteJustNow, setWroteJustNow] = useState(false)
   const [collaborators, setCollaborators] = useState<Collaborator[]>([])
   /** Raised when the server drops its copy: ours is thrown away and a new one opened. */
   const [generation, setGeneration] = useState(0)
@@ -79,17 +88,27 @@ export function useLiveDocument(documentId: string | undefined): LiveState {
         setCollaborators([...others.values()])
       },
     })
+    let settled: number | undefined
+    ydoc.on('update', (_update: Uint8Array, origin: unknown) => {
+      // What colleagues wrote comes through the provider: only our own writing counts.
+      if (origin === provider) return
+      setWroteJustNow(true)
+      window.clearTimeout(settled)
+      settled = window.setTimeout(() => setWroteJustNow(false), SAVING_LINGER_MS)
+    })
     // The provider is a connection to an outside system, opened here and closed below: it
     // cannot be made during render, and the page needs it as soon as it exists.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLive({ ydoc, provider })
     return () => {
+      window.clearTimeout(settled)
       provider.destroy()
       ydoc.destroy()
       setLive(null)
       setSynced(false)
       setConnected(false)
       setUnsynced(0)
+      setWroteJustNow(false)
       setCollaborators([])
     }
   }, [documentId, generation])
@@ -98,8 +117,9 @@ export function useLiveDocument(documentId: string | undefined): LiveState {
     ? 'connecting'
     : !connected
       ? 'offline'
-      : unsynced > 0
+      : unsynced > 0 || wroteJustNow
         ? 'saving'
         : 'saved'
-  return { live, synced, state, collaborators }
+  const sending = synced && connected && unsynced > 0
+  return { live, synced, state, sending, collaborators }
 }

@@ -1356,6 +1356,9 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   const editor = page.getByTestId('document-editor').locator('.bn-editor')
   await editor.click()
   await page.keyboard.type('Le client veut tester les casques.')
+  // « Enregistré » waits two seconds after the last keystroke, not to flicker while typing.
+  await page.waitForTimeout(1000)
+  await expect(appStatus(page)).toHaveText('Enregistrement…')
   await expect(appStatus(page)).toHaveText('Enregistré')
 
   // Left alone, an open meeting stops rendering: an effect that feeds itself would not.
