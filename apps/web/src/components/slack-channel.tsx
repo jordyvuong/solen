@@ -94,7 +94,12 @@ export function ChannelList({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={trigger}>{children}</PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      {/* Back to the button from the keyboard only: after a click it would wear a ring. */}
+      <PopoverContent
+        align="end"
+        className="w-80 p-0"
+        finalFocus={(closedBy) => closedBy === 'keyboard'}
+      >
         <Command>
           <CommandInput placeholder="Chercher un canal…" />
           {channels.isError ? (

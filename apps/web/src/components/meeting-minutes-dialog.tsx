@@ -107,7 +107,8 @@ export function MinutesDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <section aria-label="Destinataires" className="flex flex-col gap-1">
+        {/* One list of where it goes: the channel is a row like the people above it. */}
+        <section aria-label="Destinataires" className="-mx-1 flex flex-col gap-1">
           {attendees.map((attendee) => {
             const guest = people.find((p) => p.id === attendee.userId)?.role === 'guest'
             return (
@@ -134,19 +135,25 @@ export function MinutesDialog({
               </label>
             )
           })}
-        </section>
-
-        {slack && (channel || slack.canChoose) ? (
-          <div className="rounded-md bg-muted/60 px-2.5 py-2 text-sm">
-            <div className="flex min-h-7 flex-wrap items-center gap-2.5">
-              <label className="flex cursor-pointer items-center gap-2.5">
+          {slack && (channel || slack.canChoose) ? (
+            <div className="flex items-center gap-2.5 rounded-md px-1 py-1.5 text-sm hover:bg-foreground/5">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                 <Checkbox
                   checked={publish}
                   disabled={!channel}
                   onCheckedChange={(checked) => setPublish(checked === true)}
                 />
-                <SlackIcon className="size-4" />
-                Publier aussi dans {channel && !slack.canChoose ? `# ${channel.name}` : 'Slack'}
+                <span className="flex size-6 flex-none items-center justify-center">
+                  <SlackIcon className="size-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate">
+                    Publier aussi dans {channel && !slack.canChoose ? `# ${channel.name}` : 'Slack'}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Visible de tout le canal
+                  </span>
+                </span>
               </label>
               {slack.canChoose ? (
                 <ChannelList
@@ -174,11 +181,8 @@ export function MinutesDialog({
                 </ChannelList>
               ) : null}
             </div>
-            {publishTo ? (
-              <p className="pl-6.5 text-xs text-muted-foreground">Visible de tout le canal</p>
-            ) : null}
-          </div>
-        ) : null}
+          ) : null}
+        </section>
 
         <section
           aria-label="Contenu"
