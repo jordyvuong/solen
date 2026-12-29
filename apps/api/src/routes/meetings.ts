@@ -3,6 +3,7 @@ import {
   AGENDA_ITEM_MAX,
   ATTENDEE_STATUSES,
   canEditMeeting,
+  canEditProject,
   canEditTasks,
   canMoveMeeting,
   canReadDocuments,
@@ -27,6 +28,8 @@ import { HttpError, parseBody } from '../http/errors'
 import { loadProject } from '../http/projects'
 import { sessionOf } from '../http/session'
 import { insertTasks } from '../http/tasks'
+import { markMinutesNotQueued, minutesSlack, recordMinutesRequest } from '../slack/minutes'
+import { createSlackApi } from '../slack/stored'
 import type { DocumentContext } from './documents'
 import { UUID } from '../http/ids'
 
@@ -86,6 +89,7 @@ const actionFields = z.object({
  */
 export function registerMeetingRoutes(router: Router, context: DocumentContext) {
   const { db, scope, audited, publish, notify, enqueueEmail, appUrl } = context
+  const { slack, enqueueSlack } = context
 
   async function projectFor(res: Response, projectId: string) {
     const s = await scope(res)
@@ -531,8 +535,15 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
   router.get('/:projectId/meetings/:meetingId', async (req, res) => {
     const { s, project, access } = await projectFor(res, req.params.projectId)
     const meeting = await loadMeeting(project.id, req.params.meetingId)
+    const channels = slack ? await minutesSlack(db, s.organizationId, meeting) : null
     res.json({
       ...(await detail(project.id, project.code, meeting)),
+      /** Where the minutes go in Slack; null when it is not connected. */
+      slack: channels && {
+        proposed: channels.proposed,
+        publication: channels.publication,
+        canChoose: canEditProject(access),
+      },
       canEdit: canEditMeeting(access, meeting, s.userId) && !isReadOnly(project.status),
       /** May prepare the next meeting: the team, even when this one is over and closed to them. */
       canPlan:
@@ -672,16 +683,47 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
   })
 
   /**
-   * Sends the minutes (decisions and actions left, never the notes) to some of the
-   * participants, as often as asked: the page shows who gets it before it goes. Answers
-   * how many mails were queued; none queued is an error, so nobody believes it left.
+   * The channel the sender asked for: the proposed one for anyone who writes, another one
+   * for who manages the project (ADR 0010, point 15).
+   */
+  async function minutesChannel(
+    organizationId: string,
+    meeting: typeof schema.meeting.$inferSelect,
+    channelId: string,
+    canChoose: boolean,
+  ) {
+    const channels = slack ? await minutesSlack(db, organizationId, meeting) : null
+    if (!channels) throw new HttpError(409, 'slack_not_connected')
+    let channel = channels.proposed?.id === channelId ? channels.proposed : null
+    if (!channel) {
+      if (!canChoose) throw new HttpError(403, 'forbidden')
+      const api = await createSlackApi(db, slack!, organizationId)
+      if (!api) throw new HttpError(409, 'slack_not_connected')
+      const listed = await api.channels().catch(() => {
+        throw new HttpError(502, 'slack_unreachable')
+      })
+      const found = listed.find((c) => c.id === channelId)
+      if (!found) throw new HttpError(400, 'slack_channel_not_found')
+      channel = { id: found.id, name: found.name }
+    }
+    return { channel, otherChannel: channel.id !== channels.projectChannelId }
+  }
+
+  /**
+   * Sends the minutes (decisions and actions left, never the notes) by e-mail to some of
+   * the participants, to a Slack channel, or both, as often as asked: the page shows who
+   * gets it before it goes. Answers how many mails were queued; nothing queued at all is
+   * an error, so nobody believes it left.
    */
   router.post('/:projectId/meetings/:meetingId/minutes', async (req, res) => {
     const body = parseBody(
-      z.object({
-        userIds: z.array(z.string().min(1)).min(1).max(MAX_MEETING_ITEMS),
-        timeZone: z.string().max(64).optional(),
-      }),
+      z
+        .object({
+          userIds: z.array(z.string().min(1)).max(MAX_MEETING_ITEMS),
+          timeZone: z.string().max(64).optional(),
+          slackChannelId: z.string().min(1).max(40).optional(),
+        })
+        .refine((value) => value.userIds.length > 0 || value.slackChannelId),
       req.body,
     )
     const { s, project, access } = await projectFor(res, req.params.projectId)
@@ -689,34 +731,41 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       throw new HttpError(403, 'forbidden')
     }
     const meeting = await loadMeeting(project.id, req.params.meetingId)
-    const rows = await db
-      .select({
-        id: schema.user.id,
-        name: schema.user.name,
-        email: schema.user.email,
-        role: schema.projectMember.role,
-      })
-      .from(schema.meetingAttendee)
-      .innerJoin(schema.user, eq(schema.user.id, schema.meetingAttendee.userId))
-      .leftJoin(
-        schema.projectMember,
-        and(
-          eq(schema.projectMember.projectId, meeting.projectId),
-          eq(schema.projectMember.userId, schema.meetingAttendee.userId),
-        ),
-      )
-      .where(
-        and(
-          eq(schema.meetingAttendee.meetingId, meeting.id),
-          inArray(schema.meetingAttendee.userId, body.userIds),
-        ),
-      )
+    // Checked before anything leaves: a refused channel sends no mail either.
+    const publishTo = body.slackChannelId
+      ? await minutesChannel(s.organizationId, meeting, body.slackChannelId, canEditProject(access))
+      : null
+    const rows = body.userIds.length
+      ? await db
+          .select({
+            id: schema.user.id,
+            name: schema.user.name,
+            email: schema.user.email,
+            role: schema.projectMember.role,
+          })
+          .from(schema.meetingAttendee)
+          .innerJoin(schema.user, eq(schema.user.id, schema.meetingAttendee.userId))
+          .leftJoin(
+            schema.projectMember,
+            and(
+              eq(schema.projectMember.projectId, meeting.projectId),
+              eq(schema.projectMember.userId, schema.meetingAttendee.userId),
+            ),
+          )
+          .where(
+            and(
+              eq(schema.meetingAttendee.meetingId, meeting.id),
+              inArray(schema.meetingAttendee.userId, body.userIds),
+            ),
+          )
+      : []
     // Only participants: the page cannot send the minutes to someone who was not there.
     if (rows.length !== new Set(body.userIds).size) throw new HttpError(400, 'not_a_member')
     const { decisions, actions } = await detail(project.id, project.code, meeting)
     const left = actions.filter((action) => !action.done)
     const timeZone = knownZone(body.timeZone)
     const senderName = sessionOf(res).user.name
+    const meetingUrl = `${appUrl}/projets/${project.id}/comptes-rendus?reunion=${meeting.id}`
     const results = await Promise.allSettled(
       rows.map((person) =>
         enqueueEmail({
@@ -738,10 +787,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
               mine: action.assigneeId === person.id,
             })),
             // A guest does not see the meeting page: no link.
-            url:
-              person.role && person.role !== 'guest'
-                ? `${appUrl}/projets/${project.id}/comptes-rendus?reunion=${meeting.id}`
-                : null,
+            url: person.role && person.role !== 'guest' ? meetingUrl : null,
           },
         }),
       ),
@@ -751,13 +797,50 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
       if (result.status === 'rejected')
         console.error('meeting minutes email not queued', result.reason)
     }
-    if (sent === 0) throw new HttpError(502, 'email_unavailable')
-    await db
-      .update(schema.meeting)
-      .set({ minutesSentAt: new Date() })
-      .where(eq(schema.meeting.id, meeting.id))
+    if (rows.length > 0 && sent === 0) throw new HttpError(502, 'email_unavailable')
+    if (sent > 0) {
+      await db
+        .update(schema.meeting)
+        .set({ minutesSentAt: new Date() })
+        .where(eq(schema.meeting.id, meeting.id))
+    }
+
+    let published: 'queued' | 'failed' | null = null
+    if (publishTo) {
+      await recordMinutesRequest(db, {
+        organizationId: s.organizationId,
+        meetingId: meeting.id,
+        ...publishTo,
+      })
+      try {
+        await enqueueSlack({
+          type: 'minutes',
+          organizationId: s.organizationId,
+          meetingId: meeting.id,
+          minutes: {
+            meetingTitle: meeting.title,
+            projectName: project.name,
+            startsAt: meeting.startsAt.toISOString(),
+            timeZone,
+            decisions: decisions.map((decision) => decision.body),
+            actions: left.map(({ body, assigneeName, dueDate }) => ({
+              body,
+              assigneeName,
+              dueDate,
+            })),
+            url: meetingUrl,
+          },
+        })
+        published = 'queued'
+      } catch (error) {
+        console.error('slack minutes not queued', error)
+        await markMinutesNotQueued(db, meeting.id)
+        published = 'failed'
+      }
+    }
     changed(s.organizationId, project.id, meeting.id)
-    res.json({ sent, failed: rows.length - sent })
+    if (sent === 0 && published === 'failed') throw new HttpError(502, 'slack_unavailable')
+    res.json({ sent, failed: rows.length - sent, ...(published && { slack: published }) })
   })
 
   router.put('/:projectId/meetings/:meetingId/attendees', async (req, res) => {

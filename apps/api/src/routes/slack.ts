@@ -152,6 +152,9 @@ export function slackRouter({ db, audit, slack }: Deps) {
         .delete(schema.slackGateMessage)
         .where(eq(schema.slackGateMessage.organizationId, s.organizationId))
       await tx
+        .delete(schema.slackMinutesMessage)
+        .where(eq(schema.slackMinutesMessage.organizationId, s.organizationId))
+      await tx
         .delete(schema.slackChannel)
         .where(eq(schema.slackChannel.organizationId, s.organizationId))
       return {

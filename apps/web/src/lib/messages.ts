@@ -53,6 +53,7 @@ const AUTH_MESSAGES: Record<string, string> = {
     'Slack refuse le jeton d’application. Il commence par xapp- et porte connections:write.',
   slack_not_connected: 'Slack n’est pas connecté.',
   slack_unreachable: 'Slack ne répond pas. Réessayez dans un instant.',
+  slack_unavailable: 'Le compte rendu n’a pas pu partir vers Slack. Réessayez dans un instant.',
   slack_channel_not_found: 'Ce canal n’existe plus, ou Solen n’y est pas invité.',
   project_manager_required: 'Un projet garde toujours au moins un chef de projet.',
   already_member: 'Cette personne fait déjà partie du projet.',

@@ -232,6 +232,13 @@
       "when": 1798415586249,
       "tag": "0032_abandoned_stark_industries",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798533013887,
+      "tag": "0033_left_masque",
+      "breakpoints": true
     }
   ]
 }

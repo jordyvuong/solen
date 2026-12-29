@@ -63,24 +63,32 @@ function useLinkChannel(projectId: string) {
   })
 }
 
-/** The button of a project's channel and the list it opens. */
-export function ChannelPicker({
+/** The channels Solen sees, searchable, in a popover opened by `trigger`. */
+export function ChannelList({
   projectId,
-  channel: current,
+  selected,
   trigger,
   children,
+  onChoose,
+  onRemove,
+  note,
 }: {
   projectId: string
-  channel: ProjectSlack['channel']
+  /** The id of the channel ticked in the list. */
+  selected: string | undefined
   trigger: ReactElement
   children: ReactNode
+  onChoose: (channel: { id: string; name: string }) => void
+  /** Offers to unlink, when there is something to unlink. */
+  onRemove?: () => void
+  /** What choosing here does, under the list. */
+  note: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const channels = useQuery({ ...slackChannelsQuery(projectId), enabled: open })
-  const link = useLinkChannel(projectId)
-  const choose = (channel: ProjectSlack['channel']) => {
+  const close = (then: () => void) => {
     setOpen(false)
-    link.mutate(channel)
+    then()
   }
 
   return (
@@ -107,26 +115,51 @@ export function ChannelPicker({
                 <CommandItem
                   key={channel.id}
                   value={channel.name}
-                  data-checked={channel.id === current?.id}
-                  onSelect={() => choose({ id: channel.id, name: channel.name })}
+                  data-checked={channel.id === selected}
+                  onSelect={() => close(() => onChoose({ id: channel.id, name: channel.name }))}
                 >
                   # {channel.name}
                 </CommandItem>
               ))}
-              {current ? (
-                <CommandItem value="retirer le canal" onSelect={() => choose(null)}>
+              {onRemove ? (
+                <CommandItem value="retirer le canal" onSelect={() => close(onRemove)}>
                   Ne plus relier de canal
                 </CommandItem>
               ) : null}
             </CommandGroup>
           </CommandList>
         </Command>
-        <p className="border-t px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-          Les étapes du projet y sont annoncées, visibles de tout le canal. « Garder dans Solen » y
-          propose ce projet.
-        </p>
+        <p className="border-t px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">{note}</p>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** The button of a project's channel and the list it opens. */
+export function ChannelPicker({
+  projectId,
+  channel: current,
+  trigger,
+  children,
+}: {
+  projectId: string
+  channel: ProjectSlack['channel']
+  trigger: ReactElement
+  children: ReactNode
+}) {
+  const link = useLinkChannel(projectId)
+
+  return (
+    <ChannelList
+      projectId={projectId}
+      selected={current?.id}
+      trigger={trigger}
+      onChoose={(channel) => link.mutate(channel)}
+      onRemove={current ? () => link.mutate(null) : undefined}
+      note="Les étapes du projet y sont annoncées, visibles de tout le canal. « Garder dans Solen » y propose ce projet."
+    >
+      {children}
+    </ChannelList>
   )
 }
 

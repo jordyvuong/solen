@@ -190,3 +190,73 @@ export function slackStepMessage(title: string, projectName: string, url: string
     blocks: [section(`${line}  <${url}|Ouvrir>`)],
   }
 }
+
+/**
+ * The minutes of a meeting as the project channel reads them (ADR 0010, point 14): what
+ * was decided and what is left to do, never the notes.
+ */
+export interface SlackMinutes {
+  meetingTitle: string
+  projectName: string
+  /** ISO instant, told in the zone of the person who sends. */
+  startsAt: string
+  timeZone: string
+  decisions: string[]
+  actions: { body: string; assigneeName: string | null; dueDate: string | null }[]
+  url: string
+}
+
+const MINUTES_LINES = 10
+const MINUTES_LINE_MAX = 200
+/** Slack refuses a section over 3,000 characters: room is kept for the last line. */
+const SECTION_MAX = 2900
+
+/** A titled list that stays readable: the first lines, then how many are left. */
+function minutesList(title: string, lines: string[]) {
+  let text = `*${title}*`
+  let shown = 0
+  for (const line of lines.slice(0, MINUTES_LINES)) {
+    const next = `${text}\n• ${line}`
+    if (next.length > SECTION_MAX) break
+    text = next
+    shown += 1
+  }
+  const left = lines.length - shown
+  if (left > 0) text += `\n_et ${left} autre${left > 1 ? 's' : ''} dans Solen_`
+  return section(text)
+}
+
+export function slackMinutesMessage(minutes: SlackMinutes): SlackMessage {
+  const { decisions, actions } = minutes
+  const title = `Compte rendu : ${minutes.meetingTitle}`
+  const day = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: minutes.timeZone,
+  }).format(new Date(minutes.startsAt))
+  const due = (date: string) =>
+    new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+      new Date(`${date}T00:00:00Z`),
+    )
+  const line = (text: string) => escapeSlack(truncate(text, MINUTES_LINE_MAX))
+  const blocks: Record<string, unknown>[] = [
+    section(`*${escapeSlack(title)}*\n${escapeSlack(minutes.projectName)} · ${day}`),
+  ]
+  if (decisions.length > 0) blocks.push(minutesList('Décisions', decisions.map(line)))
+  if (actions.length > 0) {
+    blocks.push(
+      minutesList(
+        'Actions à faire',
+        actions.map((action) => {
+          const owner = action.assigneeName ? escapeSlack(action.assigneeName) : 'sans responsable'
+          const when = action.dueDate ? `, ${due(action.dueDate)}` : ''
+          return `${line(action.body)} · ${owner}${when}`
+        }),
+      ),
+    )
+  }
+  if (blocks.length === 1) blocks.push(section('Aucune décision ni action à faire.'))
+  blocks.push(openButton(minutes.url))
+  return { text: `${title} (${minutes.projectName})`, blocks }
+}
