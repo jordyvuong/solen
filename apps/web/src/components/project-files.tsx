@@ -125,9 +125,12 @@ export function FileIcon({
   )
 }
 
-/** The columns of a row: name, then (wide enough) who changed it, when, and its size. */
+/**
+ * The columns of a row: name, then (wide enough) who changed it, when, and its size. The row's
+ * background under the pointer is the whole line's, box and menu included: it is set on it.
+ */
 const ROW =
-  'group/row flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm outline-none hover:bg-foreground/4 focus-visible:bg-foreground/6 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/40'
+  'group/row flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/40'
 
 export interface RowActions {
   canEdit: boolean
@@ -227,14 +230,15 @@ export function ItemRow({
       aria-selected={select.checked}
       className={cn(
         !first && 'border-t',
-        select.checked && 'bg-primary/6',
-        dropTarget && 'bg-primary/8 ring-2 ring-primary/40 ring-inset',
+        !renaming && 'hover:bg-foreground/4 has-[button:focus-visible]:bg-foreground/6',
+        select.checked && 'bg-primary/6 hover:bg-primary/10',
+        dropTarget && 'bg-primary/8 ring-2 ring-primary/40 ring-inset hover:bg-primary/8',
       )}
     >
       {renaming ? (
         <div className="flex items-center">
           {box}
-          <div className={cn(ROW, 'hover:bg-transparent')}>
+          <div className={ROW}>
             {icon}
             <RenameField name={name} onDone={onRenamed} onCancel={onCancelRename} />
           </div>
@@ -397,7 +401,7 @@ export function FolderIcon({ folder }: { folder: ProjectFolder }) {
 export function UploadRow({ upload, first }: { upload: Upload; first: boolean }) {
   return (
     <li className={cn(!first && 'border-t')} aria-label={`Envoi de ${upload.name}`}>
-      <div className={cn(ROW, 'hover:bg-transparent')}>
+      <div className={ROW}>
         <FileIcon file={{ name: upload.name, contentType: '' }} className="opacity-60" />
         <span className="min-w-0 flex-1 truncate text-muted-foreground">{upload.name}</span>
         <span

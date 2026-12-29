@@ -964,6 +964,11 @@ test('files: folders, uploads, versions and the trash', async ({ page }) => {
   await expect(folder.getByRole('button', { name: /^maquette\.png/ })).toBeVisible()
   await expect(page.getByText('2 fichiers déposés')).toBeVisible()
 
+  // Under the pointer the whole line lights up, its box and its menu included.
+  const line = folder.getByRole('listitem').filter({ hasText: 'brief.txt' })
+  await line.hover()
+  await expect(line).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
   // A program is refused before it is sent: a dialog says which file and why.
   await picker.setInputFiles([
     { name: 'setup.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') },
@@ -1121,6 +1126,8 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await expect(page.getByText('Aucun cahier des charges')).toBeVisible()
   await page.getByRole('button', { name: 'Rédiger le cahier des charges' }).click()
   const editor = page.getByTestId('document-editor').locator('.bn-editor')
+  // The text sits on the page: a BlockNote update that renames its variables would box it.
+  await expect(editor).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(editor.getByText('Périmètre', { exact: true })).toBeVisible()
 
   // Typing under « Contexte » saves by itself.

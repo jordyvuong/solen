@@ -3,7 +3,6 @@ import { filterSuggestionItems, type BlockNoteEditor } from '@blocknote/core'
 import { fr } from '@blocknote/core/locales'
 import { withCollaboration } from '@blocknote/core/yjs'
 import {
-  BasicTextStyleButton,
   BlockTypeSelect,
   blockTypeSelectItems,
   FormattingToolbar,
@@ -151,11 +150,7 @@ function SelectionToolbar() {
   const select = items.findIndex((item) => item.key === 'blockTypeSelect')
   if (select >= 0) items[select] = <BlockTypeSelect key="blockTypeSelect" items={blockTypes} />
   after('blockTypeSelect', separator('separator-type'))
-  after(
-    'strikeStyleButton',
-    <BasicTextStyleButton key="codeStyleButton" basicTextStyle="code" />,
-    separator('separator-styles'),
-  )
+  after('codeStyleButton', separator('separator-styles'))
   items.push(separator('separator-comment'), <CommentButton key="commentButton" />)
   return <FormattingToolbar>{items}</FormattingToolbar>
 }
