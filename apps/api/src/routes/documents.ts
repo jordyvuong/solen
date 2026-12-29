@@ -7,11 +7,13 @@ import {
   specTemplate,
 } from '@repo/core'
 import { schema } from '@repo/db'
+import type { SlackJob } from '@repo/queue'
 import { and, eq } from 'drizzle-orm'
 import type { Response, Router } from 'express'
 import { z } from 'zod'
 import { HttpError, parseBody } from '../http/errors'
 import { loadProject } from '../http/projects'
+import type { SlackGateway } from '../slack/gateway'
 import { registerCommentRoutes } from './document-comments'
 import { registerVersionRoutes, type VersionContext } from './document-versions'
 
@@ -19,6 +21,9 @@ import { registerVersionRoutes, type VersionContext } from './document-versions'
 export interface DocumentContext extends VersionContext {
   /** Tells the organization's open tabs that a document changed. */
   publish: (organizationId: string, message: Record<string, unknown>) => void
+  /** Slack, for the minutes (ADR 0010); absent when the connector is not mounted. */
+  slack?: { gateway: SlackGateway; serverSecret: string }
+  enqueueSlack: (job: SlackJob) => Promise<void>
 }
 
 /** A document as the page gets it. */

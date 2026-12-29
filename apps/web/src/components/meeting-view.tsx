@@ -19,6 +19,7 @@ import { MeetingDialog } from '#components/meeting-dialog'
 import { MinutesDialog } from '#components/meeting-minutes-dialog'
 import { NextMeeting } from '#components/meeting-next'
 import { Agenda, Carried, Summary } from '#components/meeting-sections'
+import { SlackIcon } from '#components/icons'
 import { UserAvatar } from '#components/user-avatar'
 import { useLiveDocument } from '#lib/live-document'
 import { addNoteLine, withNoteItems } from '#lib/meeting-notes'
@@ -112,9 +113,11 @@ function Loaded({
     (title: string) => requests.update({ title }),
     (d, title) => ({ ...d, meeting: { ...d.meeting, title } }),
   )
-  /** Finishing: through the review of the minutes when people were there, else at once. */
+  /** Someone to mail them to, or a channel to publish them in. */
+  const sendable = detail.attendees.length > 0 || Boolean(detail.slack?.proposed)
+  /** Finishing: through the review of the minutes when they can go somewhere, else at once. */
   function finish() {
-    if (detail.attendees.length > 0) setMinutes('finish')
+    if (sendable) setMinutes('finish')
     else move.mutate({ status: 'done' })
   }
   const remove = useMeetingChange(projectId, meeting.id, requests.remove)
@@ -173,7 +176,7 @@ function Loaded({
               </Button>
             ) : meeting.status === 'live' ? (
               <Button size="sm" onClick={finish}>
-                {detail.attendees.length > 0 ? 'Terminer et envoyer' : 'Terminer la réunion'}
+                {sendable ? 'Terminer et envoyer' : 'Terminer la réunion'}
               </Button>
             ) : (
               <>
@@ -201,9 +204,11 @@ function Loaded({
                 {meeting.status === 'planned' ? (
                   <DropdownMenuItem onClick={finish}>Terminer sans démarrer</DropdownMenuItem>
                 ) : null}
-                {meeting.status === 'done' && detail.attendees.length > 0 ? (
+                {meeting.status === 'done' && (sendable || detail.slack?.canChoose) ? (
                   <DropdownMenuItem onClick={() => setMinutes('send')}>
-                    {meeting.minutesSentAt ? 'Renvoyer le compte rendu' : 'Envoyer le compte rendu'}
+                    {meeting.minutesSentAt || detail.slack?.publication
+                      ? 'Renvoyer le compte rendu'
+                      : 'Envoyer le compte rendu'}
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuSeparator />
@@ -239,6 +244,7 @@ function Loaded({
                   {meeting.location}
                 </span>
               ) : null}
+              <Publication slack={detail.slack} />
             </p>
             <Attendees projectId={projectId} detail={detail} />
           </div>
@@ -293,6 +299,24 @@ const sentLabel = (iso: string) =>
     hour: '2-digit',
     minute: '2-digit',
   })
+
+const PUBLICATION_LABEL = {
+  published: 'Publié dans',
+  pending: 'Publication en cours dans',
+  failed: 'Non publié dans',
+} as const
+
+/** The Slack channel the minutes went to, and how that went. */
+function Publication({ slack }: { slack: MeetingDetail['slack'] }) {
+  if (!slack?.publication) return null
+  const { state, channelName } = slack.publication
+  return (
+    <span className={cn('flex items-center gap-1', state === 'failed' && 'text-warning')}>
+      <SlackIcon className="size-3.5" />
+      {PUBLICATION_LABEL[state]} # {channelName}
+    </span>
+  )
+}
 
 /** "À venir", "En cours · 18 min", "À terminer" or "Terminée", read from the hours. */
 function StatusPill({ detail }: { detail: MeetingDetail }) {

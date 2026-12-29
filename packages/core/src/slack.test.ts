@@ -6,6 +6,7 @@ import {
   slackPermalink,
   slackText,
   slackGateMessage,
+  slackMinutesMessage,
 } from './slack'
 
 describe('slackText', () => {
@@ -76,5 +77,47 @@ describe('slackGateMessage', () => {
     const withdrawn = JSON.stringify(slackGateMessage({ ...notice, status: 'cancelled' }).blocks)
     expect(withdrawn).not.toContain('Critères')
     expect(withdrawn).not.toContain('Attendue')
+  })
+})
+
+describe('slackMinutesMessage', () => {
+  const minutes = {
+    meetingTitle: 'Point <hebdo>',
+    projectName: 'Visite Vincennes',
+    startsAt: '2026-12-03T09:00:00.000Z',
+    timeZone: 'Europe/Paris',
+    decisions: ['Recette maintenue <!channel>'],
+    actions: [
+      { body: 'Prêter les casques', assigneeName: 'Léa', dueDate: '2026-12-05' },
+      { body: 'Relancer le fournisseur', assigneeName: null, dueDate: null },
+    ],
+    url: 'https://solen.example/projets/p/comptes-rendus?reunion=m',
+  }
+
+  it('lists the decisions and the actions left, with who and when', () => {
+    const sent = JSON.stringify(slackMinutesMessage(minutes).blocks)
+    expect(sent).toContain('jeudi 3 décembre')
+    expect(sent).toContain('Prêter les casques · Léa, 5 déc.')
+    expect(sent).toContain('Relancer le fournisseur · sans responsable')
+    expect(sent).toContain(minutes.url)
+  })
+
+  it('escapes what people wrote: no markup, no one is called', () => {
+    const sent = JSON.stringify(slackMinutesMessage(minutes))
+    expect(sent).toContain('&lt;!channel&gt;')
+    expect(sent).not.toContain('<!channel>')
+  })
+
+  it('says how many lines are left out, and stays within a Slack section', () => {
+    const many = Array.from({ length: 50 }, (_, i) => `Décision ${i} ${'&'.repeat(480)}`)
+    const { blocks } = slackMinutesMessage({ ...minutes, decisions: many, actions: [] })
+    const text = (blocks[1] as { text: { text: string } }).text.text
+    expect(text.length).toBeLessThanOrEqual(3000)
+    expect(text).toMatch(/et 4\d autres dans Solen/)
+  })
+
+  it('says so when there is nothing to report', () => {
+    const { blocks } = slackMinutesMessage({ ...minutes, decisions: [], actions: [] })
+    expect(JSON.stringify(blocks)).toContain('Aucune décision ni action')
   })
 })

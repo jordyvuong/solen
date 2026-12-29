@@ -146,11 +146,34 @@ export const STORAGE_MIGRATION_JOB_OPTIONS = {
 
 const ids = { organizationId: z.string().min(1) }
 
-/** What happened; the worker reads the current state when it sends (ADR 0010). */
+/**
+ * What happened. For a step the worker reads the current state when it sends; minutes are
+ * what the sender reviewed, as for their e-mail (ADR 0010).
+ */
 export const slackJobSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('gate'), ...ids, gateId: z.uuid() }),
   z.object({ type: z.literal('phase-started'), ...ids, phaseId: z.uuid() }),
   z.object({ type: z.literal('project-closed'), ...ids, projectId: z.uuid() }),
+  z.object({
+    type: z.literal('minutes'),
+    ...ids,
+    meetingId: z.uuid(),
+    minutes: z.object({
+      meetingTitle: z.string(),
+      projectName: z.string(),
+      startsAt: z.string(),
+      timeZone: z.string(),
+      decisions: z.array(z.string()),
+      actions: z.array(
+        z.object({
+          body: z.string(),
+          assigneeName: z.string().nullable(),
+          dueDate: z.string().nullable(),
+        }),
+      ),
+      url: z.url(),
+    }),
+  }),
 ])
 export type SlackJob = z.infer<typeof slackJobSchema>
 
