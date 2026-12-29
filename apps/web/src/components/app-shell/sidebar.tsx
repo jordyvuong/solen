@@ -16,7 +16,6 @@ import { Plus, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import {
-  ApprovalIcon,
   BellIcon,
   BudgetIcon,
   CalendarIcon,
@@ -151,7 +150,6 @@ export function Sidebar({
           count={myOpenTasks}
           onNavigate={onNavigate}
         />
-        <Item collapsed={collapsed} icon={ApprovalIcon} label="Validations" />
         <Item
           collapsed={collapsed}
           icon={CalendarIcon}
