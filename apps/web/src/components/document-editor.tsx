@@ -264,9 +264,11 @@ export function DocumentEditor({
   )
   useEffect(publishOutline, [publishOutline])
 
+  // The callback, not `meeting`: callers build that object at each render.
+  const onItems = meeting?.onItems
   const publishItems = useCallback(
-    () => meeting?.onItems(noteItemsOf(editor.document as unknown as DocumentBlock[])),
-    [editor, meeting],
+    () => onItems?.(noteItemsOf(editor.document as unknown as DocumentBlock[])),
+    [editor, onItems],
   )
   useEffect(publishItems, [publishItems])
   const inMeeting = Boolean(meeting && canEdit)
