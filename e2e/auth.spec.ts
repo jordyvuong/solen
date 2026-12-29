@@ -29,6 +29,9 @@ const ines = {
 }
 const paul = { email: `paul.${run}@dupont.example` }
 
+/** The status the app shows (« Enregistré »): the editor has one too, only read aloud. */
+const appStatus = (page: Page) => page.locator('[role="status"]:not(.bn-live-announcer)')
+
 test.beforeAll(resetInstance)
 
 // The API serves the app with its Content-Security-Policy (apps/api/src/http/security-headers.ts):
@@ -1124,7 +1127,7 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await editor.getByText('Contexte', { exact: true }).click()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.type('Le site actuel est trop lent.')
-  await expect(page.getByRole('status')).toHaveText('Enregistré')
+  await expect(appStatus(page)).toHaveText('Enregistré')
   await page.reload()
   await expect(editor.getByText('Le site actuel est trop lent.')).toBeVisible()
 
@@ -1179,7 +1182,7 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await expect(editor.getByText('second')).toBeVisible()
   await expect(editor.locator('[data-content-type="codeBlock"]')).toHaveCount(0)
   await expect(editor.getByRole('cell', { name: 'Pas de validation' })).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('Enregistré')
+  await expect(appStatus(page)).toHaveText('Enregistré')
 
   // The text now read against version 1: what the paste added is marked, the list leads to it.
   const since = page.getByRole('link', { name: /modifications? depuis la v1/ })
@@ -1272,7 +1275,7 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await secondEditor.getByText('Objectifs', { exact: true }).click()
   await second.keyboard.press('ArrowDown')
   await second.keyboard.type('Charger en moins de deux secondes.')
-  await expect(second.getByRole('status')).toHaveText('Enregistré')
+  await expect(appStatus(second)).toHaveText('Enregistré')
   await expect(editor.getByText('Charger en moins de deux secondes.')).toBeVisible()
   // The bar says who else has it open (here, the same person in the other window).
   await expect(page.getByText('modifie aussi')).toBeVisible()
@@ -1303,7 +1306,7 @@ test('documents: the cahier des charges is written live, saved as you type, and 
   await editor.getByText('Livrables', { exact: true }).click()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.type('Une maquette.')
-  await expect(page.getByRole('status')).toHaveText('Enregistré')
+  await expect(appStatus(page)).toHaveText('Enregistré')
   await page.reload()
   await expect(editor.getByText('Une maquette.')).toBeVisible()
 
@@ -1353,7 +1356,7 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   const editor = page.getByTestId('document-editor').locator('.bn-editor')
   await editor.click()
   await page.keyboard.type('Le client veut tester les casques.')
-  await expect(page.getByRole('status')).toHaveText('Enregistré')
+  await expect(appStatus(page)).toHaveText('Enregistré')
 
   // Left alone, an open meeting stops rendering: an effect that feeds itself would not.
   await page.addInitScript(countCommits)
@@ -1376,7 +1379,7 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Actions' })).toHaveCount(0)
-  await expect(page.getByRole('status').first()).toHaveText('Enregistré')
+  await expect(appStatus(page)).toHaveText('Enregistré')
   await page.reload()
   await expect(editor.getByText('Réserver dix casques')).toBeVisible()
   await page.getByRole('heading', { name: 'Ordre du jour' }).click()
@@ -1385,7 +1388,7 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await page.getByRole('heading', { name: 'Ordre du jour' }).click()
   await page.keyboard.press('a')
   await page.keyboard.type('Préparer le procès-verbal')
-  await expect(page.getByRole('status').first()).toHaveText('Enregistré')
+  await expect(appStatus(page)).toHaveText('Enregistré')
   await page.getByRole('button', { name: 'Démarrer la réunion' }).click()
   await expect(page.getByText(/^En cours/).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Démarrer la réunion' })).toHaveCount(0)
@@ -1432,7 +1435,7 @@ test('meetings: planned, held, with a decision and an action that becomes a task
   await page.getByRole('button', { name: 'Proposée par' }).click()
   await page.getByRole('menuitemradio', { name: 'Claire Dupont' }).click()
   await expect(page.getByText('La recette est maintenue')).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('1 sur 1')
+  await expect(appStatus(page)).toHaveText('1 sur 1')
   await expect(page.getByRole('menuitemradio', { name: 'Claire Dupont' })).toBeHidden()
   await page.getByRole('button', { name: /Proposée par/ }).click()
   await page.getByRole('menuitemradio', { name: 'Tous' }).click()
