@@ -20,13 +20,15 @@ Le travail est découpé en PR utilisables seules : la connexion et « Garder da
 8. **La connexion qui reçoit les gestes vit dans l'API**, là où se trouvent les droits.
 9. **La personne qui agit dans Slack est retrouvée par son adresse e-mail**, parmi les membres actifs de l'organisation dont l'adresse est vérifiée. Être dans le canal ne donne aucun droit : sans droit d'écrire, la réponse n'est visible que par elle.
 
-10. **« Garder dans Solen »** (raccourci de message) : un message devient une **décision**, une **tâche** ou une **preuve** d'un critère. Le projet est proposé d'après le canal, le texte est repris et reste modifiable. Solen répond dans le fil. C'est un geste volontaire : aucune lecture automatique des canaux, aucune détection par IA.
+10. **« Garder dans Solen »** (raccourci de message) : un message devient une **décision**, une **tâche**, une **preuve** d'un critère ou un **point à l'ordre du jour** (point 16). Le projet est proposé d'après le canal, le texte est repris et reste modifiable. Solen répond dans le fil. C'est un geste volontaire : aucune lecture automatique des canaux, aucune détection par IA.
 11. **Ce qui est gardé est une copie** (texte, auteur, date, lien vers le message) : modifier ou effacer le message dans Slack ne change rien dans Solen. La corbeille et les droits de Solen s'appliquent.
 12. **Une décision peut naître hors d'une réunion** : elle appartient au projet et porte son origine (réunion ou Slack).
 13. **Qui peut garder** : les mêmes droits que dans l'application, appliqués à la personne retrouvée par son e-mail (point 9).
 
 14. **Le compte rendu part aussi dans un canal** (2026-12-29), au moment de l'envoi (ADR 0009, point 8) : une case « Publier aussi dans Slack », cochée quand un canal est proposé. Le message porte les décisions et les actions restant à faire, avec responsable et échéance, et un lien vers la réunion ; jamais les notes. Au-delà de dix lignes par liste, le reste est compté. Un message par réunion, réécrit au renvoi ; changer de canal en poste un nouveau et laisse l'ancien. Contrairement aux étapes, le message est celui que l'expéditeur a relu, comme pour l'e-mail : le worker ne relit pas la réunion. La réunion dit si la publication a réussi (`slack_minutes_message`).
 15. **Le canal se choisit à l'envoi**, pas dans un réglage : celui du projet par défaut. Un autre canal choisi est reproposé aux réunions suivantes de la même série (un point hebdo et un comité de pilotage n'ont pas le même public). Comme pour le canal du projet (point 3), seuls le chef de projet et un administrateur en choisissent un autre ; qui peut envoyer le compte rendu publie dans le canal proposé.
+
+16. **Un message prépare la prochaine réunion** (2026-12-29). « Point à l'ordre du jour » propose les réunions en cours ou à venir du projet, la prochaine d'abord ; une réunion planifiée restée dans le passé n'en est pas une. Sans réunion à venir, Solen dit d'en planifier une : il n'en crée pas. Le point garde le lien vers le message (copie, point 11), y compris quand il est reporté à la réunion suivante de la série (ADR 0009, point 7). Les heures sont dites dans le fuseau du profil Slack de la personne.
 
 ## Ce qui a été écarté
 

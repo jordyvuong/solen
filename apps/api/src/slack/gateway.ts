@@ -5,7 +5,7 @@ import { WebClient } from '@slack/web-api'
 export interface SlackApi {
   authTest(): Promise<{ teamId: string; teamName: string }>
   channels(): Promise<{ id: string; name: string; private: boolean }[]>
-  user(id: string): Promise<{ email: string | null; name: string }>
+  user(id: string): Promise<{ email: string | null; name: string; timeZone: string | null }>
   openView(triggerId: string, view: SlackView): Promise<void>
   updateView(viewId: string, view: SlackView): Promise<void>
   reply(channelId: string, threadTs: string, text: string): Promise<void>
@@ -69,6 +69,7 @@ export function createSlackGateway(): SlackGateway {
           return {
             email: user?.profile?.email ?? null,
             name: user?.profile?.real_name || user?.profile?.display_name || user?.name || '',
+            timeZone: user?.tz ?? null,
           }
         },
         async openView(triggerId, view) {

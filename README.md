@@ -21,7 +21,7 @@ Solen est encore avant la 1.0 : la dernière version et ses notes sont dans les 
 - **Cahier des charges** : édité à plusieurs en direct, commenté, validé et conservé en versions que l'on peut comparer.
 - **Comptes rendus** : réunions avec ordre du jour, notes en direct, décisions et actions qui deviennent des tâches, compte rendu envoyé par e-mail ; réunions récurrentes et page des décisions du projet.
 - **Fichiers** : dossiers, versions, aperçu, antivirus (ClamAV) à chaque dépôt, rangés sur le disque du serveur, un stockage compatible S3 ou un partage WebDAV, au choix de chaque organisation.
-- **Slack** : un canal par projet où les étapes sont annoncées, les comptes rendus publiés dans le canal de votre choix, et un message gardé dans Solen comme décision, tâche ou preuve. Sans adresse publique à ouvrir.
+- **Slack** : un canal par projet où les étapes sont annoncées, les comptes rendus publiés dans le canal de votre choix, et un message gardé dans Solen comme décision, tâche, preuve ou point de la prochaine réunion. Sans adresse publique à ouvrir.
 - **Mises à jour** : les administrateurs sont prévenus des nouvelles versions, et chacun voit les nouveautés de la sienne.
 
 À venir : GitHub et Pennylane, budget et achats, invités externes, import depuis Notion, Trello, Asana ou un CSV.

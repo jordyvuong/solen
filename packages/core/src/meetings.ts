@@ -70,6 +70,20 @@ export function meetingMoment(
   return now < meeting.startsAt ? 'upcoming' : 'due'
 }
 
+/**
+ * The meetings whose agenda can still take a point, the next one first: under way, or
+ * planned and not over. A planned meeting left in the past is not the next one.
+ */
+export function meetingsToPrepare<
+  T extends { status: MeetingStatus; startsAt: Date; endsAt: Date; startedAt: Date | null },
+>(meetings: readonly T[], now: Date): T[] {
+  return meetings
+    .filter((meeting) =>
+      meeting.status === 'planned' ? meeting.endsAt > now : meetingMoment(meeting, now) === 'live',
+    )
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+}
+
 /** Whole minutes since the meeting started (never negative). */
 export function elapsedMinutes(startsAt: Date, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - startsAt.getTime()) / 60_000))

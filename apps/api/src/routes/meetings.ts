@@ -327,6 +327,12 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
         presenterId: row.presenterId,
         presenterName: person(row.presenterId)?.name ?? null,
         done: row.done,
+        /** The Slack message it was kept from. */
+        source: row.source && {
+          permalink: row.source.permalink,
+          channelName: row.source.channelName,
+          authorName: row.source.authorName,
+        },
       })),
       decisions: decisionRows.map((row) => ({
         id: row.id,
@@ -996,6 +1002,7 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
             position: index + 1,
             title: item.title,
             presenterId: stillThere(item.presenterId) ? item.presenterId : null,
+            source: item.source,
           })),
         )
       }
