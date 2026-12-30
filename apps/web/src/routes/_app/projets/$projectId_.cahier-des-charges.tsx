@@ -112,7 +112,7 @@ function SpecPage() {
   const { data: spec } = useQuery(specQuery(projectId))
   const { data: project } = useQuery(projectQuery(projectId))
   const [outline, setOutline] = useState<OutlineItem[]>([])
-  const { live, synced, state, collaborators } = useLiveDocument(spec?.document?.id)
+  const { live, synced, state, sending, collaborators } = useLiveDocument(spec?.document?.id)
 
   // Comments: the box being written, the discussion lit up (text and column answer each
   // other), and where the passages are in the text now.
@@ -269,7 +269,7 @@ function SpecPage() {
         {versions ? (
           <>
             <CompareButton projectId={projectId} data={versions} />
-            <RequestValidation projectId={projectId} data={versions} saving={state === 'saving'} />
+            <RequestValidation projectId={projectId} data={versions} saving={sending} />
           </>
         ) : null}
       </div>
