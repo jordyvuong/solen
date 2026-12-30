@@ -1,0 +1,21 @@
+# 0012 — Sauvegarder et restaurer
+
+Date : 2026-12-30. Statut : accepté.
+
+## Contexte
+
+Solen s'installe chez ses utilisateurs, qui portent seuls leurs données. Le guide ne donnait qu'une commande `pg_dump` et le nom d'un volume, sans dire comment restaurer. Le cahier des charges vise plus loin (archivage continu, stockage externe immuable, test de restauration automatique) ; la première marche est une restauration qui fonctionne, prouvée par un test.
+
+## Décision
+
+- **Deux scripts à lancer sur le serveur**, `deploy/backup.sh` et `deploy/restore.sh`. Ils ne demandent que Docker, et le service `files` du compose : aucune image de plus, `pg_dump` est toujours à la version du serveur de base.
+- **Une archive unique** : la base (format `pg_dump -Fc`), les fichiers du volume, un manifeste (format, date, empreinte de `BETTER_AUTH_SECRET`).
+- **Solen s'arrête pendant la copie.** Les fichiers sont rangés par nom de projet et de dossier : un renommage entre la copie de la base et celle des fichiers les ferait diverger. Quelques secondes à quelques minutes, la nuit, pour une petite équipe.
+- **`deploy/.env` n'est pas dans l'archive**, qui n'est pas chiffrée : la clé qui ouvre les secrets ne voyage pas avec eux. La restauration signale une clé différente.
+- **La restauration ne détruit rien avant d'avoir tout lu** : la base est rechargée à côté de l'actuelle et les fichiers extraits à part ; le remplacement vient ensuite. Solen reste arrêté, `docker compose up -d` applique les migrations avant de le relancer.
+
+## Conséquences
+
+- `.github/scripts/backup.test.sh`, lancé par la CI, sauvegarde et restaure une installation jetable, y compris sur un serveur vide et avec une archive abîmée.
+- Les fichiers gardés sur S3 ou WebDAV ne sont pas copiés ; la sauvegarde le dit.
+- Restent à faire : sauvegarde planifiée par Solen, envoi chiffré vers un stockage externe, alerte en cas d'échec, état visible dans l'administration. L'export des données dans des formats ouverts est un autre besoin.

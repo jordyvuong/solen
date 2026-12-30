@@ -126,6 +126,18 @@ services:
       retries: 30
     networks: [internal]
 
+  # Outil de deploy/backup.sh et deploy/restore.sh : lit et remplace les fichiers des projets.
+  # Jamais démarré avec le reste (profil « tools »).
+  files:
+    image: postgres:18-alpine
+    profiles: [tools]
+    network_mode: none
+    environment:
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-}
+    volumes:
+      - storage:/data/storage
+
 networks:
   # Caddy, l'API et le worker : seul Caddy publie des ports, les autres y gagnent l'accès
   # sortant (SMTP, fournisseurs de connexion, S3, WebDAV).

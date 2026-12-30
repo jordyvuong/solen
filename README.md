@@ -23,6 +23,7 @@ Solen est encore avant la 1.0 : la dernière version et ses notes sont dans les 
 - **Fichiers** : dossiers, versions, aperçu, antivirus (ClamAV) à chaque dépôt, rangés sur le disque du serveur, un stockage compatible S3 ou un partage WebDAV, au choix de chaque organisation.
 - **Slack** : un canal par projet où les étapes sont annoncées, les comptes rendus publiés dans le canal de votre choix, et un message gardé dans Solen comme décision, tâche, preuve ou point de la prochaine réunion. Sans adresse publique à ouvrir.
 - **Mises à jour** : les administrateurs sont prévenus des nouvelles versions, et chacun voit les nouveautés de la sienne.
+- **Sauvegarde** : une commande réunit la base et les fichiers dans une archive, une autre la [restaure](docs/installation.md#sauvegarder-et-restaurer), y compris sur un serveur neuf.
 
 À venir : GitHub et Pennylane, budget et achats, invités externes, import depuis Notion, Trello, Asana ou un CSV.
 
@@ -57,7 +58,7 @@ Le dépôt est un monorepo pnpm : `apps/web` (React), `apps/api` (Express), `app
 ## Documentation
 
 - [Architecture](docs/architecture.md) : les paquets, le chemin d'une requête, le temps réel, les tests.
-- [Décisions d'architecture](docs/adr/) : un fichier par décision (comptes, sécurité, projets, validations, tâches, fichiers, stockage, documents, comptes rendus, Slack, mises à jour).
+- [Décisions d'architecture](docs/adr/) : un fichier par décision (comptes, sécurité, projets, validations, tâches, fichiers, stockage, documents, comptes rendus, Slack, mises à jour, sauvegardes).
 - [Installation](docs/installation.md) et [publication des versions](docs/publication.md).
 - [DESIGN.md](DESIGN.md) : le style visuel.
 - [CONTRIBUTING.md](CONTRIBUTING.md) : branches, commits, versions, notes de version en français.
