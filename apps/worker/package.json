@@ -15,7 +15,7 @@
     "@repo/queue": "workspace:*",
     "@repo/storage": "workspace:*",
     "@slack/web-api": "8.10.0",
-    "bullmq": "^6.9.0",
+    "bullmq": "^6.9.1",
     "nodemailer": "^10.6.10",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
