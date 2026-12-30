@@ -38,7 +38,7 @@ Au premier démarrage, l'antivirus télécharge ses signatures (quelques minutes
 
 Solen prévient les administrateurs dans l'application (Paramètres → Mises à jour) : une fois par jour au plus, il demande à GitHub les versions publiées, sans rien envoyer de votre installation (GitHub voit l'adresse du serveur). `UPDATE_CHECK=false` dans `deploy/.env` coupe cette vérification ; suivez alors le [flux des versions](https://github.com/jordyvuong/solen/releases.atom).
 
-Lisez les notes, en particulier « BREAKING CHANGES », et [sauvegardez](#sauvegarder) avant de mettre à jour. Avant la 1.0, une nouvelle version mineure peut casser la compatibilité : fixez-en une (`SOLEN_VERSION=0.4`) plutôt que `latest`, pour ne changer que quand vous le décidez.
+Lisez les notes, en particulier « BREAKING CHANGES », et [sauvegardez](#sauvegarder-et-restaurer) avant de mettre à jour. Avant la 1.0, une nouvelle version mineure peut casser la compatibilité : fixez-en une (`SOLEN_VERSION=0.4`) plutôt que `latest`, pour ne changer que quand vous le décidez.
 
 Choisissez la version dans `deploy/.env` (`SOLEN_VERSION`), puis :
 
@@ -49,15 +49,41 @@ docker compose -f deploy/docker-compose.yml up -d
 
 Les migrations de la base s'appliquent d'elles-mêmes avant le redémarrage de l'API.
 
-## Sauvegarder
+## Sauvegarder et restaurer
 
-Trois choses, à copier ailleurs que sur ce serveur :
+```sh
+sh deploy/backup.sh
+```
 
-1. La **base Postgres** : `docker compose -f deploy/docker-compose.yml exec -T postgres pg_dump -U solen solen > solen.sql`.
-2. Le volume **`solen_storage`**, qui contient les fichiers des projets (arborescence lisible : `projets/<code> <nom>/…`). Inutile si vous les rangez sur S3 ou WebDAV (Paramètres → Stockage).
-3. Le fichier **`deploy/.env`**, surtout `BETTER_AUTH_SECRET` : sans lui, les secrets chiffrés en base (clés S3, mots de passe WebDAV) deviennent illisibles et il faut les ressaisir.
+La commande écrit une archive `deploy/backups/solen-<date>-<heure>.tar` (heure UTC) avec la **base** et les **fichiers des projets**. Pour l'écrire ailleurs : `sh deploy/backup.sh /mnt/sauvegardes`. Solen s'arrête le temps de la copie, pour que les fichiers correspondent à la base, puis redémarre. Prévoyez une place libre d'au moins deux fois la taille des fichiers.
 
-Les sauvegardes automatiques et l'alerte en cas d'échec sont prévues plus tard (cahier des charges, « Sauvegardes »).
+L'archive ne contient pas :
+
+- **`deploy/.env`**, à copier à part, surtout `BETTER_AUTH_SECRET` : sans lui, les secrets gardés en base (clés S3, mots de passe WebDAV, jetons Slack, double authentification) sont illisibles ;
+- les fichiers rangés sur **S3 ou WebDAV** (Paramètres → Stockage) : sauvegardez-les chez ce fournisseur.
+
+Elle n'est **pas chiffrée** et contient toutes vos données : copiez-la hors de ce serveur, à un endroit protégé. Une sauvegarde qui reste sur la même machine disparaît avec elle.
+
+Chaque nuit à 3 h, en gardant 30 jours (`crontab -e`, avec le chemin de votre dossier) :
+
+```cron
+0 3 * * * cd /opt/solen && sh deploy/backup.sh >> backup.log 2>&1 && find deploy/backups -name 'solen-*.tar' -mtime +30 -delete
+```
+
+La copie hors du serveur reste à votre charge ; l'envoi automatique et l'alerte en cas d'échec sont prévus plus tard.
+
+### Restaurer
+
+La restauration **remplace** la base et les fichiers actuels par ceux de l'archive. Elle demande confirmation (`--yes` pour s'en passer), vérifie l'archive avant de toucher à quoi que ce soit, et laisse Solen arrêté.
+
+```sh
+sh deploy/restore.sh /chemin/solen-20270101-030000.tar
+docker compose -f deploy/docker-compose.yml up -d
+```
+
+Sur un **nouveau serveur** : clonez le dépôt, remettez votre copie de `deploy/.env` (avec la même `SOLEN_VERSION`, ou une plus récente), puis lancez ces deux commandes. Au démarrage, la base est mise à jour si la version installée est plus récente que la sauvegarde. Une archive ne se restaure pas dans une version plus ancienne que la sienne.
+
+Essayez une restauration de temps en temps, sur une autre machine : c'est le seul moyen de savoir que vos sauvegardes servent.
 
 ## Derrière Apache ou Nginx
 

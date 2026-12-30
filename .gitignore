@@ -176,3 +176,6 @@ Thumbs.db
 
 # Local file storage (storage driver "local" in development)
 /storage/
+
+# Archives made by deploy/backup.sh (the whole database and every file).
+/deploy/backups/
