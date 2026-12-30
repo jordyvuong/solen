@@ -278,11 +278,13 @@
   }
 }
 
-/* Éditeur de documents (BlockNote) : posé sur le fond de la page, aux couleurs et à la police du thème. */
+/* Éditeur de documents (BlockNote) : posé sur le fond de la page, aux couleurs et à la police du
+ * thème. Ces noms de variables sont ceux de BlockNote 0.58 : un autre nom est ignoré sans bruit
+ * (le parcours « documents » vérifie le fond). */
 .bn-container.bn-shadcn[data-color-scheme] {
-  --bn-colors-editor-background: transparent;
-  --bn-colors-editor-text: var(--foreground);
-  --bn-font-family: var(--font-sans);
+  --bn-editor-background: transparent;
+  --bn-editor-color: var(--foreground);
+  --bn-font-family-default: var(--font-sans);
 }
 /* Tableaux de l'éditeur : le trait fin du thème, pas le gris clair par défaut de BlockNote. */
 /* The passages comments are about (lib/comment-marks.ts): lit up in the text, stronger
