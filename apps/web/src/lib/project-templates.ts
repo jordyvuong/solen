@@ -14,24 +14,19 @@ export interface ProjectTemplate {
 export const TEMPLATES: ProjectTemplate[] = [
   {
     id: 'immersive',
-    name: 'Installation immersive',
+    name: 'Projet client',
     phases: [
       { name: 'Cadrage', weeks: 2, criteria: ['Besoins validés par le client', 'Planning validé'] },
+      { name: 'Conception', weeks: 3, criteria: ['Proposition validée par le client'] },
       {
-        name: 'Conception',
-        weeks: 3,
-        criteria: ['Maquettes validées par le client', 'Scénario validé'],
-      },
-      {
-        name: 'Production',
+        name: 'Réalisation',
         weeks: 4,
-        criteria: ['Contenus produits et exportés', 'Recette interne sans bloquant'],
+        criteria: ['Travaux terminés', 'Vérification interne sans bloquant'],
       },
-      { name: 'Recette', weeks: 1, criteria: ['Recette passée avec le client'] },
       {
         name: 'Livraison',
         weeks: 1,
-        criteria: ['Installation terminée sur site', 'Procès-verbal de livraison signé'],
+        criteria: ['Livrables remis au client', 'Procès-verbal de livraison signé'],
       },
     ],
   },
