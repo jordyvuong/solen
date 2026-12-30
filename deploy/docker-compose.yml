@@ -78,7 +78,7 @@ services:
     networks: [internal]
 
   postgres:
-    image: postgres:19-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-solen}
@@ -129,7 +129,7 @@ services:
   # Outil de deploy/backup.sh et deploy/restore.sh : lit et remplace les fichiers des projets.
   # Jamais démarré avec le reste (profil « tools »).
   files:
-    image: postgres:19-alpine
+    image: postgres:18-alpine
     profiles: [tools]
     network_mode: none
     environment:
