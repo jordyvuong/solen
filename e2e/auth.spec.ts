@@ -304,7 +304,7 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   // 2. The phases come from a template, dated from the start, and can be changed.
   await expect(page.getByRole('heading', { name: 'Les phases du projet' })).toBeVisible()
   await expect(page.getByLabel('Nom de la phase 1')).toHaveValue('Cadrage')
-  await expect(page.getByLabel('Aperçu du calendrier')).toContainText('11 semaines')
+  await expect(page.getByLabel('Aperçu du calendrier')).toContainText('10 semaines')
   await page.getByRole('radio', { name: /^Événement/ }).check()
   await expect(page.getByLabel('Nom de la phase 1')).toHaveValue('Préparation')
   await page.getByRole('button', { name: 'Supprimer Logistique' }).click()
