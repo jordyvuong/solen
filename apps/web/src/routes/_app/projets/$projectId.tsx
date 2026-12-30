@@ -1,6 +1,7 @@
 import {
   canEditProject,
   canEditTasks,
+  canExportProject,
   isReadOnly,
   PROJECT_COVER_COUNT,
   type PhaseStatus,
@@ -41,6 +42,7 @@ import { ProjectProgress } from '#components/project-progress'
 import { ProjectTeam } from '#components/project-team'
 import { useTrashProject } from '#components/trash-project'
 import { api, ApiError } from '#lib/api'
+import { exportProject } from '#lib/export'
 import { useProjectChange } from '#lib/project-change'
 import { TEMPLATES } from '#lib/project-templates'
 import {
@@ -90,9 +92,10 @@ function ProjectPage() {
   if (error instanceof ApiError && error.status === 404) return <ProjectNotFound />
   if (!project) return null
 
-  const canEdit =
-    canEditProject({ orgRole: me.role ?? 'member', projectRole: project.myRole }) &&
-    !isReadOnly(project.status)
+  const access = { orgRole: me.role ?? 'member', projectRole: project.myRole }
+  const canEdit = canEditProject(access) && !isReadOnly(project.status)
+  // A closed project is read-only, and can still be taken out.
+  const canExport = canExportProject(access)
   const managers = project.members.filter((member) => member.role === 'project_manager')
   const dates = formatRange(project.startDate, project.endDate, '→')
   const panel = canEdit ? modifier : undefined
@@ -148,7 +151,7 @@ function ProjectPage() {
               Partager
               <SoonTag className="ml-0" />
             </Button>
-            {canEdit ? (
+            {canExport ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={<Button variant="outline" size="icon" aria-label="Plus d’actions" />}
@@ -157,17 +160,28 @@ function ProjectPage() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
                   <DropdownMenuGroup>
-                    <DropdownMenuItem onClick={() => openPanel('projet')}>
-                      Modifier le projet
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => openPanel('phases')}>
-                      Modifier les phases
+                    {canEdit ? (
+                      <>
+                        <DropdownMenuItem onClick={() => openPanel('projet')}>
+                          Modifier le projet
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openPanel('phases')}>
+                          Modifier les phases
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                    <DropdownMenuItem onClick={() => exportProject(project.id)}>
+                      Exporter le projet
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="destructive" onClick={() => trash.ask(project)}>
-                    Mettre à la corbeille
-                  </DropdownMenuItem>
+                  {canEdit ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onClick={() => trash.ask(project)}>
+                        Mettre à la corbeille
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}

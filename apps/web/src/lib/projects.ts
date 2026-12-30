@@ -175,12 +175,7 @@ export const organizationMembersQuery = (organizationId: string) =>
     },
   })
 
-export const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
-  project_manager: 'Chef de projet',
-  approver: 'Valideur',
-  contributor: 'Contributeur',
-  guest: 'Invité',
-}
+export { PROJECT_ROLE_LABELS } from '@repo/core'
 
 export const PROJECT_ROLE_HINTS: Record<ProjectRole, string> = {
   project_manager: 'Gère les phases, l’équipe et le budget',
@@ -189,13 +184,7 @@ export const PROJECT_ROLE_HINTS: Record<ProjectRole, string> = {
   guest: 'Client ou prestataire : consulte et commente',
 }
 
-export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
-  draft: 'Brouillon',
-  approved: 'Validé',
-  in_progress: 'En cours',
-  acceptance: 'Recette',
-  closed: 'Clôturé',
-}
+export { PROJECT_STATUS_LABELS } from '@repo/core'
 
 /** Phase colors, by position: the same in the creation screen, the timeline and the calendar. */
 const PHASE_COLORS = ['#3B82F6', '#8B5CF6', '#F59E0B', '#22C55E', '#38BDF8', '#F43F5E', '#EAB308']

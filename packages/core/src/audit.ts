@@ -27,6 +27,8 @@ export const AUDIT_ACTIONS = [
   'project.trashed',
   'project.restored',
   'project.purged',
+  // The whole project taken out of Solen as an archive.
+  'project.exported',
   'project.started',
   'project.closed',
   'gate.requested',

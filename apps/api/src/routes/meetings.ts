@@ -28,6 +28,7 @@ import { HttpError, parseBody } from '../http/errors'
 import { loadProject } from '../http/projects'
 import { sessionOf } from '../http/session'
 import { insertTasks } from '../http/tasks'
+import { knownZone } from '../http/time-zone'
 import { markMinutesNotQueued, minutesSlack, recordMinutesRequest } from '../slack/minutes'
 import { createSlackApi } from '../slack/stored'
 import type { DocumentContext } from './documents'
@@ -647,16 +648,6 @@ export function registerMeetingRoutes(router: Router, context: DocumentContext) 
   })
 
   /** A zone the runtime knows, else UTC: the hours of the e-mail are told in the sender's. */
-  const knownZone = (zone: string | undefined) => {
-    try {
-      return zone
-        ? new Intl.DateTimeFormat('fr-FR', { timeZone: zone }).resolvedOptions().timeZone
-        : 'UTC'
-    } catch {
-      return 'UTC'
-    }
-  }
-
   router.post('/:projectId/meetings/:meetingId/status', async (req, res) => {
     const body = parseBody(z.object({ status: z.enum(MEETING_STATUSES) }), req.body)
     const { s, project, meeting } = await writableMeeting(

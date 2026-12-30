@@ -34,6 +34,7 @@ import type { Request, Response, Router } from 'express'
 import { z } from 'zod'
 import type { AuditLogger } from '../audit'
 import type { Audited, Tx } from '../http/audited'
+import { contentDisposition } from '../http/content-disposition'
 import { HttpError, parseBody } from '../http/errors'
 import { loadProject, type Scope } from '../http/projects'
 import { sessionOf } from '../http/session'
@@ -1489,10 +1490,4 @@ function folderKey(
 function mediaType(declared: string | undefined) {
   const type = declared?.split(';')[0]?.trim().toLowerCase()
   return type && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(type) ? type : 'application/octet-stream'
-}
-
-/** `attachment; filename="devis.pdf"; filename*=UTF-8''devis%20%C3%A9t%C3%A9.pdf` */
-function contentDisposition(kind: 'inline' | 'attachment', fileName: string) {
-  const ascii = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')
-  return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`
 }

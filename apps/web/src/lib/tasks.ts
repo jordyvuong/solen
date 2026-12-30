@@ -135,12 +135,7 @@ export async function copyTaskLink(projectId: string, key: string) {
 /** A task shown before the API answers: no link, no detail until it has its real id. */
 export const isPendingTask = (task: { id: string }) => task.id.startsWith('pending-')
 
-export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: 'À faire',
-  in_progress: 'En cours',
-  in_review: 'En revue',
-  done: 'Terminé',
-}
+export { TASK_STATUS_LABELS } from '@repo/core'
 
 /** The flag colour of each priority on cards and rows. */
 export const PRIORITY_FLAG: Record<TaskPriority, string | null> = {
@@ -151,13 +146,7 @@ export const PRIORITY_FLAG: Record<TaskPriority, string | null> = {
   urgent: 'text-destructive',
 }
 
-export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
-  none: 'Aucune',
-  low: 'Basse',
-  medium: 'Moyenne',
-  high: 'Haute',
-  urgent: 'Urgente',
-}
+export { TASK_PRIORITY_LABELS } from '@repo/core'
 
 // Label colours: a few tints, picked from the label's text so a
 // label keeps its colour everywhere. Reservations stand out in amber.

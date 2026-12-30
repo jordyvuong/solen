@@ -382,6 +382,12 @@ test('projects: created in three steps, then the team changes live', async ({ pa
   await expect(details).toBeHidden()
   await expect(page.getByText('Agence Martin et Fils ·')).toBeVisible()
 
+  // The whole project leaves as one archive, from the same menu.
+  await page.getByRole('button', { name: 'Plus d’actions' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: 'Exporter le projet' }).click()
+  expect((await download).suggestedFilename()).toMatch(/\(export \d{4}-\d{2}-\d{2}\)\.zip$/)
+
   // So do the phases: renamed, deleted after a confirmation.
   await page.getByRole('button', { name: 'Plus d’actions' }).click()
   await page.getByRole('menuitem', { name: 'Modifier les phases' }).click()

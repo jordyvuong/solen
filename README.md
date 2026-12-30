@@ -24,6 +24,7 @@ Solen est encore avant la 1.0 : la dernière version et ses notes sont dans les 
 - **Slack** : un canal par projet où les étapes sont annoncées, les comptes rendus publiés dans le canal de votre choix, et un message gardé dans Solen comme décision, tâche, preuve ou point de la prochaine réunion. Sans adresse publique à ouvrir.
 - **Mises à jour** : les administrateurs sont prévenus des nouvelles versions, et chacun voit les nouveautés de la sienne.
 - **Sauvegarde** : une commande réunit la base et les fichiers dans une archive, une autre la [restaure](docs/installation.md#sauvegarder-et-restaurer), y compris sur un serveur neuf.
+- **Export d'un projet** : une archive lisible sans Solen (fichiers, documents et comptes rendus en Markdown, tâches et décisions en CSV).
 
 À venir : GitHub et Pennylane, budget et achats, invités externes, import depuis Notion, Trello, Asana ou un CSV.
 
