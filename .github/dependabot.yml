@@ -4,6 +4,8 @@
 #
 # The Node major version (image, @types/node) follows the LTS chosen in .nvmrc: moving
 # to the next one is a decision of its own, not a weekly update.
+# The PostgreSQL major version is a decision of its own too: an existing database must be
+# dumped and restored to move to the next one.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -59,6 +61,9 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
     groups:
       services:
         applies-to: version-updates
