@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/jordyvuong/solen/compare/v0.5.0...v0.6.0) (2026-12-31)
+
+
+### Nouveautés
+
+* deux commandes sauvegardent la base et les fichiers d'une installation, et les restaurent ([#38](https://github.com/jordyvuong/solen/issues/38)) ([3472e5d](https://github.com/jordyvuong/solen/commit/3472e5dc2c8f4fc997cf9b725c1dff73e0d8b8e6))
+* le compte rendu d'une réunion peut être publié dans un canal Slack ([#34](https://github.com/jordyvuong/solen/issues/34)) ([e86098f](https://github.com/jordyvuong/solen/commit/e86098f6e88778b177654744e184e1d11797b516))
+* un message Slack peut être gardé comme point à l'ordre du jour de la prochaine réunion ([#35](https://github.com/jordyvuong/solen/issues/35)) ([1dadd17](https://github.com/jordyvuong/solen/commit/1dadd174f886428ec792d6928a867a2ebeeb9754))
+* un projet s’exporte en une archive lisible sans Solen : fichiers, documents, comptes rendus, tâches et décisions ([#43](https://github.com/jordyvuong/solen/issues/43)) ([0a2b695](https://github.com/jordyvuong/solen/commit/0a2b695d7262e34ae4e561f1d1208bd2c11eab38))
+
+
+### Corrections
+
+* « Enregistré » s'affiche deux secondes après la dernière frappe, sans clignoter pendant la saisie ([#36](https://github.com/jordyvuong/solen/issues/36)) ([e0b3f86](https://github.com/jordyvuong/solen/commit/e0b3f86ac3002badd9467fdb68d95c2cecec9293))
+* l'éditeur retrouve son apparence dans les comptes rendus et le cahier des charges, et toute la ligne d'un fichier s'allume au survol ([#37](https://github.com/jordyvuong/solen/issues/37)) ([55d8b8c](https://github.com/jordyvuong/solen/commit/55d8b8c6e4b6e313303562d3e14659737b943c45))
+* la page d'une réunion ne s'actualise plus en boucle ([#32](https://github.com/jordyvuong/solen/issues/32)) ([cbdbad4](https://github.com/jordyvuong/solen/commit/cbdbad4f16a54363c8b62c6d0f74ac800f939ee4))
+* le modèle « Installation immersive » devient « Projet client », sans phase de recette en double ([#42](https://github.com/jordyvuong/solen/issues/42)) ([65ad274](https://github.com/jordyvuong/solen/commit/65ad274bd15832d2ef8d0454ac094eaf88b4a47b))
+
 ## [0.5.0](https://github.com/jordyvuong/solen/compare/v0.4.0...v0.5.0) (2026-12-28)
 
 
