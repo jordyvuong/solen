@@ -1,6 +1,7 @@
 import { DEFAULT_FILE_MAX_MB } from '@repo/core'
 import type { Scanner } from '@repo/storage'
 import { registerCalendar } from './calendar'
+import { registerExportRoutes } from './export'
 import { registerFileRoutes } from './files'
 import { registerHome } from './home'
 import {
@@ -922,6 +923,9 @@ export function projectsRouter({
   }
   registerDocumentRoutes(router, documents)
   registerMeetingRoutes(router, documents)
+  if (storages) {
+    registerExportRoutes(router, { db, storages, scope, audited, liveDocument })
+  }
   if (storages && scanner) {
     registerFileRoutes(router, {
       db,

@@ -10,12 +10,14 @@ import {
   CommandShortcut,
 } from '@repo/ui/components/command'
 import { useQuery } from '@tanstack/react-query'
+import { exportProject } from '#lib/export'
 import { shortcutLabel } from '#lib/shortcuts'
 import { canEditDocuments, canEditTasks, isReadOnly } from '@repo/core'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import {
   CalendarDays,
   CalendarRange,
+  Download,
   Flag,
   GitCompare,
   LogOut,
@@ -293,6 +295,13 @@ export function CommandPalette({
                     >
                       <CalendarRange />
                       Modifier les phases
+                    </CommandItem>
+                    <CommandItem
+                      keywords={['télécharger', 'archive', 'zip', 'sauvegarde']}
+                      onSelect={run(() => exportProject(currentProject.id))}
+                    >
+                      <Download />
+                      Exporter le projet
                     </CommandItem>
                   </>
                 ) : null}

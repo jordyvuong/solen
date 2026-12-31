@@ -3,9 +3,7 @@ import {
   canEditProject,
   canRequestGate,
   canValidateDirectly,
-  type Decision,
   type GateKind,
-  type GateStatus,
   type OrgRole,
 } from '@repo/core'
 import { queryOptions } from '@tanstack/react-query'
@@ -119,19 +117,9 @@ export function approveLabel(project: Project, gate: Gate) {
   return `Valider le passage en ${gateTitle(project, gate).to}`
 }
 
-export const GATE_STATUS_LABELS: Record<GateStatus, string> = {
-  pending: 'En attente',
-  approved: 'Validé',
-  approved_with_reservations: 'Validé avec réserves',
-  rejected: 'Refusé',
-  cancelled: 'Retiré',
-}
+export { GATE_STATUS_LABELS } from '@repo/core'
 
-export const DECISION_LABELS: Record<Decision, string> = {
-  approve: 'Validé',
-  approve_with_reservations: 'Validé avec réserves',
-  reject: 'Refusé',
-}
+export { DECISION_LABELS } from '@repo/core'
 
 /** Name of a team member, "Vous" for the viewer, or a dash for someone gone. */
 export function personName(project: Project, userId: string | null, viewerId: string) {
