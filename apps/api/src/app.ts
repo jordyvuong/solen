@@ -11,6 +11,7 @@ import type { SsoConfig } from './auth/providers'
 import { errorHandler, notFound } from './http/errors'
 import { securityHeaders } from './http/security-headers'
 import { requireSession, sameOrigin } from './http/session'
+import { backupsRouter, type BackupSettings } from './routes/backups'
 import { invitationsRouter } from './routes/invitations'
 import { meRouter } from './routes/me'
 import { membersRouter } from './routes/members'
@@ -56,6 +57,8 @@ export interface AppDeps {
     slack?: SlackDeps
     /** The running version and the published ones (ADR 0011). */
     releases?: Releases
+    /** The scheduled backup, as the host set it up (ADR 0012). */
+    backups?: BackupSettings
     /** Tests only: lets the link check reach a local server. */
     linkAddressAllowed?: (address: string) => boolean
   }
@@ -131,6 +134,10 @@ export function createApp({ checks, auth, webDir }: AppDeps) {
     api.use('/trash', trashRouter(auth))
     if (auth.releases) {
       api.use('/updates', updatesRouter({ db: auth.db, releases: auth.releases }))
+    }
+    if (auth.backups) {
+      const deps = { db: auth.db, settings: auth.backups, storages: auth.storages }
+      api.use('/backups', backupsRouter(deps))
     }
     api.use('/links', linksRouter({ isAllowed: auth.linkAddressAllowed }))
     api.use('/projects', projectsRouter(auth))

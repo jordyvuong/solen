@@ -1,6 +1,7 @@
 #!/bin/sh
 # Proves deploy/backup-offsite.sh on a throwaway installation and a throwaway SFTP server:
-# send, list, bring back and restore, and what is reported when it fails.
+# send, list, restore, what is read again from one run to the next, and what is
+# reported when it fails.
 #   sh .github/scripts/backup-offsite.test.sh
 set -eu
 
@@ -116,26 +117,41 @@ echo "$known_host" >"$tmp/ssh/known_hosts"
 
 check 'the first run creates the repository and sends' 0 "$(offsite)"
 check 'Solen runs again' 'api postgres worker ' "$(running)"
-check 'the success is recorded with a size' 1 "$(reports | grep -cE '^success [0-9T:-]+Z [0-9]+$')"
-check 'no archive is left on the server' '' "$(ls -A "$tmp/backups")"
+check 'the success is recorded with a size' 1 "$(reports | grep -cE '^success [0-9T:-]+Z [1-9][0-9]*$')"
+check 'no copy of the data is left on the server' '' "$(ls -A "$tmp/backups")"
 
 check 'a second run sends too' 0 "$(offsite)"
-# The first of all is kept while the history is short: the second one is what gets pruned.
+# Neither pass of the second run reads the project file again; the second one only adds the
+# database dump and the manifest.
+check 'unchanged files are not read again' '0 new 0 changed 1 unmodified, 2 new 0 changed 1 unmodified' \
+  "$(sed -n 's/^Files: *//p' "$tmp/log" | tr -d ',' | tr -s ' ' | sed 's/ *$//' | paste -sd, - | sed 's/,/, /')"
 offsite >/dev/null
-check 'older backups of the same day are pruned' 2 "$(offsite list >/dev/null && grep -c 'solen.tar' "$tmp/out")"
-: >"$tmp/reports/log"
+check 'older backups of the same day are pruned' 2 "$(offsite list >/dev/null && grep -c 'data/storage' "$tmp/out")"
 
 sql "INSERT INTO note VALUES ('après la sauvegarde')" >/dev/null
-check 'the last backup is brought back' 0 "$(offsite fetch)"
-archive=$(cat "$tmp/out")
+files 'echo nouveau >/data/storage/projets/apres.txt'
+changed=$(state)
+check 'without --yes and without a terminal, nothing is restored' 1 "$(offsite restore </dev/null)"
+check 'the data is untouched' "$changed" "$(state)"
+check 'the last backup is restored over an installation' 0 "$(offsite restore --yes)"
+check 'it brings back the saved state' "$expected" "$(state)"
+check 'Solen is left stopped after a restore' 'postgres ' "$(running)"
 
-# A new server: same .env and key, nothing else.
-compose stop postgres api worker >/dev/null 2>&1
-compose rm -f postgres api worker >/dev/null 2>&1
+# A new server: same .env and key, no volume, no container.
+compose rm -sf postgres api worker >/dev/null 2>&1
 docker volume rm "${COMPOSE_PROJECT_NAME}_postgres-data" "${COMPOSE_PROJECT_NAME}_storage" >/dev/null
-sh "$tmp/restore.sh" "$archive" --yes >"$tmp/log" 2>&1 || cat "$tmp/log"
-check 'what was brought back restores the saved state' "$expected" "$(state)"
+check 'an empty server is restored' 0 "$(offsite restore --yes)"
+check 'it holds the saved state' "$expected" "$(state)"
+check 'the files belong to the Solen user' '1000' "$(files 'stat -c %u "/data/storage/projets/RSW Refonte/accueil.txt"')"
 compose up -d --no-deps api worker >/dev/null 2>&1
+
+# The database cannot be dumped: the run fails while Solen is stopped.
+: >"$tmp/reports/log"
+compose exec -T postgres mv /usr/local/bin/pg_dump /usr/local/bin/pg_dump.away </dev/null
+check 'a failed database dump fails the run' 1 "$(offsite)"
+check 'Solen runs after a failure during the stop' 'api postgres worker ' "$(running)"
+check 'that failure is recorded' 1 "$(reports | grep -cE '^failure [0-9T:-]+Z$')"
+compose exec -T postgres mv /usr/local/bin/pg_dump.away /usr/local/bin/pg_dump </dev/null
 
 : >"$tmp/reports/log"
 write_env another-password

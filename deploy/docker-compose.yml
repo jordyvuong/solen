@@ -128,7 +128,7 @@ services:
       retries: 30
     networks: [internal]
 
-  # Outil de deploy/backup-offsite.sh : chiffre la sauvegarde et l'envoie par SFTP.
+  # Outil de deploy/backup-offsite.sh : chiffre la base et les fichiers et les envoie par SFTP.
   # Jamais démarré avec le reste (profil « tools »).
   backup:
     image: restic/restic:0.20.0
@@ -136,10 +136,15 @@ services:
     environment:
       RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
       RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
+      KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-6}
     volumes:
       # La clé qui ouvre le serveur de sauvegarde, et son empreinte (known_hosts).
       - ./ssh:/root/.ssh:ro
       - backup-cache:/root/.cache/restic
+      # Les fichiers des projets, en lecture seule sauf pendant une restauration.
+      - storage:/data/storage:${BACKUP_STORAGE_MODE:-ro}
     networks: [edge]
 
   # Outil de deploy/backup.sh et deploy/restore.sh : lit et remplace les fichiers des projets.

@@ -28,7 +28,7 @@ export async function alertAdministrators(
         name,
         ...alert,
         lastSuccessAt: lastSuccess?.finishedAt.toISOString() ?? null,
-        url: `${appUrl}/parametres`,
+        url: `${appUrl}/parametres/sauvegardes`,
       },
     })
     await queue.add(job.template, job, EMAIL_JOB_OPTIONS)

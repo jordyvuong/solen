@@ -74,7 +74,7 @@ Cette tâche garde les archives sur le serveur. Pour qu'elles en partent, chiffr
 
 ### Chaque nuit, hors du serveur
 
-Il vous faut une autre machine joignable en SFTP (un NAS, un second serveur). Chaque nuit, Solen y envoie une sauvegarde **chiffrée** avec [restic](https://restic.net), et garde les 7 derniers jours, 4 semaines et 6 mois. Mettez d'abord à jour ce dossier (`git pull`) et Solen ([Mettre à jour](#mettre-à-jour)).
+Il vous faut une autre machine joignable en SFTP (un NAS, un second serveur). Chaque nuit, Solen y envoie la base et les fichiers, **chiffrés** avec [restic](https://restic.net). Seuls les changements partent : il n'y a pas de grosse archive à écrire sur le serveur, et Solen ne s'arrête que le temps d'exporter la base et d'envoyer les derniers changements. Le premier envoi, lui, transfère tout et peut durer des heures. Mettez d'abord à jour ce dossier (`git pull`) et Solen ([Mettre à jour](#mettre-à-jour)).
 
 1. **Une clé pour ce serveur**, sans phrase secrète puisque la tâche tourne seule :
 
@@ -83,7 +83,7 @@ Il vous faut une autre machine joignable en SFTP (un NAS, un second serveur). Ch
    ssh-keygen -t ed25519 -N '' -f deploy/ssh/id_ed25519
    ```
 
-   Ajoutez le contenu de `deploy/ssh/id_ed25519.pub` au fichier `~/.ssh/authorized_keys` du compte utilisé sur la machine de destination.
+   Ajoutez le contenu de `deploy/ssh/id_ed25519.pub` au fichier `~/.ssh/authorized_keys` d'un compte réservé aux sauvegardes sur la machine de destination. Limitez ce compte au SFTP (`restrict,command="internal-sftp"` devant la clé, ou le réglage équivalent de votre NAS).
 
 2. **L'empreinte de la destination**, pour ne jamais envoyer vos données à une autre machine :
 
@@ -119,11 +119,14 @@ Il vous faut une autre machine joignable en SFTP (un NAS, un second serveur). Ch
    0 2 * * * cd /opt/solen && sh deploy/backup-offsite.sh >> deploy/backups/offsite.log 2>&1
    ```
 
-Les administrateurs reçoivent un e-mail quand une sauvegarde échoue, et chaque matin tant qu'aucune n'a été lancée depuis plus d'une journée.
+Par défaut, la destination garde les 7 derniers jours, 4 semaines et 6 mois (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY`). Un élément supprimé de Solen reste dans les sauvegardes pendant cette durée : tenez-en compte pour les données personnelles. La destination doit pouvoir contenir vos fichiers, plus ce qui est modifié ou supprimé pendant ce temps.
 
-Deux limites :
+L'état et l'historique sont dans **Paramètres → Sauvegardes** (administrateurs). Ils reçoivent un e-mail quand une sauvegarde échoue, et chaque matin tant qu'aucune n'a été lancée depuis plus d'une journée.
+
+Trois limites :
 
 - Vous pouvez perdre jusqu'à **24 heures** de travail : ce qui a été fait depuis la dernière sauvegarde.
+- Les fichiers rangés sur **S3 ou WebDAV** ne sont pas envoyés : protégez-les chez ce fournisseur (versions des objets, verrouillage, réplication).
 - La clé de ce serveur permet aussi d'**effacer** les sauvegardes : un pirate qui prend le serveur pourrait le faire. Activez sur la destination des instantanés automatiques (NAS, système de fichiers) que ce serveur ne peut pas supprimer.
 
 ### Restaurer
@@ -137,17 +140,19 @@ docker compose -f deploy/docker-compose.yml up -d
 
 Sur un **nouveau serveur** : clonez le dépôt, remettez votre copie de `deploy/.env` (avec la même `SOLEN_VERSION`, ou une plus récente), puis lancez ces deux commandes. Au démarrage, la base est mise à jour si la version installée est plus récente que la sauvegarde. Une archive ne se restaure pas dans une version plus ancienne que la sienne.
 
-Depuis la sauvegarde envoyée par SFTP : sur le nouveau serveur, clonez le dépôt, remettez `deploy/.env`, refaites les étapes 1 et 2 ci-dessus (une nouvelle clé convient), puis :
+Depuis la sauvegarde envoyée par SFTP, une seule commande remplace la base et les fichiers (elle demande confirmation, `--yes` pour s'en passer) :
+
+```sh
+sh deploy/backup-offsite.sh restore
+```
+
+Sans précision, c'est la plus récente. Pour une autre, listez-les puis donnez son identifiant :
 
 ```sh
 sh deploy/backup-offsite.sh list
 ```
 
-```sh
-sh deploy/backup-offsite.sh fetch
-```
-
-La seconde commande rapporte la plus récente (ou celle dont vous donnez l'identifiant) dans `deploy/backups` et affiche son chemin, à passer à `restore.sh`.
+Sur un **nouveau serveur** : clonez le dépôt, remettez `deploy/.env`, refaites les étapes 1 et 2 ci-dessus (une nouvelle clé convient), lancez `restore`, puis démarrez Solen avec `docker compose -f deploy/docker-compose.yml up -d`.
 
 Essayez une restauration de temps en temps, sur une autre machine : c'est le seul moyen de savoir que vos sauvegardes servent.
 

@@ -20,6 +20,11 @@ export async function recordBackupRun(
     .where(lt(backupRun.finishedAt, new Date(Date.now() - KEPT_DAYS * 86_400_000)))
 }
 
+/** The runs kept, newest first. */
+export function recentBackupRuns(db: Database) {
+  return db.select().from(backupRun).orderBy(desc(backupRun.finishedAt)).limit(100)
+}
+
 /** The last run, and the last one that succeeded. */
 export async function backupState(db: Database) {
   const last = (succeeded?: boolean) =>

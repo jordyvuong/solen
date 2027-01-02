@@ -89,6 +89,14 @@ const app = createApp({
     scanner,
     fileMaxBytes: env.FILE_MAX_MB * 1024 * 1024,
     releases: loadReleases({ enabled: env.UPDATE_CHECK }),
+    backups: {
+      repository: env.BACKUP_REPOSITORY,
+      keep: {
+        daily: env.BACKUP_KEEP_DAILY,
+        weekly: env.BACKUP_KEEP_WEEKLY,
+        monthly: env.BACKUP_KEEP_MONTHLY,
+      },
+    },
   },
   webDir: env.WEB_DIR,
 })

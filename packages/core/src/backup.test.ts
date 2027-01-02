@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backupHealth } from './backup'
+import { backupHealth, backupHost } from './backup'
 
 const now = new Date('2027-01-03T08:00:00Z')
 const run = (finishedAt: string, succeeded = true) => ({
@@ -31,5 +31,15 @@ describe('backupHealth', () => {
 
   it('reports a backup set up but never run', () => {
     expect(backupHealth({ configured: true, lastRun: null, now })).toBe('silent')
+  })
+})
+
+describe('the machine the backup goes to', () => {
+  it('is read from the repository, without account or path', () => {
+    expect(backupHost('sftp:solen@nas.exemple.fr:solen')).toBe('nas.exemple.fr')
+    expect(backupHost('sftp:nas.exemple.fr:/volume1/solen')).toBe('nas.exemple.fr')
+    expect(backupHost('sftp://solen@nas.exemple.fr:2222/solen')).toBe('nas.exemple.fr')
+    expect(backupHost('sftp:solen@[2001:db8::2]:solen')).toBe('[2001:db8::2]')
+    expect(backupHost('rest:https://user:secret@exemple.fr/solen')).toBeNull()
   })
 })

@@ -23,3 +23,14 @@ export function backupHealth({
   if (age > BACKUP_SILENT_AFTER_HOURS * 3_600_000) return 'silent'
   return lastRun!.succeeded ? 'ok' : 'failed'
 }
+
+/**
+ * The machine an SFTP repository sends to (`sftp:user@host:path` or
+ * `sftp://user@host:port/path`): what can be shown, without account or path.
+ */
+export function backupHost(repository: string): string | null {
+  const match =
+    /^sftp:\/\/(?:[^@/]*@)?(\[[^\]]+\]|[^:/]+)/.exec(repository) ??
+    /^sftp:(?:[^@:/]*@)?(\[[^\]]+\]|[^:/]+):/.exec(repository)
+  return match?.[1] ?? null
+}

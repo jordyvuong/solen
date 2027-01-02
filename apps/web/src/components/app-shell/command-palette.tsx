@@ -35,13 +35,14 @@ import { useNewProject } from '#lib/new-project'
 import { useWhatsNew } from '#lib/updates'
 import { ProjectMark } from '#components/project-mark'
 import {
+  BackupIcon,
+  CalendarIcon,
   FilesFolderIcon,
   GearIcon,
-  PeopleIcon,
-  PlugIcon,
   HomeIcon,
-  CalendarIcon,
+  PeopleIcon,
   PersonIcon,
+  PlugIcon,
   ShieldIcon,
   SidebarIcon,
   SpecIcon,
@@ -224,6 +225,15 @@ export function CommandPalette({
               >
                 <UpdateIcon />
                 Mises à jour
+              </CommandItem>
+            ) : null}
+            {me.role === 'admin' ? (
+              <CommandItem
+                keywords={['backup', 'restaurer', 'serveur', 'SFTP']}
+                onSelect={run(() => navigate({ to: '/parametres/sauvegardes' }))}
+              >
+                <BackupIcon />
+                Sauvegardes
               </CommandItem>
             ) : null}
             {me.role === 'admin' ? (
