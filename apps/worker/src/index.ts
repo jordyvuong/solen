@@ -8,8 +8,15 @@ import {
   purgeTrashedProjects,
   purgeTrashedTasks,
 } from '@repo/db'
-import { QUEUES, redisConnection, slackJobSchema, storageMigrationJobSchema } from '@repo/queue'
+import {
+  QUEUES,
+  redisConnection,
+  slackJobSchema,
+  storageMigrationJobSchema,
+  type EmailJob,
+} from '@repo/queue'
 import { Queue, Worker } from 'bullmq'
+import { checkBackups } from './backups'
 import { createEmailProcessor } from './email/transport'
 import { loadEnv } from './env'
 import { createSlackPoster } from './slack'
@@ -24,6 +31,8 @@ const announcer = {
   poster: createSlackPoster(),
 }
 
+const emails = new Queue<EmailJob>(QUEUES.email, { connection })
+
 const workers = [
   // Maintenance jobs.
   new Worker(
@@ -37,6 +46,12 @@ const workers = [
           tasks: await purgeTrashedTasks(db),
           meetings: await purgeTrashedMeetings(db),
         }
+      }
+      if (job.name === 'check-backups') {
+        return checkBackups(db, emails, {
+          configured: Boolean(env.BACKUP_REPOSITORY),
+          appUrl: env.APP_URL,
+        })
       }
       throw new Error(`Unknown job: ${job.name}`)
     },
@@ -83,8 +98,15 @@ await system.upsertJobScheduler(
   { name: 'purge-trash', opts: { removeOnComplete: 30, removeOnFail: 100 } },
 )
 
+// Every morning: after the night's backup.
+await system.upsertJobScheduler(
+  'check-backups',
+  { pattern: '0 8 * * *' },
+  { name: 'check-backups', opts: { removeOnComplete: 30, removeOnFail: 100 } },
+)
+
 async function shutdown() {
-  await Promise.all([...workers.map((w) => w.close()), system.close()])
+  await Promise.all([...workers.map((w) => w.close()), system.close(), emails.close()])
   await sql.end()
   process.exit(0)
 }

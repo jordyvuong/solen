@@ -115,6 +115,34 @@ export function renderEmail(job: EmailJob): RenderedEmail {
         ),
       }
     }
+    case 'backup-alert': {
+      const { name, problem, lastSuccessAt, error, url } = job.data
+      const what =
+        problem === 'failed'
+          ? 'La sauvegarde de Solen a échoué.'
+          : 'La sauvegarde de Solen ne tourne plus : aucune n’a été lancée depuis plus d’une journée.'
+      const since = lastSuccessAt
+        ? `Dernière sauvegarde réussie : ${dayOf(lastSuccessAt, 'UTC')} à ${hourOf(lastSuccessAt, 'UTC')} (UTC).`
+        : 'Aucune sauvegarde n’a encore réussi.'
+      return {
+        subject: problem === 'failed' ? 'La sauvegarde a échoué' : 'La sauvegarde ne tourne plus',
+        text: `Bonjour ${name},\n\n${what}\n${since}${error ? `\n\n${error}` : ''}\n\nOuvrir Solen : ${url}`,
+        html: layout(
+          [
+            `Bonjour ${escapeHtml(name)},`,
+            escapeHtml(what),
+            escapeHtml(since),
+            ...(error
+              ? [
+                  `<span style="font-family:ui-monospace,monospace;font-size:12px;white-space:pre-wrap">${escapeHtml(error)}</span>`,
+                ]
+              : []),
+          ],
+          { label: 'Ouvrir Solen', url },
+          'Vous recevez ce message parce que vous administrez cette installation.',
+        ),
+      }
+    }
     case 'meeting-minutes': {
       const d = job.data
       const when = `${dayOf(d.startsAt, d.timeZone)}, ${hourOf(d.startsAt, d.timeZone)} – ${hourOf(d.endsAt, d.timeZone)}`

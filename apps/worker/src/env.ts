@@ -17,6 +17,8 @@ const envSchema = z.object({
   MAIL_FROM: z.string().min(3),
   /** Public URL of the app, for the links in the Slack announcements. */
   APP_URL: z.url(),
+  /** Set when the scheduled backup is (ADR 0012): its silence is then watched. */
+  BACKUP_REPOSITORY: z.string().optional(),
   /** Decrypts the storage secrets kept in the database: the same value as the API's. */
   BETTER_AUTH_SECRET: z.string().min(32),
   /** Project files (local storage driver), as for the API. Default: storage/ at the repository root. */

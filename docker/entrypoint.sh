@@ -8,6 +8,9 @@ case "$1" in
     cd /app/apps/worker && exec node --import tsx src/index.ts ;;
   migrate)
     cd /app/apps/api && exec node --import tsx src/migrate.ts ;;
+  backup-report)
+    shift
+    cd /app/apps/worker && exec node --import tsx src/backup-report.ts "$@" ;;
   healthcheck)
     # Only the API container exposes /api/health; other roles report healthy.
     [ "$(readlink /proc/1/cwd)" != /app/apps/api ] && exit 0
