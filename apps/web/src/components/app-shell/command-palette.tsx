@@ -92,9 +92,16 @@ export function CommandPalette({
     ...(shownProject
       ? shownTasks
           .filter((task) => !task.id.startsWith('pending-'))
-          .map((task) => ({ ...task, projectId: shownProject.id, projectName: shownProject.name }))
+          .map((task) => ({
+            ...task,
+            projectId: shownProject.id,
+            projectName: shownProject.name,
+            mine: task.assigneeId === me.user.id,
+          }))
       : []),
-    ...(mine?.tasks ?? []).filter((task) => task.projectId !== shownProjectId),
+    ...(mine?.tasks ?? [])
+      .filter((task) => task.projectId !== shownProjectId)
+      .map((task) => ({ ...task, mine: true })),
   ]
   // Controlled, to pick the tasks to list: a project can hold hundreds.
   const [search, setSearch] = useState('')
@@ -259,6 +266,8 @@ export function CommandPalette({
               <CommandSeparator />
               {/* The count sits in the heading: cmdk moves the items past any other line. */}
               <CommandGroup
+                // cmdk moves the items of a search: a fresh group keeps our order without one.
+                key={search.trim() ? 'found' : 'idle'}
                 heading={
                   <span className="flex justify-between gap-2">
                     Tâches
