@@ -74,6 +74,8 @@ files() { compose run --rm --no-deps -T files sh -c "$1" </dev/null 2>/dev/null;
 sql() { compose exec -T postgres psql -U solen -d solen -v ON_ERROR_STOP=1 -tA -c "$1" </dev/null; }
 running() { compose ps --status running --services | grep -v sftp-server | sort | tr '\n' ' '; }
 reports() { cat "$tmp/reports/log" 2>/dev/null || true; }
+# Removed rather than emptied: on Linux the file belongs to the container's root.
+forget_reports() { rm -f "$tmp/reports/log"; }
 # Runs the script, keeping what it says in $tmp/log; prints 0 or 1.
 offsite() { sh "$tmp/backup-offsite.sh" "$@" >"$tmp/out" 2>"$tmp/log" && echo 0 || echo 1; }
 
@@ -146,21 +148,21 @@ check 'the files belong to the Solen user' '1000' "$(files 'stat -c %u "/data/st
 compose up -d --no-deps api worker >/dev/null 2>&1
 
 # The database cannot be dumped: the run fails while Solen is stopped.
-: >"$tmp/reports/log"
+forget_reports
 compose exec -T postgres mv /usr/local/bin/pg_dump /usr/local/bin/pg_dump.away </dev/null
 check 'a failed database dump fails the run' 1 "$(offsite)"
 check 'Solen runs after a failure during the stop' 'api postgres worker ' "$(running)"
 check 'that failure is recorded' 1 "$(reports | grep -cE '^failure [0-9T:-]+Z$')"
 compose exec -T postgres mv /usr/local/bin/pg_dump.away /usr/local/bin/pg_dump </dev/null
 
-: >"$tmp/reports/log"
+forget_reports
 write_env another-password
 check 'a wrong password fails' 1 "$(offsite)"
 check 'the failure is recorded' 1 "$(reports | grep -cE '^failure [0-9T:-]+Z$')"
 check 'what restic said goes with it' 1 "$(reports | grep -c 'wrong password')"
 check 'Solen runs after a failure' 'api postgres worker ' "$(running)"
 
-: >"$tmp/reports/log"
+forget_reports
 write_env offsite-test-password
 compose stop sftp-server >/dev/null 2>&1
 check 'an unreachable server fails' 1 "$(offsite)"
