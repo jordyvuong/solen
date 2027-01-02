@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/jordyvuong/solen/compare/v0.6.0...v0.6.1) (2027-01-02)
+
+
+### Corrections
+
+* dans la palette Ctrl K, chaque tâche tient sur une ligne et les longues listes sont limitées, vos tâches prioritaires d'abord ([51a2785](https://github.com/jordyvuong/solen/commit/51a2785ea686192348372a081a5031caba7a906f))
+
 ## [0.6.0](https://github.com/jordyvuong/solen/compare/v0.5.0...v0.6.0) (2026-12-31)
 
 
