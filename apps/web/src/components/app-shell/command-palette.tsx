@@ -10,9 +10,11 @@ import {
   CommandShortcut,
 } from '@repo/ui/components/command'
 import { useQuery } from '@tanstack/react-query'
+import { defaultFilter } from 'cmdk'
+import { useState } from 'react'
 import { exportProject } from '#lib/export'
 import { shortcutLabel } from '#lib/shortcuts'
-import { canEditDocuments, canEditTasks, isReadOnly } from '@repo/core'
+import { canEditDocuments, canEditTasks, isReadOnly, paletteTasks } from '@repo/core'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import {
   CalendarDays,
@@ -51,6 +53,9 @@ import { projectsQuery } from '#lib/projects'
 import { assignedTasksQuery, tasksQuery } from '#lib/tasks'
 import { StatusMark } from '#components/status-mark'
 import type { Me } from '#lib/session'
+
+/** What a search reads of a task; unique, as a key is within an organisation. */
+const taskValue = (task: { key: string; title: string }) => `${task.key} ${task.title}`
 
 /**
  * Ctrl K palette: the pages, the projects, the tasks (the user's own, and those
@@ -91,6 +96,11 @@ export function CommandPalette({
       : []),
     ...(mine?.tasks ?? []).filter((task) => task.projectId !== shownProjectId),
   ]
+  // Controlled, to pick the tasks to list: a project can hold hundreds.
+  const [search, setSearch] = useState('')
+  const tasks = paletteTasks(taskItems, search, (task, typed) =>
+    defaultFilter(taskValue(task), typed, [task.projectName]),
+  )
   const canCreateTask =
     shownProject &&
     canEditTasks({ orgRole: me.role ?? 'member', projectRole: shownProject.myRole }) &&
@@ -108,22 +118,30 @@ export function CommandPalette({
     select: (state) => state.location.pathname.endsWith('/cahier-des-charges'),
   })
   const canEditCurrent = currentProject?.myRole === 'project_manager' || me.role === 'admin'
+  const change = (next: boolean) => {
+    if (!next) setSearch('')
+    onOpenChange(next)
+  }
   const run = (action: () => void) => () => {
-    onOpenChange(false)
+    change(false)
     action()
   }
 
   return (
     <CommandDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={change}
       title="Palette de commandes"
       description="Aller à une page ou lancer une action"
       showCloseButton={false}
     >
       {/* base-nova: CommandDialog does not provide the Command root itself. */}
       <Command>
-        <CommandInput placeholder="Rechercher une page ou une action…" />
+        <CommandInput
+          placeholder="Rechercher une page ou une action…"
+          value={search}
+          onValueChange={setSearch}
+        />
         <CommandList>
           <CommandEmpty>
             Aucun résultat. La recherche dans les documents et les personnes arrivera avec eux.
@@ -236,15 +254,27 @@ export function CommandPalette({
               </CommandGroup>
             </>
           ) : null}
-          {taskItems.length > 0 ? (
+          {tasks.shown.length > 0 ? (
             <>
               <CommandSeparator />
-              <CommandGroup heading="Tâches">
-                {taskItems.map((task) => (
+              {/* The count sits in the heading: cmdk moves the items past any other line. */}
+              <CommandGroup
+                heading={
+                  <span className="flex justify-between gap-2">
+                    Tâches
+                    {tasks.hidden > 0 ? (
+                      <span className="num font-normal">
+                        {tasks.shown.length} sur {tasks.shown.length + tasks.hidden}
+                      </span>
+                    ) : null}
+                  </span>
+                }
+              >
+                {tasks.shown.map((task) => (
                   <CommandItem
                     key={task.id}
-                    value={`tâche ${task.id}`}
-                    keywords={[task.key, task.title, task.projectName]}
+                    value={taskValue(task)}
+                    keywords={[task.projectName]}
                     onSelect={run(() =>
                       navigate({
                         to: '/projets/$projectId/taches',
@@ -254,10 +284,14 @@ export function CommandPalette({
                     )}
                   >
                     <StatusMark status={task.status} />
-                    <span className="num text-muted-foreground">{task.key}</span>
-                    <span className="truncate">{task.title}</span>
+                    <span className="num shrink-0 whitespace-nowrap text-muted-foreground">
+                      {task.key}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{task.title}</span>
                     {task.projectId !== shownProjectId ? (
-                      <span className="truncate text-muted-foreground">{task.projectName}</span>
+                      <span className="max-w-1/3 truncate text-xs text-muted-foreground">
+                        {task.projectName}
+                      </span>
                     ) : null}
                   </CommandItem>
                 ))}

@@ -1,0 +1,31 @@
+/** Tasks listed in the Ctrl K palette before anything is typed, then for a search. */
+export const PALETTE_IDLE_TASKS = 5
+export const PALETTE_FOUND_TASKS = 8
+
+/**
+ * What the palette lists of a possibly long list of tasks, so that they never bury
+ * the rest of it: with nothing typed, the first open ones; else the best matches.
+ * `score` returns 0 for a task that does not match.
+ */
+export function paletteTasks<T extends { key: string; status: string }>(
+  tasks: T[],
+  search: string,
+  score: (task: T, search: string) => number,
+): { shown: T[]; hidden: number } {
+  const typed = search.trim()
+  if (!typed) {
+    const shown = tasks.filter((task) => task.status !== 'done').slice(0, PALETTE_IDLE_TASKS)
+    return { shown, hidden: tasks.length - shown.length }
+  }
+  const exact = (task: T) => Number(task.key.toLowerCase() === typed.toLowerCase())
+  const done = (task: T) => Number(task.status === 'done')
+  const found = tasks
+    .map((task) => ({ task, score: score(task, typed) }))
+    .filter((match) => match.score > 0)
+    // The key typed in full first, then the best match, open before done.
+    .sort(
+      (a, b) => exact(b.task) - exact(a.task) || b.score - a.score || done(a.task) - done(b.task),
+    )
+  const shown = found.slice(0, PALETTE_FOUND_TASKS).map((match) => match.task)
+  return { shown, hidden: found.length - shown.length }
+}
