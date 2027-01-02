@@ -163,3 +163,33 @@ describe('renderEmail', () => {
     expect(guest.text).toContain('Aucune décision ni action')
   })
 })
+
+describe('the backup alert', () => {
+  const alert = (data: {
+    problem: 'failed' | 'silent'
+    lastSuccessAt: string | null
+    error: string | null
+  }) =>
+    renderEmail({
+      template: 'backup-alert',
+      to: 'marie@example.com',
+      data: { name: 'Marie', url: 'https://projets.example.com/parametres', ...data },
+    })
+
+  it('says what failed and since when nothing has been saved', () => {
+    const email = alert({
+      problem: 'failed',
+      lastSuccessAt: '2027-01-02T02:04:00Z',
+      error: 'Fatal: unable to <connect>',
+    })
+    expect(email.subject).toBe('La sauvegarde a échoué')
+    expect(email.text).toContain('2 janvier 2027')
+    expect(email.html).toContain('unable to &lt;connect&gt;')
+  })
+
+  it('says that the backup no longer runs, and that none ever succeeded', () => {
+    const email = alert({ problem: 'silent', lastSuccessAt: null, error: null })
+    expect(email.subject).toBe('La sauvegarde ne tourne plus')
+    expect(email.text).toContain('Aucune sauvegarde n’a encore réussi.')
+  })
+})

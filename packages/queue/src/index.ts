@@ -101,6 +101,19 @@ export const emailJobSchema = z.discriminatedUnion('template', [
       url: z.url(),
     }),
   }),
+  /** To each administrator: the scheduled backup failed, or no longer runs (ADR 0012). */
+  z.object({
+    template: z.literal('backup-alert'),
+    to: z.email(),
+    data: z.object({
+      name: z.string(),
+      problem: z.enum(['failed', 'silent']),
+      lastSuccessAt: z.string().nullable(),
+      /** The last lines the backup script said. */
+      error: z.string().nullable(),
+      url: z.url(),
+    }),
+  }),
   /** To each participant of a meeting once it is over: what was decided and who does what. */
   z.object({
     template: z.literal('meeting-minutes'),

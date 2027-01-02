@@ -179,3 +179,5 @@ Thumbs.db
 
 # Archives made by deploy/backup.sh (the whole database and every file).
 /deploy/backups/
+# The SSH key of the backup server.
+/deploy/ssh/

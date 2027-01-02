@@ -65,6 +65,7 @@ Chaque module suit le même chemin : décision dans `docs/adr/`, règles dans `p
 | Connecteur Slack | 0010 | `slack` |
 | Mises à jour et notes de version | 0011 | `updates`, `releases` |
 | Export d'un projet | 0013 | `export`, `project-export` |
+| Sauvegardes | 0012 | `backup`, `backups`, `deploy/` |
 
 ## Commandes
 

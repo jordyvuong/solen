@@ -16,6 +16,10 @@ const optional = z
   .optional()
   .transform((value) => value || undefined)
 
+/** How many backups are kept (deploy/.env), for the Sauvegardes page. */
+const kept = (count: number) =>
+  z.preprocess((value) => value || undefined, z.coerce.number().int().min(0).default(count))
+
 const envSchema = z.object({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
@@ -43,6 +47,12 @@ const envSchema = z.object({
 
   /** Asks GitHub once a day whether a newer version is out (ADR 0011). */
   UPDATE_CHECK: optional.pipe(z.stringbool().default(true)),
+
+  /** The scheduled backup (ADR 0012): set up on the host, only shown here. */
+  BACKUP_REPOSITORY: optional,
+  BACKUP_KEEP_DAILY: kept(7),
+  BACKUP_KEEP_WEEKLY: kept(4),
+  BACKUP_KEEP_MONTHLY: kept(6),
 
   // Sign-in providers: each one is offered only when its client id and secret are set.
   GOOGLE_CLIENT_ID: optional,

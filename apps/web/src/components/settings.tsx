@@ -55,7 +55,7 @@ function groupsFor(me: Me): Group[] {
           { label: 'Connecteurs', icon: PlugIcon, to: '/parametres/connecteurs' },
           { label: 'Stockage', icon: StorageIcon, to: '/parametres/stockage' },
           { label: 'Mises à jour', icon: UpdateIcon, to: '/parametres/mises-a-jour' },
-          { label: 'Sauvegardes', icon: BackupIcon, soon: true },
+          { label: 'Sauvegardes', icon: BackupIcon, to: '/parametres/sauvegardes' },
           { label: 'Journal d’audit', icon: DocumentIcon, soon: true },
         ],
       },

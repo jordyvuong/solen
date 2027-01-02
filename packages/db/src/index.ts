@@ -12,6 +12,7 @@ export {
 } from './slack-announce'
 export { createDatabaseIfMissing, runMigrations } from './migrate'
 export { decryptSecret, encryptSecret } from './secrets'
+export { backupAlertRecipients, backupState, recentBackupRuns, recordBackupRun } from './backups'
 export {
   listStoredItems,
   migrateOrganizationStorage,

@@ -18,4 +18,17 @@ Solen s'installe chez ses utilisateurs, qui portent seuls leurs données. Le gui
 
 - `.github/scripts/backup.test.sh`, lancé par la CI, sauvegarde et restaure une installation jetable, y compris sur un serveur vide et avec une archive abîmée.
 - Les fichiers gardés sur S3 ou WebDAV ne sont pas copiés ; la sauvegarde le dit.
-- Restent à faire : sauvegarde planifiée par Solen, envoi chiffré vers un stockage externe, alerte en cas d'échec, état visible dans l'administration. L'export des données dans des formats ouverts est un autre besoin.
+- Restaient à faire : la planification, l'envoi chiffré hors du serveur, l'alerte, puis l'état dans l'administration. L'export des données dans des formats ouverts est un autre besoin.
+
+## Envoi planifié (2027-01-02)
+
+- **Réglé sur le serveur**, dans `deploy/.env`, et lancé par cron : c'est `deploy/backup-offsite.sh`. Un réglage gardé en base serait perdu avec le serveur, au moment où il sert.
+- **restic, par SFTP** : chiffrement, envoi des seuls changements, rétention réglable (7 jours, 4 semaines, 6 mois par défaut) et vérification du dépôt. Il tourne dans son propre conteneur (service `backup`), seul à recevoir le mot de passe et la clé SSH : l'application sait que la sauvegarde est réglée, sans pouvoir l'ouvrir ni l'effacer.
+- **Pas d'archive intermédiaire** : restic lit les fichiers du volume. Une première passe tourne Solen allumé, puis Solen s'arrête le temps d'exporter la base et d'envoyer ce qui a changé entre-temps. La place libre et la durée de l'arrêt ne croissent plus avec la taille des fichiers. `backup.sh`, qui écrit une archive, reste la voie manuelle.
+- **L'état dans l'application** (Paramètres → Sauvegardes, administrateurs) : dernière réussite, destination (la machine seule, ni compte ni mot de passe), conservation, historique avec l'erreur de chaque échec, et un avertissement quand les fichiers sont sur S3 ou WebDAV. En lecture seule : un compte administrateur volé ne peut ni effacer ni récupérer une sauvegarde.
+- **Restaurer** se fait par le même script, sans archive non plus : la base est rechargée et les fichiers lus à côté des actuels avant tout remplacement.
+- **`deploy/.env` reste hors de la sauvegarde**, même chiffrée : les clés ne voyagent pas avec les données qu'elles ouvrent.
+- **Chaque passage est noté** dans `backup_run` (table de l'installation, sans `organization_id`). Un échec envoie un e-mail aux administrateurs ; le worker vérifie chaque matin qu'une sauvegarde a bien été lancée depuis moins de 26 heures, car une tâche qui ne tourne plus ne dit rien.
+- `.github/scripts/backup-offsite.test.sh`, lancé par la CI, envoie vers un serveur SFTP jetable, rapporte, restaure, et vérifie les échecs.
+- Écarté pour l'instant, à la taille visée : une destination en ajout seul (`rest-server`), la relecture périodique des données. Le guide demande des instantanés sur la destination.
+- Restent à faire : l'archivage continu de la base (perte de 15 minutes au plus), des sauvegardes que le serveur ne peut pas effacer, le test de restauration automatique, l'alerte Slack, S3.
